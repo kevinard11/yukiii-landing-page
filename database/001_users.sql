@@ -1,0 +1,24 @@
+CREATE TABLE IF NOT EXISTS public."user" (
+    user_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE OR REPLACE FUNCTION public.set_user_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS set_user_updated_at ON public."user";
+CREATE TRIGGER set_user_updated_at
+BEFORE UPDATE ON public."user"
+FOR EACH ROW
+EXECUTE FUNCTION public.set_user_updated_at();

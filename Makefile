@@ -1,8 +1,10 @@
-.PHONY: up down stop build rebuild logs ps restart clean dev dev-backend dev-frontend dev-postgres dev-postgres-start dev-postgres-stop dev-postgres-reload dev-postgres-logs dev-stop dev-logs dev-app-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs git-status git-push git-commit-push
+.PHONY: up down stop build rebuild logs ps restart clean dev dev-backend dev-frontend dev-postgres dev-postgres-start dev-postgres-ensure dev-postgres-stop dev-postgres-reload dev-postgres-logs dev-stop dev-logs dev-app-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs git-status git-push git-commit-push
 
 # Docker commands return to the prompt; use logs to follow output.
 up:
-	docker compose up --build -d
+	docker compose up --build -d postgres
+	$(MAKE) dev-postgres-ensure
+	docker compose up --build -d backend frontend
 
 down:
 	docker compose down
@@ -28,6 +30,8 @@ clean:
 	docker compose down --rmi local --volumes --remove-orphans
 
 # Local development without Docker. Services run in the background.
+JWT_SECRET ?= kevinside-local-dev-jwt-secret-change-before-production
+
 dev:
 	$(MAKE) dev-postgres-start
 	$(MAKE) backend-start
@@ -43,12 +47,18 @@ dev-postgres: dev-postgres-start
 
 dev-postgres-start:
 	docker compose up -d postgres
+	$(MAKE) dev-postgres-ensure
+
+dev-postgres-ensure:
+	@attempt=0; until docker compose exec -T postgres pg_isready -d postgres >/dev/null 2>&1; do attempt=$$((attempt + 1)); if [ $$attempt -ge 60 ]; then echo "PostgreSQL belum siap setelah 60 detik."; exit 1; fi; sleep 1; done
+	docker compose exec -T postgres sh /docker-bootstrap/ensure-db.sh
 
 dev-postgres-stop:
 	docker compose stop postgres
 
 dev-postgres-reload:
 	docker compose up -d --force-recreate postgres
+	$(MAKE) dev-postgres-ensure
 
 dev-postgres-logs:
 	docker compose logs -f postgres
@@ -65,7 +75,7 @@ dev-app-logs:
 	tail -f backend/tmp/backend.log frontend/tmp/frontend.log
 
 backend-start:
-	@if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
+	@if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
 
 backend-stop:
 	@if [ -f backend/tmp/backend.pid ]; then pid=$$(cat backend/tmp/backend.pid); kill "$$pid" 2>/dev/null || true; rm -f backend/tmp/backend.pid; echo "Backend dihentikan."; else echo "PID backend tidak ditemukan; backend mungkin tidak berjalan."; fi

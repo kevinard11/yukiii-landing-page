@@ -5,8 +5,19 @@ services:
     container_name: starter-backend
     ports:
       - "8080:8080"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: kevinside
+      DB_USER: kevinside
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
+      DB_SSLMODE: disable
+      JWT_SECRET: ${JWT_SECRET:-kevinside-local-dev-jwt-secret-change-before-production}
     volumes:
       - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   frontend:
@@ -36,6 +47,7 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
+      - ./database:/docker-bootstrap:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
