@@ -14,6 +14,12 @@ Container berjalan di background sehingga prompt terminal langsung kembali. Buka
 
 Database awal: `kevinside`, user: `kevinside`, password development default: `local_dev_password`. Anda dapat mengganti password dengan mengatur `POSTGRES_PASSWORD` di file `.env` pada root project. Dari container backend, host database nantinya adalah `postgres` dan port `5432`.
 
+Setiap perintah start PostgreSQL melalui Makefile juga memastikan database `kevinside` dan tabel `"user"` tersedia. Jika database atau tabel dihapus, jalankan kembali `make dev-postgres` agar dibuat lagi. Tabel memakai `password_hash` untuk menyimpan hash password; `updated_at` diperbarui otomatis saat baris berubah. File setup ada di `database/`.
+
+Backend terhubung ke PostgreSQL dengan pool koneksi pada `backend/internal/database/`. API `GET http://localhost:8080/user` mengembalikan daftar user tanpa menyertakan `password_hash`. Akun `admin` dibuat dari hash bcrypt pada `database/002_seed_admin.sql` jika username tersebut belum ada.
+
+Login tersedia melalui `POST http://localhost:8080/login` dengan JSON `{"username":"admin","password":"<password>"}`. Respons sukses berisi `user` dan JWT `token` yang berlaku 24 jam. JWT ditandatangani dengan HS256; `JWT_SECRET` minimal 32 karakter. Untuk development, Makefile dan Compose menyediakan secret default. Ganti melalui variabel `JWT_SECRET` di `.env` sebelum memakai deployment.
+
 ```bash
 make logs     # ikuti log Docker; Ctrl+C untuk keluar dari tampilan log
 make ps       # status container
@@ -34,7 +40,7 @@ make dev
 
 PostgreSQL, frontend, dan backend berjalan di background, lalu prompt langsung kembali. Jika dependency Vite belum terpasang, Make memasangnya. Buka <http://localhost:5173>.
 
-Untuk menjalankan hanya PostgreSQL, gunakan `make dev-postgres`. Database tersedia di `localhost:5432`.
+Untuk menjalankan hanya PostgreSQL beserta pemeriksaan database dan tabelnya, gunakan `make dev-postgres`. Database tersedia di `localhost:5432`.
 
 Perintah terpisah:
 
@@ -61,7 +67,7 @@ make frontend-logs  # ikuti log frontend saja
 make dev-stop       # hentikan frontend, backend, dan PostgreSQL
 ```
 
-`dev-postgres-reload` mempertahankan volume data. Variabel inisialisasi seperti `POSTGRES_USER`, `POSTGRES_DB`, dan `POSTGRES_PASSWORD` hanya berlaku saat volume database masih kosong; mengganti nilainya setelah database dibuat tidak mengubah user, database, atau password yang sudah ada.
+`dev-postgres-reload` mempertahankan volume data dan menjalankan ulang pemeriksaan schema. Variabel inisialisasi seperti `POSTGRES_USER`, `POSTGRES_DB`, dan `POSTGRES_PASSWORD` hanya berlaku saat volume database masih kosong; mengganti nilainya setelah database dibuat tidak mengubah user, database, atau password yang sudah ada. Jika tabel dihapus, proses ensure membuat tabel kosong kembali; data yang sudah terhapus tidak dapat dipulihkan tanpa backup.
 
 Proxy API memakai `localhost:8080` saat dijalankan lokal dan `backend:8080` saat dijalankan dengan Docker Compose.
 
