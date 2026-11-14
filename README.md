@@ -54,15 +54,35 @@ GNU Make tersedia umum di Linux/macOS. Di Windows gunakan WSL atau Git Bash deng
 
 ## Push perubahan ke Git
 
-Periksa status repository dengan `make git-status`. Commit perubahan terlebih dahulu, lalu jalankan:
+Periksa perubahan terlebih dahulu:
+
+```bash
+make git-status
+```
+
+Untuk menambahkan semua perubahan, membuat commit dengan pesan pilihan Anda, lalu push:
+
+```bash
+make git-commit-push MESSAGE="Tambah script Docker dasar"
+```
+
+`MESSAGE` wajib diisi. Jika kosong atau tidak diberikan, target akan berhenti dengan petunjuk penggunaan. Target ini menambahkan perubahan repository kecuali file `.DS_Store` dan cache `frontend/.vite/`. Periksa `make git-status` terlebih dahulu untuk memastikan perubahan yang akan disertakan.
+
+Jika perubahan sudah di-commit dan hanya perlu di-push:
+
+```bash
+make git-push
+```
+
+Target `git-push` mendorong commit pada branch aktif ke upstream yang sudah disetel. Jika branch belum memiliki upstream, target memakai remote bernama `origin` dan menyetelnya.
+
+Untuk melakukan langkah-langkah tersebut secara manual:
 
 ```bash
 git add .
 git commit -m "Update starter project"
-make git-push
+git push
 ```
-
-Target `git-push` mendorong commit pada branch aktif ke upstream yang sudah disetel. Jika branch belum memiliki upstream, target memakai remote bernama `origin` dan menyetelnya. Perubahan yang belum di-commit tidak ikut ter-push.
 
 ## Struktur
 

@@ -81,6 +81,6 @@ git-push:
 
 git-commit-push:
 	@if [ -z "$(MESSAGE)" ]; then echo 'Gunakan: make git-commit-push MESSAGE="pesan commit Anda"'; exit 2; fi
-	git add -A
+	git add -A -- . ':(exclude,glob)**/.DS_Store'
 	git commit -m "$(MESSAGE)"
 	$(MAKE) git-push
