@@ -2,7 +2,7 @@
 
 # Docker commands return to the prompt; use logs to follow output.
 up:
-	docker compose up --build -d postgres
+	docker compose up --build -d --force-recreate postgres
 	$(MAKE) dev-postgres-ensure
 	docker compose up --build -d backend frontend
 
@@ -46,7 +46,8 @@ dev-frontend:
 dev-postgres: dev-postgres-start
 
 dev-postgres-start:
-	docker compose up -d postgres
+	# Recreate to pick up bind-mount changes (for example /docker-bootstrap).
+	docker compose up -d --force-recreate postgres
 	$(MAKE) dev-postgres-ensure
 
 dev-postgres-ensure:

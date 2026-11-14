@@ -14,7 +14,9 @@ Container berjalan di background sehingga prompt terminal langsung kembali. Buka
 
 Database awal: `kevinside`, user: `kevinside`, password development default: `local_dev_password`. Anda dapat mengganti password dengan mengatur `POSTGRES_PASSWORD` di file `.env` pada root project. Dari container backend, host database nantinya adalah `postgres` dan port `5432`.
 
-Setiap perintah start PostgreSQL melalui Makefile juga memastikan database `kevinside` dan tabel `"user"` tersedia. Jika database atau tabel dihapus, jalankan kembali `make dev-postgres` agar dibuat lagi. Tabel memakai `password_hash` untuk menyimpan hash password; `updated_at` diperbarui otomatis saat baris berubah. File setup ada di `database/`.
+Setiap perintah start PostgreSQL melalui Makefile memastikan database `kevinside` tersedia dan menerapkan script SQL yang belum dijalankan dari folder `database/`. Riwayat disimpan pada tabel `public.schema_scripts`, termasuk nama file, checksum SHA-256, dan waktu penerapan. Namai script baru dengan urutan tiga digit, misalnya `003_add_user_email.sql`. Jika file script yang sudah diterapkan berubah, proses akan berhenti dan meminta Anda meninjau file tersebut. Untuk menjalankan ulang, hapus baris script itu dari tabel `schema_scripts` di DBeaver lalu jalankan `make dev-postgres`.
+
+Menghapus baris riwayat tidak membatalkan perubahan SQL yang sudah dilakukan. Setiap script dijalankan dalam satu transaksi sehingga script yang gagal akan di-rollback. Sebelum menjalankan ulang script yang berhasil sebelumnya, pastikan script aman dijalankan lagi pada data saat ini atau batalkan dulu perubahan sebelumnya secara manual. Tabel `"user"` memakai `password_hash` untuk menyimpan hash password; `updated_at` diperbarui otomatis saat baris berubah. File setup ada di `database/`.
 
 Backend terhubung ke PostgreSQL dengan pool koneksi pada `backend/internal/database/`. API `GET http://localhost:8080/user` mengembalikan daftar user tanpa menyertakan `password_hash`. Akun `admin` dibuat dari hash bcrypt pada `database/002_seed_admin.sql` jika username tersebut belum ada.
 
@@ -40,7 +42,7 @@ make dev
 
 PostgreSQL, frontend, dan backend berjalan di background, lalu prompt langsung kembali. Jika dependency Vite belum terpasang, Make memasangnya. Buka <http://localhost:5173>.
 
-Untuk menjalankan hanya PostgreSQL beserta pemeriksaan database dan tabelnya, gunakan `make dev-postgres`. Database tersedia di `localhost:5432`.
+Untuk menjalankan hanya PostgreSQL beserta pemeriksaan database dan schema, gunakan `make dev-postgres`. Database tersedia di `localhost:5432`. Target ini membuat ulang container PostgreSQL agar bind mount terbaru untuk folder `database/` terpasang; volume data bernama tetap dipertahankan.
 
 Perintah terpisah:
 
