@@ -1,4 +1,4 @@
-.PHONY: up down stop build rebuild logs ps restart clean dev dev-backend dev-frontend dev-stop dev-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs git-status git-push git-commit-push
+.PHONY: up down stop build rebuild logs ps restart clean dev dev-backend dev-frontend dev-postgres dev-postgres-start dev-postgres-stop dev-postgres-reload dev-postgres-logs dev-stop dev-logs dev-app-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs git-status git-push git-commit-push
 
 # Docker commands return to the prompt; use logs to follow output.
 up:
@@ -29,6 +29,7 @@ clean:
 
 # Local development without Docker. Services run in the background.
 dev:
+	$(MAKE) dev-postgres-start
 	$(MAKE) backend-start
 	$(MAKE) frontend-start
 
@@ -38,11 +39,29 @@ dev-backend:
 dev-frontend:
 	$(MAKE) frontend-start
 
+dev-postgres: dev-postgres-start
+
+dev-postgres-start:
+	docker compose up -d postgres
+
+dev-postgres-stop:
+	docker compose stop postgres
+
+dev-postgres-reload:
+	docker compose up -d --force-recreate postgres
+
+dev-postgres-logs:
+	docker compose logs -f postgres
+
 dev-stop:
 	$(MAKE) frontend-stop
 	$(MAKE) backend-stop
+	$(MAKE) dev-postgres-stop
 
 dev-logs:
+	$(MAKE) --jobs=2 dev-app-logs dev-postgres-logs
+
+dev-app-logs:
 	tail -f backend/tmp/backend.log frontend/tmp/frontend.log
 
 backend-start:
@@ -81,6 +100,7 @@ git-push:
 
 git-commit-push:
 	@if [ -z "$(MESSAGE)" ]; then echo 'Gunakan: make git-commit-push MESSAGE="pesan commit Anda"'; exit 2; fi
-	git add -A -- . ':(exclude,glob)**/.DS_Store'
+	git add -A
+	git reset --quiet HEAD -- .DS_Store ':(glob)**/.DS_Store' backend/tmp frontend/tmp
 	git commit -m "$(MESSAGE)"
 	$(MAKE) git-push

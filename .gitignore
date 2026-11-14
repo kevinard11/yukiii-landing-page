@@ -1,2 +1,5 @@
 .DS_Store
 frontend/.vite/
+.env
+backend/tmp/
+frontend/tmp/
