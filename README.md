@@ -66,8 +66,10 @@ Untuk kontrol seluruh proses development:
 make dev-logs       # ikuti log frontend, backend, dan PostgreSQL
 make backend-logs   # ikuti log backend saja
 make frontend-logs  # ikuti log frontend saja
-make dev-stop       # hentikan frontend, backend, dan PostgreSQL
+make dev-stop       # hentikan frontend/backend lokal dan semua container Compose
 ```
+
+`make dev-stop` memeriksa PID service dan listener pada port `5173`/`8080`, menunggu proses berhenti, lalu mencoba menghentikannya paksa jika masih hidup. Pemindaian proses orphan menggunakan `lsof` (tersedia bawaan di macOS). Perintah gagal dengan pesan PID jika sistem operasi menolak sinyal berhenti; file PID tidak dihapus sebelum proses terkonfirmasi berhenti.
 
 `dev-postgres-reload` mempertahankan volume data dan menjalankan ulang pemeriksaan schema. Variabel inisialisasi seperti `POSTGRES_USER`, `POSTGRES_DB`, dan `POSTGRES_PASSWORD` hanya berlaku saat volume database masih kosong; mengganti nilainya setelah database dibuat tidak mengubah user, database, atau password yang sudah ada. Jika tabel dihapus, proses ensure membuat tabel kosong kembali; data yang sudah terhapus tidak dapat dipulihkan tanpa backup.
 
