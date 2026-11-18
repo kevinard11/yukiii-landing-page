@@ -5,7 +5,11 @@ const apiStatus = ref("Menghubungkan ke backend...");
 
 onMounted(async () => {
   try {
-    const response = await fetch("/api/health");
+    const response = await fetch("/api/health", {
+      headers: {
+        Authorization: "Bearer ainayaaurelya",
+      },
+    });
     if (!response.ok) throw new Error("Backend merespons dengan error");
     const data = await response.json();
     apiStatus.value = `${data.status}: ${data.message}`;
@@ -28,7 +32,8 @@ onMounted(async () => {
         <span>{{ apiStatus }}</span>
       </div>
       <p class="hint">
-        Frontend: <code>localhost:5173</code> · API: <code>localhost:8080</code>
+        Frontend: <code>localhost:5173</code> · Backend:
+        <code>localhost:8080</code>
       </p>
     </section>
   </main>

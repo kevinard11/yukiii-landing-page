@@ -3,15 +3,21 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"log"
 	"net/http"
 	"time"
 
+	"example.com/starter/backend/internal/business"
 	"example.com/starter/backend/internal/models"
 )
 
 type userService interface {
 	GetAllUser(ctx context.Context) ([]models.User, error)
+	GetUserByIdentifier(ctx context.Context, identifier string) (models.User, error)
+	CreateUser(ctx context.Context, input business.CreateUserInput, role string) (models.User, error)
+	UpdateUser(ctx context.Context, userID int64, input business.UpdateUserInput) (models.User, error)
 }
 
 type UserHandler struct {
@@ -29,13 +35,151 @@ func (h *UserHandler) GetAllUser(w http.ResponseWriter, r *http.Request) {
 	users, err := h.users.GetAllUser(ctx)
 	if err != nil {
 		log.Printf("Gagal mengambil user: %v", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{
-			"error": "Gagal mengambil data user",
-		})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal mengambil data user"})
+		return
+	}
+	writeJSON(w, http.StatusOK, users)
+}
+
+func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+
+	user, err := h.users.GetUserByIdentifier(ctx, r.PathValue("identifier"))
+	if err != nil {
+		writeUserServiceError(w, "Gagal mengambil user", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, user)
+}
+
+func (h *UserHandler) Signup(w http.ResponseWriter, r *http.Request) {
+	h.createUser(w, r, "user")
+}
+
+func (h *UserHandler) CreateUserAsAdmin(w http.ResponseWriter, r *http.Request) {
+	principal, ok := AuthenticatedPrincipal(r.Context())
+	if !ok || principal.Role.RoleName != "admin" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Hanya admin yang dapat membuat user melalui endpoint ini"})
 		return
 	}
 
-	writeJSON(w, http.StatusOK, users)
+	h.createUser(w, r, "")
+}
+
+func (h *UserHandler) createUser(w http.ResponseWriter, r *http.Request, forcedRole string) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	var request struct {
+		Username string          `json:"username"`
+		Email    string          `json:"email"`
+		Password string          `json:"password"`
+		Role     string          `json:"role"`
+		Profile  *models.Profile `json:"profile"`
+	}
+	if err := decoder.Decode(&request); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body JSON tidak valid"})
+		return
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body harus berisi satu objek JSON"})
+		return
+	}
+	if request.Profile == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "profile wajib diisi"})
+		return
+	}
+
+	role := forcedRole
+	if role == "" {
+		role = request.Role
+		if role == "" {
+			role = "user"
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	user, err := h.users.CreateUser(ctx, business.CreateUserInput{
+		Username: request.Username,
+		Email:    request.Email,
+		Password: request.Password,
+		Profile:  *request.Profile,
+	}, role)
+	if err != nil {
+		writeUserServiceError(w, "Gagal membuat user", err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, user)
+}
+
+func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	user, err := h.users.GetUserByIdentifier(ctx, r.PathValue("identifier"))
+	if err != nil {
+		writeUserServiceError(w, "Gagal mencari user", err)
+		return
+	}
+	principal, ok := AuthenticatedPrincipal(r.Context())
+	if !ok || (principal.Role.RoleName != "admin" && principal.UserID != user.UserID) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Tidak memiliki akses untuk mengubah user ini"})
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	var request struct {
+		Username        *string `json:"username"`
+		Email           *string `json:"email"`
+		Password        *string `json:"password"`
+		CurrentPassword string  `json:"current_password"`
+	}
+	if err := decoder.Decode(&request); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body JSON tidak valid"})
+		return
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body harus berisi satu objek JSON"})
+		return
+	}
+
+	updated, err := h.users.UpdateUser(ctx, user.UserID, business.UpdateUserInput{
+		Username:        request.Username,
+		Email:           request.Email,
+		Password:        request.Password,
+		CurrentPassword: request.CurrentPassword,
+		AdminOverride:   principal.Role.RoleName == "admin" && principal.UserID != user.UserID,
+	})
+	if err != nil {
+		writeUserServiceError(w, "Gagal mengubah user", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func writeUserServiceError(w http.ResponseWriter, message string, err error) {
+	switch {
+	case errors.Is(err, models.ErrUserNotFound):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "User tidak ditemukan"})
+	case errors.Is(err, models.ErrUserAlreadyExists):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "Username atau email sudah digunakan"})
+	case errors.Is(err, business.ErrInvalidUserInput):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Data user tidak valid; email harus valid dan password wajib diisi bersama current_password saat mengganti password"})
+	case errors.Is(err, business.ErrWeakPassword):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password minimal 8 karakter dan harus memiliki huruf kecil, huruf besar, angka, serta simbol"})
+	case errors.Is(err, business.ErrPasswordTooLong):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password maksimal 72 byte"})
+	case errors.Is(err, business.ErrInvalidCredentials):
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Password sekarang salah"})
+	default:
+		log.Printf("%s: %v", message, err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": message})
+	}
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

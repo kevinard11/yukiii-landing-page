@@ -32,8 +32,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	decoder.DisallowUnknownFields()
 
 	var request struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
+		Identifier string `json:"identifier"`
+		Username   string `json:"username"`
+		Email      string `json:"email"`
+		Password   string `json:"password"`
 	}
 	if err := decoder.Decode(&request); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body JSON tidak valid"})
@@ -43,17 +45,30 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body harus berisi satu objek JSON"})
 		return
 	}
-	if strings.TrimSpace(request.Username) == "" || request.Password == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "username dan password wajib diisi"})
+	identifiers := 0
+	for _, value := range []string{request.Identifier, request.Username, request.Email} {
+		if strings.TrimSpace(value) != "" {
+			identifiers++
+		}
+	}
+	identifier := strings.TrimSpace(request.Identifier)
+	if identifier == "" {
+		identifier = strings.TrimSpace(request.Username)
+	}
+	if identifier == "" {
+		identifier = strings.TrimSpace(request.Email)
+	}
+	if identifiers != 1 || request.Password == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "isi tepat satu dari identifier, username, atau email, serta password"})
 		return
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 
-	user, token, err := h.auth.Login(ctx, request.Username, request.Password)
+	user, token, err := h.auth.Login(ctx, identifier, request.Password)
 	if errors.Is(err, business.ErrInvalidCredentials) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "username atau password salah"})
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "email/username atau password salah"})
 		return
 	}
 	if err != nil {

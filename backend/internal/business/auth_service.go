@@ -12,10 +12,10 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-var ErrInvalidCredentials = errors.New("username atau password salah")
+var ErrInvalidCredentials = errors.New("email/username atau password salah")
 
 type authUserRepository interface {
-	GetCredentialsByUsername(ctx context.Context, username string) (models.UserCredentials, error)
+	GetCredentialsByLogin(ctx context.Context, identifier string) (models.UserCredentials, error)
 }
 
 type AuthService struct {
@@ -32,8 +32,8 @@ func NewAuthService(users authUserRepository, jwtSecret string) *AuthService {
 	}
 }
 
-func (s *AuthService) Login(ctx context.Context, username, password string) (models.User, string, error) {
-	credentials, err := s.users.GetCredentialsByUsername(ctx, username)
+func (s *AuthService) Login(ctx context.Context, identifier, password string) (models.User, string, error) {
+	credentials, err := s.users.GetCredentialsByLogin(ctx, identifier)
 	if errors.Is(err, models.ErrUserNotFound) {
 		return models.User{}, "", ErrInvalidCredentials
 	}
@@ -49,9 +49,14 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (mod
 	claims := jwt.MapClaims{
 		"sub":      strconv.FormatInt(credentials.User.UserID, 10),
 		"username": credentials.User.Username,
-		"iss":      "kevinside-api",
-		"iat":      now.Unix(),
-		"exp":      now.Add(s.tokenTTL).Unix(),
+		"role": map[string]any{
+			"role_id":          credentials.User.Role.RoleID,
+			"role_name":        credentials.User.Role.RoleName,
+			"role_description": credentials.User.Role.RoleDescription,
+		},
+		"iss": "kevinside-api",
+		"iat": now.Unix(),
+		"exp": now.Add(s.tokenTTL).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	signedToken, err := token.SignedString(s.jwtSecret)

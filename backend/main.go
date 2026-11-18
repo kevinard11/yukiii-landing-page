@@ -12,6 +12,7 @@ import (
 	"example.com/starter/backend/internal/api"
 	"example.com/starter/backend/internal/business"
 	"example.com/starter/backend/internal/database"
+	"example.com/starter/backend/internal/email"
 	"example.com/starter/backend/internal/repository"
 )
 
@@ -33,7 +34,14 @@ func main() {
 		log.Fatal("JWT_SECRET harus diisi dengan minimal 32 karakter")
 	}
 	authService := business.NewAuthService(userRepository, jwtSecret)
+	authTokenService := business.NewAuthTokenService(jwtSecret)
 	authHandler := api.NewAuthHandler(authService)
+	passwordResetURL := os.Getenv("PASSWORD_RESET_URL")
+	if passwordResetURL == "" {
+		passwordResetURL = "http://localhost:5173/reset-password"
+	}
+	passwordService := business.NewPasswordService(userRepository, email.NewSMTPMailerFromEnv(), passwordResetURL)
+	passwordHandler := api.NewPasswordHandler(passwordService)
 
 	mux := http.NewServeMux()
 
@@ -45,12 +53,19 @@ func main() {
 		})
 	})
 	mux.HandleFunc("GET /user", userHandler.GetAllUser)
+	mux.HandleFunc("GET /user/{identifier}", userHandler.GetUser)
+	mux.HandleFunc("POST /user", userHandler.CreateUserAsAdmin)
+	mux.HandleFunc("PATCH /user/{identifier}", userHandler.UpdateUser)
+	mux.HandleFunc("POST /signup", userHandler.Signup)
 	mux.HandleFunc("POST /login", authHandler.Login)
+	mux.HandleFunc("PATCH /password/change", passwordHandler.ChangePassword)
+	mux.HandleFunc("POST /reset-password", passwordHandler.RequestReset)
+	mux.HandleFunc("PATCH /reset-password", passwordHandler.ConfirmReset)
 
 	log.Println("Backend berjalan di http://localhost:8080")
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           withCORS(mux),
+		Handler:           withCORS(api.RequireAuth(authTokenService, mux)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -64,7 +79,7 @@ func withCORS(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin", "http://localhost:5173")
 			w.Header().Set("Vary", "Origin")
 		}
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)

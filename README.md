@@ -18,9 +18,42 @@ Setiap perintah start PostgreSQL melalui Makefile memastikan database `kevinside
 
 Menghapus baris riwayat tidak membatalkan perubahan SQL yang sudah dilakukan. Setiap script dijalankan dalam satu transaksi sehingga script yang gagal akan di-rollback. Sebelum menjalankan ulang script yang berhasil sebelumnya, pastikan script aman dijalankan lagi pada data saat ini atau batalkan dulu perubahan sebelumnya secara manual. Tabel `"user"` memakai `password_hash` untuk menyimpan hash password; `updated_at` diperbarui otomatis saat baris berubah. File setup ada di `database/`.
 
-Backend terhubung ke PostgreSQL dengan pool koneksi pada `backend/internal/database/`. API `GET http://localhost:8080/user` mengembalikan daftar user tanpa menyertakan `password_hash`. Akun `admin` dibuat dari hash bcrypt pada `database/002_seed_admin.sql` jika username tersebut belum ada.
+Backend terhubung ke PostgreSQL dengan pool koneksi pada `backend/internal/database/`. Akun `admin` dibuat dari hash bcrypt pada `database/002_seed_admin.sql` jika username tersebut belum ada. Migration `003_user_profile_roles_and_password_reset.sql` menambahkan email wajib admin `drlobsterard@gmail.com`, role `admin`/`user`, tabel profile, dan penyimpanan token reset. Profile admin awal memakai nilai contoh (`Membaca`, `+620000000000`, `Administrator`) yang dapat diubah kemudian.
 
-Login tersedia melalui `POST http://localhost:8080/login` dengan JSON `{"username":"admin","password":"<password>"}`. Respons sukses berisi `user` dan JWT `token` yang berlaku 24 jam. JWT ditandatangani dengan HS256; `JWT_SECRET` minimal 32 karakter. Untuk development, Makefile dan Compose menyediakan secret default. Ganti melalui variabel `JWT_SECRET` di `.env` sebelum memakai deployment.
+### API user dan password
+
+Login tersedia melalui `POST /login`. Kirim tepat satu field identitas (`identifier`, `username`, atau `email`) dan `password`. Contoh: `{"email":"drlobsterard@gmail.com","password":"<password>"}`. Respons sukses berisi `user` dan JWT `token` yang berlaku 24 jam. Deskripsi role akun ikut dikembalikan di `user.role.role_description`; nilainya diambil dari tabel `role` dan user API hanya menampilkan deskripsinya.
+
+Semua endpoint selain login, signup, dan dua endpoint reset password membutuhkan header `Authorization: Bearer <token>`. JWT ditandatangani dengan HS256; `JWT_SECRET` minimal 32 karakter. Untuk development, Makefile dan Compose menyediakan secret default. Ganti melalui variabel `JWT_SECRET` di `.env` sebelum deployment. Token development `ainayaaurelya` memiliki akses admin dan harus dihapus dari `backend/internal/business/auth_token_service.go` sebelum deployment.
+
+| Method | Endpoint | Akses | Fungsi |
+|---|---|---|---|
+| GET | `/user` | Login | Daftar user beserta profile |
+| GET | `/user/{user_id_atau_username}` | Login | Detail user beserta profile |
+| POST | `/signup` | Publik | Membuat akun dengan role `user` dan profile |
+| POST | `/user` | Admin | Membuat akun; role `user` secara default, dapat diisi `admin` atau `user` |
+| PATCH | `/user/{user_id_atau_username}` | Pemilik akun atau admin | Mengubah username/email; password opsional |
+| PATCH | `/password/change` | Login | Mengganti password dengan password sekarang |
+| POST | `/reset-password` | Publik | Meminta link reset dengan body `{"email":"user@example.com"}` |
+| PATCH | `/reset-password` | Publik | Mengatur password baru dengan body `{"token":"<token-dari-email>","new_password":"..."}` |
+| GET | `/api/health` | Login | Status backend |
+
+Contoh body signup dan pembuatan user admin:
+
+```json
+{
+  "username": "kevin",
+  "email": "kevin@example.com",
+  "password": "password-minimal-8-karakter",
+  "profile": { "hobbies": "membaca", "phone": "+628123456789", "job": "developer" }
+}
+```
+
+Password saat signup, update, ganti, atau reset harus minimal 8 karakter dan memiliki huruf kecil, huruf besar, angka, serta simbol. Batas atasnya 72 byte mengikuti batas bcrypt.
+
+Untuk PATCH user, field bersifat opsional (`username`, `email`, `password`). Mengubah password melalui endpoint ini memerlukan `current_password` untuk akun sendiri; admin yang mengubah akun orang lain dapat langsung menetapkan password baru. Endpoint khusus `PATCH /password/change` selalu memerlukan `current_password` dan `new_password`.
+
+`POST /reset-password` memeriksa email di tabel user. Jika akun ditemukan, backend menyimpan hash token dan mengirim tautan; respons tetap sama jika email tidak ditemukan agar endpoint tidak membocorkan akun mana yang terdaftar. Token berlaku satu jam dan dapat digunakan satu kali. Tautan lengkapnya berbentuk `http://localhost:5173/reset-password?token=<token-acak>`; contoh format: `http://localhost:5173/reset-password?token=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA` (token contoh ini bukan token aktif). Saat `APP_ENV` bukan `production` dan SMTP belum dikonfigurasi, tautan ditulis ke log backend agar flow dapat dicoba secara lokal. Untuk mengirim email sungguhan, atur `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, dan `PASSWORD_RESET_URL`. Default URL reset adalah `http://localhost:5173/reset-password`; frontend perlu membaca query `token` dan mengirimnya ke `PATCH /reset-password`. Untuk menjalankan backend di luar Docker, ekspor variabel environment yang sama ke proses backend. Middleware HTTP berada di `backend/internal/api/`, sementara validasi token dan logika akun berada di `backend/internal/business/`.
 
 ```bash
 make logs     # ikuti log Docker; Ctrl+C untuk keluar dari tampilan log

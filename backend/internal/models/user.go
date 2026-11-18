@@ -1,21 +1,14 @@
 package models
 
-import (
-	"errors"
-	"time"
-)
-
-var ErrUserNotFound = errors.New("user tidak ditemukan")
+import "time"
 
 type User struct {
 	UserID    int64     `json:"user_id"`
 	Username  string    `json:"username"`
+	Email     string    `json:"email"`
+	Role      Role      `json:"role"`
+	Profile   *Profile  `json:"profile,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	IsActive  bool      `json:"is_active"`
-}
-
-type UserCredentials struct {
-	User         User
-	PasswordHash string
 }
