@@ -122,6 +122,32 @@ definitions:
         example: 12
         type: integer
     type: object
+  models.AlbumDetail:
+    properties:
+      album_id:
+        example: 1
+        type: integer
+      created_at:
+        type: string
+      description:
+        example: Foto liburan keluarga
+        type: string
+      object_prefix:
+        example: 42/
+        type: string
+      photos:
+        items:
+          $ref: '#/definitions/models.Photo'
+        type: array
+      title:
+        example: Liburan Bali
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        example: 12
+        type: integer
+    type: object
   models.CreateAlbumRequest:
     properties:
       description:
@@ -132,6 +158,67 @@ definitions:
         type: string
     required:
     - title
+    type: object
+  models.Photo:
+    properties:
+      album_id:
+        example: 42
+        type: integer
+      content_type:
+        example: image/jpeg
+        type: string
+      created_at:
+        type: string
+      notes:
+        example: Foto saat liburan di Bali
+        type: string
+      object_key:
+        example: 42/holiday.jpg
+        type: string
+      original_filename:
+        example: holiday.jpg
+        type: string
+      photo_id:
+        example: 7
+        type: integer
+      size_bytes:
+        example: 204800
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  models.PhotoAccess:
+    properties:
+      access_url:
+        example: http://minio.example/bucket/42/photo.jpg?...
+        type: string
+      album_id:
+        example: 42
+        type: integer
+      content_type:
+        example: image/jpeg
+        type: string
+      created_at:
+        type: string
+      notes:
+        example: Foto saat liburan di Bali
+        type: string
+      object_key:
+        example: 42/holiday.jpg
+        type: string
+      original_filename:
+        example: holiday.jpg
+        type: string
+      photo_id:
+        example: 7
+        type: integer
+      size_bytes:
+        example: 204800
+        type: integer
+      updated_at:
+        type: string
+      url_expires_at:
+        type: string
     type: object
   models.Profile:
     properties:
@@ -147,6 +234,15 @@ definitions:
       role_description:
         type: string
       role_name:
+        type: string
+    type: object
+  models.UpdateAlbumRequest:
+    properties:
+      description:
+        example: Foto liburan keluarga
+        type: string
+      title:
+        example: Liburan Bali 2026
         type: string
     type: object
   models.User:
@@ -243,6 +339,286 @@ paths:
       summary: Create album
       tags:
       - Albums
+  /albums/{album_id}:
+    delete:
+      description: Permanently deletes the album's MinIO objects and database record,
+        including photo metadata. The album must belong to the authenticated user.
+      parameters:
+      - description: Album ID
+        example: 42
+        in: path
+        name: album_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Album deleted
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete album
+      tags:
+      - Albums
+    get:
+      description: Returns an album and its registered photo metadata. The album must
+        belong to the authenticated user.
+      parameters:
+      - description: Album ID
+        example: 42
+        in: path
+        name: album_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.AlbumDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get album details
+      tags:
+      - Albums
+    patch:
+      consumes:
+      - application/json
+      description: Updates one or both editable fields for an album owned by the authenticated
+        user. Omitted fields remain unchanged.
+      parameters:
+      - description: Album ID
+        example: 42
+        in: path
+        name: album_id
+        required: true
+        type: integer
+      - description: Fields to update
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.UpdateAlbumRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Album'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update album
+      tags:
+      - Albums
+  /albums/{album_id}/photos:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Uploads a JPEG, PNG, GIF, WebP, or restricted static SVG image
+        (maximum 10 MiB; SVG maximum 1 MiB) to the authenticated user's album. The
+        filename extension must match the detected image format. Send multipart/form-data
+        with a required "file" field and optional "notes" field (maximum 2000 characters).
+      parameters:
+      - description: Album ID
+        example: 42
+        in: path
+        name: album_id
+        required: true
+        type: integer
+      - description: JPEG (.jpg/.jpeg), PNG, GIF, WebP, or safe SVG image
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: Notes for this photo (max 2000 characters)
+        in: formData
+        name: notes
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Photo'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Upload photo
+      tags:
+      - Album photos
+  /albums/{album_id}/photos/{photo_id}:
+    delete:
+      description: Permanently deletes the photo object from MinIO and its metadata
+        from PostgreSQL. The album must belong to the authenticated user.
+      parameters:
+      - description: Album ID
+        example: 42
+        in: path
+        name: album_id
+        required: true
+        type: integer
+      - description: Photo ID
+        example: 7
+        in: path
+        name: photo_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Photo deleted
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete photo
+      tags:
+      - Album photos
+    get:
+      description: Returns photo metadata and a presigned MinIO URL valid for 15 minutes.
+        The album must belong to the authenticated user.
+      parameters:
+      - description: Album ID
+        example: 42
+        in: path
+        name: album_id
+        required: true
+        type: integer
+      - description: Photo ID
+        example: 7
+        in: path
+        name: photo_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.PhotoAccess'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get photo
+      tags:
+      - Album photos
   /api/health:
     get:
       description: Checks that the API process is responding. This endpoint still

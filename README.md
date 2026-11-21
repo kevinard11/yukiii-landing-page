@@ -24,11 +24,11 @@ Backend terhubung ke PostgreSQL dengan pool koneksi pada `backend/internal/datab
 
 ### Persiapan album dan MinIO
 
-Migration `database/006_album_storage.sql` membuat tabel `albums` dan `photos` beserta foreign key, index, dan timestamps. Migration diterapkan otomatis saat menjalankan `make dev-postgres` atau `make up`; riwayatnya dicatat pada `public.schema_scripts`. Tabel hanya menyimpan metadata foto dan `object_key`; file foto berada di bucket MinIO. Penghapusan metadata melalui cascade tidak menghapus object dari MinIO, jadi business logic album nantinya perlu menghapus object sebelum menghapus album/user.
+Migration `database/006_album_storage.sql` membuat tabel `albums` dan `photos`; migration `database/007_photo_notes.sql` menambahkan kolom `notes` pada foto. Migration diterapkan otomatis saat menjalankan `make dev-postgres` atau `make up`; riwayatnya dicatat pada `public.schema_scripts`. Tabel menyimpan metadata foto dan `object_key`; file foto berada di bucket MinIO. Endpoint hapus album menghapus object pada prefix MinIO sebelum menghapus record album beserta metadata foto.
 
-Adapter object storage ada di `backend/internal/storage/`, dengan implementasi MinIO pada `backend/internal/storage/minio/`. Adapter menyediakan pemeriksaan bucket, pembuatan prefix album, upload, hapus object, dan presigned URL untuk digunakan oleh service album. Backend memeriksa akses dan keberadaan bucket saat startup jika `MINIO_ENDPOINT` diatur. Jika variabel itu kosong, koneksi MinIO dilewati agar aplikasi yang belum memakai album tetap dapat dijalankan; dalam kondisi ini `POST /albums` merespons 503 dan tidak membuat record. Bucket tidak dibuat otomatis; buat bucket privat `kevinside` melalui MinIO terlebih dahulu.
+Adapter object storage ada di `backend/internal/storage/`, dengan implementasi MinIO pada `backend/internal/storage/minio/`. Adapter menyediakan pemeriksaan bucket, pembuatan prefix album, upload, hapus object/prefix, dan presigned URL untuk digunakan oleh service album. Backend memeriksa akses dan keberadaan bucket saat startup jika `MINIO_ENDPOINT` diatur. Jika variabel itu kosong, koneksi MinIO dilewati agar aplikasi yang belum memakai album tetap dapat dijalankan; dalam kondisi ini `POST /albums` merespons 503 dan tidak membuat record. Bucket tidak dibuat otomatis; buat bucket privat `kevinside` melalui MinIO terlebih dahulu.
 
-Saat `POST /albums` berhasil, service membuat record PostgreSQL lalu menulis folder marker kosong `album_id/` ke bucket `kevinside`, misalnya `kevinside/42/`. Marker ini membuat prefix tampak di MinIO Console sebelum foto pertama diunggah. Saat nanti upload foto tersedia, backend dapat memakai key seperti `42/<nama-acak>.jpg`. Jika penulisan marker gagal, service mencoba menghapus marker dan record album sebagai kompensasi.
+Saat `POST /albums` berhasil, service membuat record PostgreSQL lalu menulis folder marker kosong `album_id/` ke bucket `kevinside`, misalnya `kevinside/42/`. Upload mendukung JPEG (`.jpg`/`.jpeg`), PNG, GIF, WebP, dan subset SVG statis; ekstensi harus sesuai dengan signature isi. File maksimal 10 MiB dan SVG maksimal 1 MiB. SVG hanya menerima elemen gambar dan teks statis; script, event handler, style, DTD, serta referensi eksternal ditolak. Form upload dapat menyertakan field `notes` opsional (maksimal 2000 karakter), yang disimpan di tabel `photos`. URL akses foto yang dikembalikan oleh GET bersifat presigned dan berlaku selama 15 menit.
 
 Konfigurasi backend: `MINIO_ENDPOINT`, `MINIO_DOCKER_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, dan `MINIO_USE_SSL`. Buat access key khusus aplikasi yang hanya memiliki izin yang diperlukan pada bucket album; jangan pakai root credential MinIO untuk aplikasi atau frontend. `MINIO_ENDPOINT` dipakai backend Go yang berjalan langsung di laptop (biasanya `127.0.0.1:9000`). `MINIO_DOCKER_ENDPOINT` dipakai backend container; pada Docker Desktop biasanya `host.docker.internal:9000`. Jika kedua Compose memakai jaringan Docker eksternal yang sama, endpoint container dapat memakai nama service MinIO, misalnya `minio:9000`.
 
@@ -67,6 +67,12 @@ Semua endpoint selain login, signup, dan dua endpoint reset password membutuhkan
 | PATCH | `/reset-password` | Publik | Mengatur password baru dengan body `{"token":"<token-dari-email>","new_password":"..."}` |
 | POST | `/albums` | Login | Membuat album untuk user dari token |
 | GET | `/albums` | Login | Mendapatkan album milik user dari token |
+| GET | `/albums/{album_id}` | Login | Mendapatkan detail album dan daftar metadata foto |
+| PATCH | `/albums/{album_id}` | Login | Mengubah title dan/atau description album |
+| DELETE | `/albums/{album_id}` | Login | Menghapus object MinIO, album, dan metadata fotonya |
+| POST | `/albums/{album_id}/photos` | Login | Upload foto multipart dengan field `file` (maksimal 10 MiB) |
+| GET | `/albums/{album_id}/photos/{photo_id}` | Login | Mendapatkan metadata foto dan URL akses sementara |
+| DELETE | `/albums/{album_id}/photos/{photo_id}` | Login | Menghapus object foto dan metadata fotonya |
 | GET | `/api/health` | Login | Status backend |
 
 Contoh membuat album:
@@ -79,7 +85,16 @@ Content-Type: application/json
 {"title":"Liburan Bali","description":"Foto liburan keluarga"}
 ```
 
-`GET /albums` mengembalikan array album terbaru lebih dahulu. Kedua endpoint hanya menggunakan `user_id` dari JWT, sehingga request tidak dapat menentukan atau membaca album user lain. Spesifikasi keduanya tersedia di Swagger pada <http://localhost:8080/swagger/index.html>.
+`GET /albums` mengembalikan array album terbaru lebih dahulu. Semua endpoint album menggunakan `user_id` dari JWT dan hanya dapat membaca atau mengubah album milik user yang login. `PATCH` menerima satu atau kedua field `title` dan `description`; field yang dihilangkan tidak berubah. `DELETE` merespons `204 No Content`. Spesifikasi tersedia di Swagger pada <http://localhost:8080/swagger/index.html>.
+
+Contoh upload foto dengan notes:
+
+```bash
+curl -X POST 'http://localhost:8080/albums/42/photos' \
+  -H 'Authorization: Bearer <token>' \
+  -F 'file=@/path/to/photo.jpg' \
+  -F 'notes=Foto saat liburan di Bali'
+```
 
 Contoh body signup dan pembuatan user admin:
 

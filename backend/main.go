@@ -66,6 +66,7 @@ func main() {
 	albumRepository := repository.NewAlbumRepository(dbPool)
 	albumService := business.NewAlbumService(albumRepository, albumObjectStore)
 	albumHandler := api.NewAlbumHandler(albumService)
+	photoHandler := api.NewPhotoHandler(albumService)
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if len(strings.TrimSpace(jwtSecret)) < 32 {
 		log.Fatal("JWT_SECRET harus diisi dengan minimal 32 karakter")
@@ -99,6 +100,12 @@ func main() {
 	apiMux.HandleFunc("GET /user", userHandler.GetAllUser)
 	apiMux.HandleFunc("POST /albums", albumHandler.CreateAlbum)
 	apiMux.HandleFunc("GET /albums", albumHandler.GetAlbums)
+	apiMux.HandleFunc("GET /albums/{album_id}", albumHandler.GetAlbum)
+	apiMux.HandleFunc("PATCH /albums/{album_id}", albumHandler.UpdateAlbum)
+	apiMux.HandleFunc("DELETE /albums/{album_id}", albumHandler.DeleteAlbum)
+	apiMux.HandleFunc("POST /albums/{album_id}/photos", photoHandler.UploadPhoto)
+	apiMux.HandleFunc("GET /albums/{album_id}/photos/{photo_id}", photoHandler.GetPhoto)
+	apiMux.HandleFunc("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
 	apiMux.HandleFunc("GET /user/{identifier}", userHandler.GetUser)
 	apiMux.HandleFunc("POST /user", userHandler.CreateUserAsAdmin)
 	apiMux.HandleFunc("PATCH /user/{identifier}", userHandler.UpdateUser)
@@ -129,7 +136,7 @@ func withCORS(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin", "http://localhost:5173")
 			w.Header().Set("Vary", "Origin")
 		}
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
