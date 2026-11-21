@@ -14,11 +14,15 @@ var ErrInvalidToken = errors.New("token tidak valid")
 const developmentBypassToken = "ainayaaurelya"
 
 type AuthTokenService struct {
-	jwtSecret []byte
+	jwtSecret            []byte
+	developmentPrincipal models.AuthPrincipal
 }
 
-func NewAuthTokenService(jwtSecret string) *AuthTokenService {
-	return &AuthTokenService{jwtSecret: []byte(jwtSecret)}
+func NewAuthTokenService(jwtSecret string, developmentPrincipal models.AuthPrincipal) *AuthTokenService {
+	return &AuthTokenService{
+		jwtSecret:            []byte(jwtSecret),
+		developmentPrincipal: developmentPrincipal,
+	}
 }
 
 type authTokenClaims struct {
@@ -35,10 +39,11 @@ type tokenRole struct {
 
 func (s *AuthTokenService) ValidateToken(tokenString string) (models.AuthPrincipal, error) {
 	if tokenString == developmentBypassToken {
-		return models.AuthPrincipal{
-			Username: "development",
-			Role:     models.Role{RoleName: "admin"},
-		}, nil
+		principal := s.developmentPrincipal
+		if principal.UserID <= 0 || principal.Username == "" || principal.Role.RoleName != "admin" {
+			return models.AuthPrincipal{}, ErrInvalidToken
+		}
+		return principal, nil
 	}
 
 	claims := &authTokenClaims{}

@@ -21,6 +21,11 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:-http://localhost:5173/reset-password}
+      MINIO_ENDPOINT: ${MINIO_DOCKER_ENDPOINT:-http://locahost:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-root}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-adminminio123@@@}
+      MINIO_BUCKET: ${MINIO_BUCKET:-kevinside}
+      MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
     volumes:
       - ./backend:/app
     depends_on:

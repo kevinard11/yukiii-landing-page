@@ -22,6 +22,29 @@ Menghapus baris riwayat tidak membatalkan perubahan SQL yang sudah dilakukan. Se
 
 Backend terhubung ke PostgreSQL dengan pool koneksi pada `backend/internal/database/`. Akun `admin` dibuat dari hash bcrypt pada `database/002_seed_admin.sql` jika username tersebut belum ada. Migration `003_user_profile_roles_and_password_reset.sql` menambahkan email wajib admin `drlobsterard@gmail.com`, role `admin`/`user`, tabel profile, dan penyimpanan token reset. Profile admin awal memakai nilai contoh (`Membaca`, `+620000000000`, `Administrator`) yang dapat diubah kemudian.
 
+### Persiapan album dan MinIO
+
+Migration `database/006_album_storage.sql` membuat tabel `albums` dan `photos` beserta foreign key, index, dan timestamps. Migration diterapkan otomatis saat menjalankan `make dev-postgres` atau `make up`; riwayatnya dicatat pada `public.schema_scripts`. Tabel hanya menyimpan metadata foto dan `object_key`; file foto berada di bucket MinIO. Penghapusan metadata melalui cascade tidak menghapus object dari MinIO, jadi business logic album nantinya perlu menghapus object sebelum menghapus album/user.
+
+Adapter object storage ada di `backend/internal/storage/`, dengan implementasi MinIO pada `backend/internal/storage/minio/`. Adapter menyediakan pemeriksaan bucket, pembuatan prefix album, upload, hapus object, dan presigned URL untuk digunakan oleh service album. Backend memeriksa akses dan keberadaan bucket saat startup jika `MINIO_ENDPOINT` diatur. Jika variabel itu kosong, koneksi MinIO dilewati agar aplikasi yang belum memakai album tetap dapat dijalankan; dalam kondisi ini `POST /albums` merespons 503 dan tidak membuat record. Bucket tidak dibuat otomatis; buat bucket privat `kevinside` melalui MinIO terlebih dahulu.
+
+Saat `POST /albums` berhasil, service membuat record PostgreSQL lalu menulis folder marker kosong `album_id/` ke bucket `kevinside`, misalnya `kevinside/42/`. Marker ini membuat prefix tampak di MinIO Console sebelum foto pertama diunggah. Saat nanti upload foto tersedia, backend dapat memakai key seperti `42/<nama-acak>.jpg`. Jika penulisan marker gagal, service mencoba menghapus marker dan record album sebagai kompensasi.
+
+Konfigurasi backend: `MINIO_ENDPOINT`, `MINIO_DOCKER_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, dan `MINIO_USE_SSL`. Buat access key khusus aplikasi yang hanya memiliki izin yang diperlukan pada bucket album; jangan pakai root credential MinIO untuk aplikasi atau frontend. `MINIO_ENDPOINT` dipakai backend Go yang berjalan langsung di laptop (biasanya `127.0.0.1:9000`). `MINIO_DOCKER_ENDPOINT` dipakai backend container; pada Docker Desktop biasanya `host.docker.internal:9000`. Jika kedua Compose memakai jaringan Docker eksternal yang sama, endpoint container dapat memakai nama service MinIO, misalnya `minio:9000`.
+
+Salin `.env.example` menjadi `.env`, isi access key aplikasi MinIO, dan isi endpoint yang dibutuhkan. Compose memakai `MINIO_DOCKER_ENDPOINT`; backend lokal memakai `MINIO_ENDPOINT`. Compose membaca `.env` secara otomatis. Untuk `make dev` yang menjalankan backend langsung di laptop, ekspor variabelnya ke shell sebelum menjalankan Make:
+
+```bash
+cp .env.example .env
+# Isi MINIO_ENDPOINT, MINIO_ACCESS_KEY, dan MINIO_SECRET_KEY di .env terlebih dahulu.
+set -a
+. ./.env
+set +a
+make dev-backend
+```
+
+Saat backend dimulai dengan konfigurasi MinIO aktif, log akan menyatakan bucket terhubung. Bila endpoint, credential, atau bucket tidak dapat diakses, backend berhenti saat startup dengan pesan error agar masalah konfigurasi terlihat sebelum endpoint album digunakan.
+
 ### API user dan password
 
 Dokumentasi interaktif tersedia pada <http://localhost:8080/swagger/index.html> dalam development. Untuk body request, UI menyediakan pilihan **JSON** atau **Isi lewat form**; nilai dari kolom form tetap dikirim sebagai JSON sesuai API. Spesifikasi OpenAPI/Swagger dapat ditemukan di `backend/docs/swagger.json` dan `backend/docs/swagger.yaml`. Untuk meregenerasi spesifikasi setelah menambah atau mengubah route/API, beri anotasi Swaggo pada handler di `backend/internal/api/`, lalu jalankan `make api-docs`. Contoh anotasi, model request/response, dan pendaftaran UI berada di `backend/internal/api/`, `backend/docs/`, serta `backend/internal/apidocs/`.
@@ -30,7 +53,7 @@ Swagger UI aktif secara default saat `APP_ENV` bukan `production`, dan tidak did
 
 Login tersedia melalui `POST /login`. Kirim tepat satu field identitas (`identifier`, `username`, atau `email`) dan `password`. Contoh: `{"email":"drlobsterard@gmail.com","password":"<password>"}`. Respons sukses berisi `user` dan JWT `token` yang berlaku 24 jam. Nama dan deskripsi role akun dikembalikan dari tabel `role` melalui `user.role.role_name` dan `user.role.role_description`.
 
-Semua endpoint selain login, signup, dan dua endpoint reset password membutuhkan header `Authorization: Bearer <token>`. JWT ditandatangani dengan HS256; `JWT_SECRET` minimal 32 karakter. Untuk development, Makefile dan Compose menyediakan secret default. Ganti melalui variabel `JWT_SECRET` di `.env` sebelum deployment. Token development `ainayaaurelya` memiliki akses admin dan harus dihapus dari `backend/internal/business/auth_token_service.go` sebelum deployment.
+Semua endpoint selain login, signup, dan dua endpoint reset password membutuhkan header `Authorization: Bearer <token>`. JWT ditandatangani dengan HS256; `JWT_SECRET` minimal 32 karakter. Untuk development, Makefile dan Compose menyediakan secret default. Ganti melalui variabel `JWT_SECRET` di `.env` sebelum deployment. Token development `ainayaaurelya` memakai principal dari user `admin` aktif di database, termasuk `user_id` aktualnya; jika admin tidak tersedia, token bypass ditolak. Hapus token development dari `backend/internal/business/auth_token_service.go` sebelum deployment.
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
@@ -42,7 +65,21 @@ Semua endpoint selain login, signup, dan dua endpoint reset password membutuhkan
 | PATCH | `/password/change` | Login | Mengganti password dengan password sekarang |
 | POST | `/reset-password` | Publik | Meminta link reset dengan body `{"email":"user@example.com"}` |
 | PATCH | `/reset-password` | Publik | Mengatur password baru dengan body `{"token":"<token-dari-email>","new_password":"..."}` |
+| POST | `/albums` | Login | Membuat album untuk user dari token |
+| GET | `/albums` | Login | Mendapatkan album milik user dari token |
 | GET | `/api/health` | Login | Status backend |
+
+Contoh membuat album:
+
+```http
+POST /albums
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{"title":"Liburan Bali","description":"Foto liburan keluarga"}
+```
+
+`GET /albums` mengembalikan array album terbaru lebih dahulu. Kedua endpoint hanya menggunakan `user_id` dari JWT, sehingga request tidak dapat menentukan atau membaca album user lain. Spesifikasi keduanya tersedia di Swagger pada <http://localhost:8080/swagger/index.html>.
 
 Contoh body signup dan pembuatan user admin:
 

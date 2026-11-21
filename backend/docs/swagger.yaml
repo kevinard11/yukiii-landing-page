@@ -100,6 +100,39 @@ definitions:
         example: kevin-new
         type: string
     type: object
+  models.Album:
+    properties:
+      album_id:
+        example: 1
+        type: integer
+      created_at:
+        type: string
+      description:
+        example: Foto liburan keluarga
+        type: string
+      object_prefix:
+        example: 42/
+        type: string
+      title:
+        example: Liburan Bali
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        example: 12
+        type: integer
+    type: object
+  models.CreateAlbumRequest:
+    properties:
+      description:
+        example: Foto liburan keluarga
+        type: string
+      title:
+        example: Liburan Bali
+        type: string
+    required:
+    - title
+    type: object
   models.Profile:
     properties:
       hobbies:
@@ -143,6 +176,73 @@ info:
   title: KevInside API
   version: "1.0"
 paths:
+  /albums:
+    get:
+      description: Returns only albums owned by the authenticated user, ordered newest
+        first. Each item includes its MinIO object_prefix.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Album'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List my albums
+      tags:
+      - Albums
+    post:
+      consumes:
+      - application/json
+      description: Creates an album owned by the authenticated user, then creates
+        a MinIO folder marker at {album_id}/ in the configured bucket. The owner is
+        taken from the bearer token.
+      parameters:
+      - description: Album title and optional description
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.CreateAlbumRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Album'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create album
+      tags:
+      - Albums
   /api/health:
     get:
       description: Checks that the API process is responding. This endpoint still

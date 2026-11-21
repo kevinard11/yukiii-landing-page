@@ -37,6 +37,9 @@ clean:
 
 # Local development without Docker. Services run in the background.
 JWT_SECRET ?= kevinside-local-dev-jwt-secret-change-before-production
+MINIO_BUCKET ?= kevinside
+MINIO_USE_SSL ?= false
+export MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY MINIO_BUCKET MINIO_USE_SSL
 
 dev:
 	$(MAKE) dev-postgres-start

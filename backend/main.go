@@ -22,7 +22,10 @@ import (
 	"example.com/starter/backend/internal/business"
 	"example.com/starter/backend/internal/database"
 	"example.com/starter/backend/internal/email"
+	"example.com/starter/backend/internal/models"
 	"example.com/starter/backend/internal/repository"
+	"example.com/starter/backend/internal/storage"
+	minioStorage "example.com/starter/backend/internal/storage/minio"
 )
 
 func main() {
@@ -35,15 +38,53 @@ func main() {
 	}
 	defer dbPool.Close()
 
+	var albumObjectStore storage.ObjectStore
+	minioConfig, minioEnabled, err := minioStorage.ConfigFromEnv()
+	if err != nil {
+		log.Fatalf("Konfigurasi MinIO tidak valid: %v", err)
+	}
+	if minioEnabled {
+		minioClient, err := minioStorage.New(minioConfig)
+		if err != nil {
+			log.Fatalf("Gagal membuat client MinIO: %v", err)
+		}
+		minioCtx, minioCancel := context.WithTimeout(startupCtx, 5*time.Second)
+		if err := minioClient.CheckBucket(minioCtx); err != nil {
+			minioCancel()
+			log.Fatalf("Gagal memeriksa koneksi MinIO: %v", err)
+		}
+		minioCancel()
+		log.Printf("Koneksi MinIO siap; bucket %q tersedia", minioClient.Bucket())
+		albumObjectStore = minioClient
+	} else {
+		log.Println("MINIO_ENDPOINT belum diatur; pemeriksaan MinIO dilewati")
+	}
+
 	userRepository := repository.NewUserRepository(dbPool)
 	userService := business.NewUserService(userRepository)
 	userHandler := api.NewUserHandler(userService)
+	albumRepository := repository.NewAlbumRepository(dbPool)
+	albumService := business.NewAlbumService(albumRepository, albumObjectStore)
+	albumHandler := api.NewAlbumHandler(albumService)
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if len(strings.TrimSpace(jwtSecret)) < 32 {
 		log.Fatal("JWT_SECRET harus diisi dengan minimal 32 karakter")
 	}
+	var developmentPrincipal models.AuthPrincipal
+	adminUser, err := userRepository.GetUserByUsername(startupCtx, "admin")
+	if err != nil {
+		log.Printf("Token development tidak tersedia: user admin tidak dapat dimuat: %v", err)
+	} else if !adminUser.IsActive || adminUser.Role.RoleName != "admin" {
+		log.Println("Token development tidak tersedia: user admin tidak aktif atau tidak memiliki role admin")
+	} else {
+		developmentPrincipal = models.AuthPrincipal{
+			UserID:   adminUser.UserID,
+			Username: adminUser.Username,
+			Role:     adminUser.Role,
+		}
+	}
 	authService := business.NewAuthService(userRepository, jwtSecret)
-	authTokenService := business.NewAuthTokenService(jwtSecret)
+	authTokenService := business.NewAuthTokenService(jwtSecret, developmentPrincipal)
 	authHandler := api.NewAuthHandler(authService)
 	passwordResetURL := os.Getenv("PASSWORD_RESET_URL")
 	if passwordResetURL == "" {
@@ -56,6 +97,8 @@ func main() {
 
 	apiMux.HandleFunc("GET /api/health", api.Health)
 	apiMux.HandleFunc("GET /user", userHandler.GetAllUser)
+	apiMux.HandleFunc("POST /albums", albumHandler.CreateAlbum)
+	apiMux.HandleFunc("GET /albums", albumHandler.GetAlbums)
 	apiMux.HandleFunc("GET /user/{identifier}", userHandler.GetUser)
 	apiMux.HandleFunc("POST /user", userHandler.CreateUserAsAdmin)
 	apiMux.HandleFunc("PATCH /user/{identifier}", userHandler.UpdateUser)

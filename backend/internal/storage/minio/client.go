@@ -1,0 +1,124 @@
+package minio
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"net/url"
+	"strings"
+	"time"
+
+	"example.com/starter/backend/internal/storage"
+	miniosdk "github.com/minio/minio-go/v7"
+	"github.com/minio/minio-go/v7/pkg/credentials"
+)
+
+// Client implements the application's object storage port using MinIO's Go SDK.
+type Client struct {
+	client *miniosdk.Client
+	bucket string
+}
+
+var _ storage.ObjectStore = (*Client)(nil)
+
+func New(config Config) (*Client, error) {
+	if strings.TrimSpace(config.Endpoint) == "" {
+		return nil, fmt.Errorf("endpoint MinIO tidak boleh kosong")
+	}
+	if config.AccessKey == "" || config.SecretKey == "" || config.Bucket == "" {
+		return nil, fmt.Errorf("access key, secret key, dan nama bucket MinIO wajib diisi")
+	}
+
+	sdkClient, err := miniosdk.New(config.Endpoint, &miniosdk.Options{
+		Creds:  credentials.NewStaticV4(config.AccessKey, config.SecretKey, ""),
+		Secure: config.UseSSL,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("buat client MinIO: %w", err)
+	}
+
+	return &Client{client: sdkClient, bucket: config.Bucket}, nil
+}
+
+func (c *Client) Bucket() string {
+	return c.bucket
+}
+
+// CheckBucket verifies the endpoint, credentials, and configured bucket without
+// creating or changing bucket configuration.
+func (c *Client) CheckBucket(ctx context.Context) error {
+	exists, err := c.client.BucketExists(ctx, c.bucket)
+	if err != nil {
+		return fmt.Errorf("periksa bucket MinIO %q: %w", c.bucket, err)
+	}
+	if !exists {
+		return fmt.Errorf("bucket MinIO %q tidak ditemukan; buat bucket melalui MinIO Console terlebih dahulu", c.bucket)
+	}
+	return nil
+}
+
+// CreatePrefix writes a zero-byte folder marker so the prefix is visible in
+// object browsers before the album receives its first photo.
+func (c *Client) CreatePrefix(ctx context.Context, prefix string) error {
+	prefix = strings.TrimSpace(prefix)
+	if prefix == "" || !strings.HasSuffix(prefix, "/") || strings.HasPrefix(prefix, "/") {
+		return fmt.Errorf("prefix object harus relatif dan diakhiri dengan /")
+	}
+	_, err := c.client.PutObject(ctx, c.bucket, prefix, bytes.NewReader(nil), 0, miniosdk.PutObjectOptions{
+		ContentType: "application/x-directory",
+	})
+	if err != nil {
+		return fmt.Errorf("buat prefix %q pada bucket MinIO %q: %w", prefix, c.bucket, err)
+	}
+	return nil
+}
+
+func (c *Client) Put(ctx context.Context, objectKey, contentType string, size int64, body io.Reader) (storage.ObjectInfo, error) {
+	if strings.TrimSpace(objectKey) == "" {
+		return storage.ObjectInfo{}, fmt.Errorf("object key tidak boleh kosong")
+	}
+	if body == nil {
+		return storage.ObjectInfo{}, fmt.Errorf("isi object tidak boleh nil")
+	}
+	if size <= 0 {
+		return storage.ObjectInfo{}, fmt.Errorf("ukuran object harus lebih besar dari nol")
+	}
+	if strings.TrimSpace(contentType) == "" {
+		contentType = "application/octet-stream"
+	}
+
+	info, err := c.client.PutObject(ctx, c.bucket, objectKey, body, size, miniosdk.PutObjectOptions{
+		ContentType: contentType,
+	})
+	if err != nil {
+		return storage.ObjectInfo{}, fmt.Errorf("unggah object ke bucket MinIO %q: %w", c.bucket, err)
+	}
+
+	return storage.ObjectInfo{ObjectKey: info.Key, ETag: info.ETag, Size: info.Size}, nil
+}
+
+func (c *Client) Remove(ctx context.Context, objectKey string) error {
+	if strings.TrimSpace(objectKey) == "" {
+		return fmt.Errorf("object key tidak boleh kosong")
+	}
+	if err := c.client.RemoveObject(ctx, c.bucket, objectKey, miniosdk.RemoveObjectOptions{}); err != nil {
+		return fmt.Errorf("hapus object dari bucket MinIO %q: %w", c.bucket, err)
+	}
+	return nil
+}
+
+func (c *Client) PresignGet(ctx context.Context, objectKey string, expiry time.Duration) (*url.URL, error) {
+	if strings.TrimSpace(objectKey) == "" {
+		return nil, fmt.Errorf("object key tidak boleh kosong")
+	}
+	if expiry <= 0 || expiry > 7*24*time.Hour {
+		return nil, fmt.Errorf("masa berlaku presigned URL harus antara 0 dan 7 hari")
+	}
+
+	presignedURL, err := c.client.PresignedGetObject(ctx, c.bucket, objectKey, expiry, nil)
+	if err != nil {
+		return nil, fmt.Errorf("buat presigned URL MinIO untuk object: %w", err)
+	}
+	return presignedURL, nil
+}
