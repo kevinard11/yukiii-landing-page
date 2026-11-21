@@ -2,9 +2,11 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"example.com/starter/backend/internal/models"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -69,13 +71,132 @@ func (r *AlbumRepository) GetAlbumsByUserID(ctx context.Context, userID int64) (
 	return albums, nil
 }
 
+func (r *AlbumRepository) GetAlbumByIDAndUserID(ctx context.Context, userID, albumID int64) (models.Album, error) {
+	var album models.Album
+	err := r.db.QueryRow(ctx, `
+		SELECT album_id, user_id, title, description, created_at, updated_at
+		FROM public.albums
+		WHERE album_id = $1 AND user_id = $2
+	`, albumID, userID).Scan(
+		&album.AlbumID, &album.UserID, &album.Title, &album.Description,
+		&album.CreatedAt, &album.UpdatedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Album{}, fmt.Errorf("%w: id %d", models.ErrAlbumNotFound, albumID)
+	}
+	if err != nil {
+		return models.Album{}, fmt.Errorf("query album by owner: %w", err)
+	}
+	return album, nil
+}
+
+func (r *AlbumRepository) GetPhotosByAlbumID(ctx context.Context, albumID int64) ([]models.Photo, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT photo_id, album_id, object_key, original_filename, content_type, size_bytes, notes, created_at, updated_at
+		FROM public.photos
+		WHERE album_id = $1
+		ORDER BY created_at DESC, photo_id DESC
+	`, albumID)
+	if err != nil {
+		return nil, fmt.Errorf("query photos for album: %w", err)
+	}
+	defer rows.Close()
+
+	photos := make([]models.Photo, 0)
+	for rows.Next() {
+		var photo models.Photo
+		if err := rows.Scan(&photo.PhotoID, &photo.AlbumID, &photo.ObjectKey, &photo.OriginalFilename, &photo.ContentType, &photo.SizeBytes, &photo.Notes, &photo.CreatedAt, &photo.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("scan photo: %w", err)
+		}
+		photos = append(photos, photo)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate photos: %w", err)
+	}
+	return photos, nil
+}
+
+func (r *AlbumRepository) UpdateAlbum(ctx context.Context, userID, albumID int64, title, description *string) (models.Album, error) {
+	var album models.Album
+	err := r.db.QueryRow(ctx, `
+		UPDATE public.albums
+		SET title = COALESCE($3, title), description = COALESCE($4, description)
+		WHERE album_id = $1 AND user_id = $2
+		RETURNING album_id, user_id, title, description, created_at, updated_at
+	`, albumID, userID, title, description).Scan(
+		&album.AlbumID, &album.UserID, &album.Title, &album.Description,
+		&album.CreatedAt, &album.UpdatedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Album{}, fmt.Errorf("%w: id %d", models.ErrAlbumNotFound, albumID)
+	}
+	if err != nil {
+		return models.Album{}, fmt.Errorf("update album: %w", err)
+	}
+	return album, nil
+}
+
 func (r *AlbumRepository) DeleteAlbum(ctx context.Context, userID, albumID int64) error {
-	_, err := r.db.Exec(ctx, `
+	result, err := r.db.Exec(ctx, `
 		DELETE FROM public.albums
 		WHERE album_id = $1 AND user_id = $2
 	`, albumID, userID)
 	if err != nil {
-		return fmt.Errorf("rollback album record: %w", err)
+		return fmt.Errorf("delete album record: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("%w: id %d", models.ErrAlbumNotFound, albumID)
+	}
+	return nil
+}
+
+func (r *AlbumRepository) CreatePhoto(ctx context.Context, photo models.Photo) (models.Photo, error) {
+	err := r.db.QueryRow(ctx, `
+		INSERT INTO public.photos (album_id, object_key, original_filename, content_type, size_bytes, notes)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING photo_id, album_id, object_key, original_filename, content_type, size_bytes, notes, created_at, updated_at
+	`, photo.AlbumID, photo.ObjectKey, photo.OriginalFilename, photo.ContentType, photo.SizeBytes, photo.Notes).Scan(
+		&photo.PhotoID, &photo.AlbumID, &photo.ObjectKey, &photo.OriginalFilename,
+		&photo.ContentType, &photo.SizeBytes, &photo.Notes, &photo.CreatedAt, &photo.UpdatedAt,
+	)
+	if err != nil {
+		return models.Photo{}, fmt.Errorf("insert photo metadata: %w", err)
+	}
+	return photo, nil
+}
+
+func (r *AlbumRepository) GetPhotoByID(ctx context.Context, userID, albumID, photoID int64) (models.Photo, error) {
+	var photo models.Photo
+	err := r.db.QueryRow(ctx, `
+		SELECT p.photo_id, p.album_id, p.object_key, p.original_filename, p.content_type, p.size_bytes, p.notes, p.created_at, p.updated_at
+		FROM public.photos p
+		JOIN public.albums a ON a.album_id = p.album_id
+		WHERE p.photo_id = $1 AND p.album_id = $2 AND a.user_id = $3
+	`, photoID, albumID, userID).Scan(
+		&photo.PhotoID, &photo.AlbumID, &photo.ObjectKey, &photo.OriginalFilename,
+		&photo.ContentType, &photo.SizeBytes, &photo.Notes, &photo.CreatedAt, &photo.UpdatedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Photo{}, fmt.Errorf("%w: id %d", models.ErrPhotoNotFound, photoID)
+	}
+	if err != nil {
+		return models.Photo{}, fmt.Errorf("query photo by owner: %w", err)
+	}
+	return photo, nil
+}
+
+func (r *AlbumRepository) DeletePhoto(ctx context.Context, userID, albumID, photoID int64) error {
+	result, err := r.db.Exec(ctx, `
+		DELETE FROM public.photos p
+		USING public.albums a
+		WHERE p.album_id = a.album_id
+		  AND p.photo_id = $1 AND p.album_id = $2 AND a.user_id = $3
+	`, photoID, albumID, userID)
+	if err != nil {
+		return fmt.Errorf("delete photo metadata: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("%w: id %d", models.ErrPhotoNotFound, photoID)
 	}
 	return nil
 }

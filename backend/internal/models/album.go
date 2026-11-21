@@ -1,6 +1,11 @@
 package models
 
-import "time"
+import (
+	"errors"
+	"time"
+)
+
+var ErrAlbumNotFound = errors.New("album tidak ditemukan")
 
 // Album is an album owned by a KevInside user.
 type Album struct {
@@ -11,4 +16,10 @@ type Album struct {
 	ObjectPrefix string    `json:"object_prefix" example:"42/"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// AlbumDetail includes the album's registered photos.
+type AlbumDetail struct {
+	Album
+	Photos []Photo `json:"photos"`
 }

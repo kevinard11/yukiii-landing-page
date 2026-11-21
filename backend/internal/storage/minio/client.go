@@ -108,6 +108,24 @@ func (c *Client) Remove(ctx context.Context, objectKey string) error {
 	return nil
 }
 
+// RemovePrefix removes every object stored below a directory prefix.
+func (c *Client) RemovePrefix(ctx context.Context, prefix string) error {
+	prefix = strings.TrimSpace(prefix)
+	if prefix == "" || strings.HasPrefix(prefix, "/") || !strings.HasSuffix(prefix, "/") || strings.Contains(prefix, "..") {
+		return fmt.Errorf("prefix object tidak valid")
+	}
+	objects := c.client.ListObjects(ctx, c.bucket, miniosdk.ListObjectsOptions{Prefix: prefix, Recursive: true})
+	for object := range objects {
+		if object.Err != nil {
+			return fmt.Errorf("daftar object pada prefix %q: %w", prefix, object.Err)
+		}
+		if err := c.client.RemoveObject(ctx, c.bucket, object.Key, miniosdk.RemoveObjectOptions{}); err != nil {
+			return fmt.Errorf("hapus object %q dari bucket MinIO %q: %w", object.Key, c.bucket, err)
+		}
+	}
+	return nil
+}
+
 func (c *Client) PresignGet(ctx context.Context, objectKey string, expiry time.Duration) (*url.URL, error) {
 	if strings.TrimSpace(objectKey) == "" {
 		return nil, fmt.Errorf("object key tidak boleh kosong")

@@ -13,6 +13,7 @@ type ObjectStore interface {
 	CreatePrefix(ctx context.Context, prefix string) error
 	Put(ctx context.Context, objectKey, contentType string, size int64, body io.Reader) (ObjectInfo, error)
 	Remove(ctx context.Context, objectKey string) error
+	RemovePrefix(ctx context.Context, prefix string) error
 	PresignGet(ctx context.Context, objectKey string, expiry time.Duration) (*url.URL, error)
 }
 
