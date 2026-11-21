@@ -26,6 +26,18 @@ func NewAuthHandler(auth authService) *AuthHandler {
 	return &AuthHandler{auth: auth}
 }
 
+// Login authenticates a user using username, email, or identifier.
+// @Summary Login
+// @Description Authenticate with exactly one of identifier, username, or email. The response includes the user role description and a JWT valid for 24 hours.
+// @Tags Authentication
+// @Accept json
+// @Produce json
+// @Param request body LoginRequest true "Login credentials"
+// @Success 200 {object} LoginResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /login [post]
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)

@@ -1,0 +1,492 @@
+basePath: /
+definitions:
+  api.ChangePasswordRequest:
+    properties:
+      current_password:
+        example: CurrentPass1!
+        type: string
+      new_password:
+        example: NewStrongPass1!
+        type: string
+    type: object
+  api.ConfirmPasswordResetRequest:
+    properties:
+      new_password:
+        example: NewStrongPass1!
+        type: string
+      token:
+        example: random-one-time-token
+        type: string
+    type: object
+  api.CreateUserRequest:
+    properties:
+      email:
+        example: kevin@example.com
+        type: string
+      password:
+        example: StrongPass1!
+        type: string
+      profile:
+        $ref: '#/definitions/models.Profile'
+      role:
+        example: user
+        type: string
+      username:
+        example: kevin
+        type: string
+    type: object
+  api.ErrorResponse:
+    properties:
+      error:
+        example: Body JSON tidak valid
+        type: string
+    type: object
+  api.HealthResponse:
+    properties:
+      message:
+        example: Backend Go berjalan
+        type: string
+      status:
+        example: ok
+        type: string
+    type: object
+  api.LoginRequest:
+    properties:
+      email:
+        example: kevin@example.com
+        type: string
+      identifier:
+        example: kevin
+        type: string
+      password:
+        example: StrongPass1!
+        type: string
+      username:
+        example: kevin
+        type: string
+    type: object
+  api.LoginResponse:
+    properties:
+      token:
+        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        type: string
+      user:
+        $ref: '#/definitions/models.User'
+    type: object
+  api.MessageResponse:
+    properties:
+      message:
+        example: Operasi berhasil
+        type: string
+    type: object
+  api.RequestPasswordResetRequest:
+    properties:
+      email:
+        example: kevin@example.com
+        type: string
+    type: object
+  api.UpdateUserRequest:
+    properties:
+      current_password:
+        example: CurrentPass1!
+        type: string
+      email:
+        example: kevin-new@example.com
+        type: string
+      password:
+        example: StrongPass1!
+        type: string
+      username:
+        example: kevin-new
+        type: string
+    type: object
+  models.Profile:
+    properties:
+      hobbies:
+        type: string
+      job:
+        type: string
+      phone:
+        type: string
+    type: object
+  models.Role:
+    properties:
+      role_description:
+        type: string
+      role_name:
+        type: string
+    type: object
+  models.User:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      is_active:
+        type: boolean
+      profile:
+        $ref: '#/definitions/models.Profile'
+      role:
+        $ref: '#/definitions/models.Role'
+      updated_at:
+        type: string
+      user_id:
+        type: integer
+      username:
+        type: string
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: REST API for the KevInside application. Passwords must contain at least
+    8 characters with lowercase, uppercase, a number, and a symbol.
+  title: KevInside API
+  version: "1.0"
+paths:
+  /api/health:
+    get:
+      description: Checks that the API process is responding. This endpoint still
+        follows API authentication rules.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.HealthResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Health check
+      tags:
+      - System
+  /login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticate with exactly one of identifier, username, or email.
+        The response includes the user role description and a JWT valid for 24 hours.
+      parameters:
+      - description: Login credentials
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Login
+      tags:
+      - Authentication
+  /password/change:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Current and new password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.ChangePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Change password
+      tags:
+      - Passwords
+  /reset-password:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Reset token and new password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.ConfirmPasswordResetRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Reset password
+      tags:
+      - Passwords
+    post:
+      consumes:
+      - application/json
+      description: Returns the same response whether the email exists or not, to avoid
+        disclosing registered accounts. The email contains a one-time token that expires
+        after one hour.
+      parameters:
+      - description: Account email
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.RequestPasswordResetRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Request password reset
+      tags:
+      - Passwords
+  /signup:
+    post:
+      consumes:
+      - application/json
+      description: Public endpoint to create a user account and profile. Password
+        must have at least 8 characters, lowercase, uppercase, a number, and a symbol.
+      parameters:
+      - description: New account and profile
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Sign up
+      tags:
+      - Authentication
+  /user:
+    get:
+      description: Returns all user accounts and their profile information.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.User'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List users
+      tags:
+      - Users
+    post:
+      consumes:
+      - application/json
+      description: Creates a user and profile. Only an authenticated admin may use
+        this route; role defaults to user.
+      parameters:
+      - description: New account and profile
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create user (admin)
+      tags:
+      - Users
+  /user/{identifier}:
+    get:
+      description: The path identifier can be a numeric user_id or username. The response
+        includes profile information.
+      parameters:
+      - description: User ID or username
+        example: "1"
+        in: path
+        name: identifier
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.User'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get user details
+      tags:
+      - Users
+    patch:
+      consumes:
+      - application/json
+      description: Fields are optional. Updating your own password requires current_password.
+        Admins can update another user's password without the current password.
+      parameters:
+      - description: User ID or username
+        example: "1"
+        in: path
+        name: identifier
+        required: true
+        type: string
+      - description: Fields to update
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update user
+      tags:
+      - Users
+securityDefinitions:
+  BearerAuth:
+    description: Enter the JWT token; the Swagger UI automatically adds the Bearer
+      prefix. You may also enter the full Bearer token.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

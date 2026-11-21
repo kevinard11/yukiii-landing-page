@@ -27,6 +27,18 @@ func NewPasswordHandler(passwords passwordService) *PasswordHandler {
 	return &PasswordHandler{passwords: passwords}
 }
 
+// ChangePassword updates the authenticated user's password after checking the current password.
+// @Summary Change password
+// @Tags Passwords
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body ChangePasswordRequest true "Current and new password"
+// @Success 200 {object} MessageResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /password/change [patch]
 func (h *PasswordHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
 	if !ok || principal.UserID <= 0 {
@@ -64,6 +76,16 @@ func (h *PasswordHandler) ChangePassword(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]string{"message": "Password berhasil diganti"})
 }
 
+// RequestReset requests a password reset link by email.
+// @Summary Request password reset
+// @Description Returns the same response whether the email exists or not, to avoid disclosing registered accounts. The email contains a one-time token that expires after one hour.
+// @Tags Passwords
+// @Accept json
+// @Produce json
+// @Param request body RequestPasswordResetRequest true "Account email"
+// @Success 202 {object} MessageResponse
+// @Failure 400 {object} ErrorResponse
+// @Router /reset-password [post]
 func (h *PasswordHandler) RequestReset(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Email string `json:"email"`
@@ -81,6 +103,16 @@ func (h *PasswordHandler) RequestReset(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ConfirmReset changes a password using a valid one-time reset token.
+// @Summary Reset password
+// @Tags Passwords
+// @Accept json
+// @Produce json
+// @Param request body ConfirmPasswordResetRequest true "Reset token and new password"
+// @Success 200 {object} MessageResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /reset-password [patch]
 func (h *PasswordHandler) ConfirmReset(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Token       string `json:"token"`

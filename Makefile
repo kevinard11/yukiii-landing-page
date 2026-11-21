@@ -1,10 +1,16 @@
-.PHONY: up down stop build rebuild logs ps restart clean dev dev-backend dev-frontend dev-postgres dev-postgres-start dev-postgres-ensure dev-postgres-stop dev-postgres-reload dev-postgres-logs dev-stop dev-logs dev-app-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs git-status git-push git-commit-push
+.PHONY: up down stop build rebuild logs ps restart clean dev dev-backend dev-frontend dev-postgres dev-postgres-start dev-postgres-ensure dev-postgres-stop dev-postgres-reload dev-postgres-logs dev-pgadmin dev-pgadmin-stop dev-pgadmin-logs dev-stop dev-logs dev-app-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs api-docs git-status git-push git-commit-push
+
+APP_ENV ?= development
 
 # Docker commands return to the prompt; use logs to follow output.
 up:
 	docker compose up --build -d --force-recreate postgres
 	$(MAKE) dev-postgres-ensure
-	docker compose up --build -d backend frontend
+	@if [ "$(APP_ENV)" = "production" ]; then \
+		docker compose up --build -d backend frontend; \
+	else \
+		docker compose --profile dev up --build -d backend frontend pgadmin; \
+	fi
 
 down:
 	docker compose down
@@ -34,6 +40,7 @@ JWT_SECRET ?= kevinside-local-dev-jwt-secret-change-before-production
 
 dev:
 	$(MAKE) dev-postgres-start
+	$(MAKE) dev-pgadmin
 	$(MAKE) backend-start
 	$(MAKE) frontend-start
 
@@ -64,6 +71,19 @@ dev-postgres-reload:
 dev-postgres-logs:
 	docker compose logs -f postgres
 
+# pgAdmin is available at http://localhost:5050 in the development profile.
+dev-pgadmin:
+	docker compose --profile dev up -d pgadmin
+
+dev-pgadmin-stop:
+	docker compose stop pgadmin
+
+dev-pgadmin-logs:
+	docker compose logs -f pgadmin
+
+api-docs:
+	cd backend && go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g main.go -o docs --parseInternal
+
 dev-stop:
 	@status=0; \
 	$(MAKE) frontend-stop || status=1; \
@@ -78,7 +98,7 @@ dev-app-logs:
 	tail -f backend/tmp/backend.log frontend/tmp/frontend.log
 
 backend-start:
-	@if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
+	@if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
 
 backend-stop:
 	sh scripts/stop-local-service.sh Backend backend 8080 backend/tmp/backend.pid backend-server

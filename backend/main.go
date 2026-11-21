@@ -1,8 +1,16 @@
+// @title KevInside API
+// @version 1.0
+// @description REST API for the KevInside application. Passwords must contain at least 8 characters with lowercase, uppercase, a number, and a symbol.
+// @BasePath /
+// @host localhost:8080
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Enter the JWT token; the Swagger UI automatically adds the Bearer prefix. You may also enter the full Bearer token.
 package main
 
 import (
 	"context"
-	"encoding/json"
 	"log"
 	"net/http"
 	"os"
@@ -10,6 +18,7 @@ import (
 	"time"
 
 	"example.com/starter/backend/internal/api"
+	"example.com/starter/backend/internal/apidocs"
 	"example.com/starter/backend/internal/business"
 	"example.com/starter/backend/internal/database"
 	"example.com/starter/backend/internal/email"
@@ -43,29 +52,27 @@ func main() {
 	passwordService := business.NewPasswordService(userRepository, email.NewSMTPMailerFromEnv(), passwordResetURL)
 	passwordHandler := api.NewPasswordHandler(passwordService)
 
-	mux := http.NewServeMux()
+	apiMux := http.NewServeMux()
 
-	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"status":  "ok",
-			"message": "Backend Go berjalan",
-		})
-	})
-	mux.HandleFunc("GET /user", userHandler.GetAllUser)
-	mux.HandleFunc("GET /user/{identifier}", userHandler.GetUser)
-	mux.HandleFunc("POST /user", userHandler.CreateUserAsAdmin)
-	mux.HandleFunc("PATCH /user/{identifier}", userHandler.UpdateUser)
-	mux.HandleFunc("POST /signup", userHandler.Signup)
-	mux.HandleFunc("POST /login", authHandler.Login)
-	mux.HandleFunc("PATCH /password/change", passwordHandler.ChangePassword)
-	mux.HandleFunc("POST /reset-password", passwordHandler.RequestReset)
-	mux.HandleFunc("PATCH /reset-password", passwordHandler.ConfirmReset)
+	apiMux.HandleFunc("GET /api/health", api.Health)
+	apiMux.HandleFunc("GET /user", userHandler.GetAllUser)
+	apiMux.HandleFunc("GET /user/{identifier}", userHandler.GetUser)
+	apiMux.HandleFunc("POST /user", userHandler.CreateUserAsAdmin)
+	apiMux.HandleFunc("PATCH /user/{identifier}", userHandler.UpdateUser)
+	apiMux.HandleFunc("POST /signup", userHandler.Signup)
+	apiMux.HandleFunc("POST /login", authHandler.Login)
+	apiMux.HandleFunc("PATCH /password/change", passwordHandler.ChangePassword)
+	apiMux.HandleFunc("POST /reset-password", passwordHandler.RequestReset)
+	apiMux.HandleFunc("PATCH /reset-password", passwordHandler.ConfirmReset)
+
+	rootMux := http.NewServeMux()
+	rootMux.Handle("/", api.RequireAuth(authTokenService, apiMux))
+	apidocs.Register(rootMux)
 
 	log.Println("Backend berjalan di http://localhost:8080")
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           withCORS(api.RequireAuth(authTokenService, mux)),
+		Handler:           withCORS(rootMux),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {

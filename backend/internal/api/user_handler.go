@@ -28,6 +28,16 @@ func NewUserHandler(users userService) *UserHandler {
 	return &UserHandler{users: users}
 }
 
+// GetAllUser returns every user with its profile.
+// @Summary List users
+// @Description Returns all user accounts and their profile information.
+// @Tags Users
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {array} models.User
+// @Failure 401 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /user [get]
 func (h *UserHandler) GetAllUser(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
@@ -41,6 +51,18 @@ func (h *UserHandler) GetAllUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, users)
 }
 
+// GetUser returns one user by numeric ID or username.
+// @Summary Get user details
+// @Description The path identifier can be a numeric user_id or username. The response includes profile information.
+// @Tags Users
+// @Produce json
+// @Security BearerAuth
+// @Param identifier path string true "User ID or username" example(1)
+// @Success 200 {object} models.User
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /user/{identifier} [get]
 func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
@@ -53,10 +75,37 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, user)
 }
 
+// Signup creates a user account with the default user role.
+// @Summary Sign up
+// @Description Public endpoint to create a user account and profile. Password must have at least 8 characters, lowercase, uppercase, a number, and a symbol.
+// @Tags Authentication
+// @Accept json
+// @Produce json
+// @Param request body CreateUserRequest true "New account and profile"
+// @Success 201 {object} models.User
+// @Failure 400 {object} ErrorResponse
+// @Failure 409 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /signup [post]
 func (h *UserHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	h.createUser(w, r, "user")
 }
 
+// CreateUserAsAdmin creates a user account after admin authorization.
+// @Summary Create user (admin)
+// @Description Creates a user and profile. Only an authenticated admin may use this route; role defaults to user.
+// @Tags Users
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body CreateUserRequest true "New account and profile"
+// @Success 201 {object} models.User
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 409 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /user [post]
 func (h *UserHandler) CreateUserAsAdmin(w http.ResponseWriter, r *http.Request) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
 	if !ok || principal.Role.RoleName != "admin" {
@@ -115,6 +164,23 @@ func (h *UserHandler) createUser(w http.ResponseWriter, r *http.Request, forcedR
 	writeJSON(w, http.StatusCreated, user)
 }
 
+// UpdateUser changes username, email, or password for the account owner or an admin.
+// @Summary Update user
+// @Description Fields are optional. Updating your own password requires current_password. Admins can update another user's password without the current password.
+// @Tags Users
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param identifier path string true "User ID or username" example(1)
+// @Param request body UpdateUserRequest true "Fields to update"
+// @Success 200 {object} models.User
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 409 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /user/{identifier} [patch]
 func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()

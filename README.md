@@ -12,6 +12,8 @@ make up
 
 Container berjalan di background sehingga prompt terminal langsung kembali. Buka <http://localhost:5173>. Endpoint backend tersedia di <http://localhost:8080/api/health>. PostgreSQL tersedia di `localhost:5432`.
 
+Pada mode development (`APP_ENV` kosong atau `development`), `make up` juga menjalankan pgAdmin di <http://localhost:5050>. Login default lokal: `admin@kevinside.dev` / `local_pgadmin_password`; ganti dengan `PGADMIN_EMAIL` dan `PGADMIN_PASSWORD` di `.env`. Server PostgreSQL `kevinside` sudah didaftarkan otomatis di pgAdmin, dengan host `postgres` dan port `5432`. Untuk keamanan, ubah kredensial lokal dan jangan gunakan default development di production. pgAdmin hanya dipasang pada profile Compose `dev`; saat production, gunakan `APP_ENV=production make up` agar pgAdmin tidak ikut dijalankan.
+
 Database awal: `kevinside`, user: `kevinside`, password development default: `local_dev_password`. Anda dapat mengganti password dengan mengatur `POSTGRES_PASSWORD` di file `.env` pada root project. Dari container backend, host database nantinya adalah `postgres` dan port `5432`.
 
 Setiap perintah start PostgreSQL melalui Makefile memastikan database `kevinside` tersedia dan menerapkan script SQL yang belum dijalankan dari folder `database/`. Riwayat disimpan pada tabel `public.schema_scripts`, termasuk nama file, checksum SHA-256, dan waktu penerapan. Namai script baru dengan urutan tiga digit, misalnya `003_add_user_email.sql`. Jika file script yang sudah diterapkan berubah, proses akan berhenti dan meminta Anda meninjau file tersebut. Untuk menjalankan ulang, hapus baris script itu dari tabel `schema_scripts` di DBeaver lalu jalankan `make dev-postgres`.
@@ -22,7 +24,11 @@ Backend terhubung ke PostgreSQL dengan pool koneksi pada `backend/internal/datab
 
 ### API user dan password
 
-Login tersedia melalui `POST /login`. Kirim tepat satu field identitas (`identifier`, `username`, atau `email`) dan `password`. Contoh: `{"email":"drlobsterard@gmail.com","password":"<password>"}`. Respons sukses berisi `user` dan JWT `token` yang berlaku 24 jam. Deskripsi role akun ikut dikembalikan di `user.role.role_description`; nilainya diambil dari tabel `role` dan user API hanya menampilkan deskripsinya.
+Dokumentasi interaktif tersedia pada <http://localhost:8080/swagger/index.html> dalam development. Untuk body request, UI menyediakan pilihan **JSON** atau **Isi lewat form**; nilai dari kolom form tetap dikirim sebagai JSON sesuai API. Spesifikasi OpenAPI/Swagger dapat ditemukan di `backend/docs/swagger.json` dan `backend/docs/swagger.yaml`. Untuk meregenerasi spesifikasi setelah menambah atau mengubah route/API, beri anotasi Swaggo pada handler di `backend/internal/api/`, lalu jalankan `make api-docs`. Contoh anotasi, model request/response, dan pendaftaran UI berada di `backend/internal/api/`, `backend/docs/`, serta `backend/internal/apidocs/`.
+
+Swagger UI aktif secara default saat `APP_ENV` bukan `production`, dan tidak didaftarkan dalam production. Perilaku ini dapat diatur dengan `SWAGGER_ENABLED=true` atau `SWAGGER_ENABLED=false`. Bila menggunakan Docker, atur nilai tersebut di `.env`. Contoh menjalankan mode production: `APP_ENV=production make up`.
+
+Login tersedia melalui `POST /login`. Kirim tepat satu field identitas (`identifier`, `username`, atau `email`) dan `password`. Contoh: `{"email":"drlobsterard@gmail.com","password":"<password>"}`. Respons sukses berisi `user` dan JWT `token` yang berlaku 24 jam. Nama dan deskripsi role akun dikembalikan dari tabel `role` melalui `user.role.role_name` dan `user.role.role_description`.
 
 Semua endpoint selain login, signup, dan dua endpoint reset password membutuhkan header `Authorization: Bearer <token>`. JWT ditandatangani dengan HS256; `JWT_SECRET` minimal 32 karakter. Untuk development, Makefile dan Compose menyediakan secret default. Ganti melalui variabel `JWT_SECRET` di `.env` sebelum deployment. Token development `ainayaaurelya` memiliki akses admin dan harus dihapus dari `backend/internal/business/auth_token_service.go` sebelum deployment.
 
