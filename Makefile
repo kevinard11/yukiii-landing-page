@@ -79,7 +79,7 @@ dev-pgadmin:
 	docker compose --profile dev up -d pgadmin
 
 dev-pgadmin-stop:
-	docker compose stop pgadmin
+	docker compose --profile dev stop pgadmin
 
 dev-pgadmin-logs:
 	docker compose logs -f pgadmin
@@ -91,6 +91,7 @@ dev-stop:
 	@status=0; \
 	$(MAKE) frontend-stop || status=1; \
 	$(MAKE) backend-stop || status=1; \
+	$(MAKE) dev-pgadmin-stop || status=1; \
 	docker compose stop || status=1; \
 	exit $$status
 
