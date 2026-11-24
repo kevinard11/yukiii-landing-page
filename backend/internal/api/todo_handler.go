@@ -1,0 +1,348 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"example.com/starter/backend/internal/business"
+	"example.com/starter/backend/internal/models"
+)
+
+type todoService interface {
+	CreateTodo(ctx context.Context, userID int64, input business.CreateTodoInput) (models.Todo, error)
+	ListTodos(ctx context.Context, userID int64, filter models.TodoListFilter) (models.TodoListResponse, error)
+	GetTodoDetail(ctx context.Context, userID, todoID int64) (models.TodoDetail, error)
+	UpdateTodo(ctx context.Context, userID, todoID int64, input business.UpdateTodoInput) (models.Todo, error)
+	DeleteTodo(ctx context.Context, userID, todoID int64) error
+}
+
+type TodoHandler struct {
+	todos todoService
+}
+
+func NewTodoHandler(todos todoService) *TodoHandler {
+	return &TodoHandler{todos: todos}
+}
+
+// CreateTodo creates a task or subtask for the authenticated user.
+// @Summary Create a to-do
+// @Description Creates a task owned by the authenticated user. Set parent_todo_id to create a subtask. Subtasks cannot have their own subtasks. Position is assigned at the end of its board column when omitted.
+// @Tags To-Do
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body models.CreateTodoRequest true "Task details"
+// @Success 201 {object} models.Todo
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /todos [post]
+func (h *TodoHandler) CreateTodo(w http.ResponseWriter, r *http.Request) {
+	principal, ok := todoPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var request models.CreateTodoRequest
+	if !decodeJSONBody(w, r, &request) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	todo, err := h.todos.CreateTodo(ctx, principal.UserID, business.CreateTodoInput{
+		ParentTodoID: request.ParentTodoID,
+		Title:        request.Title,
+		Description:  request.Description,
+		Status:       request.Status,
+		Priority:     request.Priority,
+		Position:     request.Position,
+		StartAt:      request.StartAt,
+		DueAt:        request.DueAt,
+	})
+	if err != nil {
+		if errors.Is(err, business.ErrTodoDepthExceeded) {
+			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Subtask tidak dapat memiliki subtask"})
+			return
+		}
+		if errors.Is(err, business.ErrInvalidTodoInput) {
+			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Data task tidak valid"})
+			return
+		}
+		if errors.Is(err, business.ErrTodoNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Parent task tidak ditemukan"})
+			return
+		}
+		log.Printf("Gagal membuat todo untuk user %d: %v", principal.UserID, err)
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Gagal membuat task"})
+		return
+	}
+	writeJSON(w, http.StatusCreated, todo)
+}
+
+// ListTodos returns the authenticated user's top-level tasks or direct subtasks.
+// @Summary List to-dos
+// @Description Returns all tasks for the authenticated user, including subtasks, ordered by board status and position. Use parent_todo_id to filter for one task's direct subtasks.
+// @Tags To-Do
+// @Produce json
+// @Security BearerAuth
+// @Param status query string false "Filter by workflow status" Enums(todo,in_progress,blocked,done)
+// @Param priority query string false "Filter by priority" Enums(low,medium,high,urgent)
+// @Param parent_todo_id query int false "List direct subtasks of this task"
+// @Param due_after query string false "Include tasks due at or after this RFC3339 timestamp" Format(date-time)
+// @Param due_before query string false "Include tasks due at or before this RFC3339 timestamp" Format(date-time)
+// @Param q query string false "Search title and description"
+// @Param limit query int false "Page size (1-100; default 50)" minimum(1) maximum(100) default(50)
+// @Param offset query int false "Number of tasks to skip" minimum(0) default(0)
+// @Success 200 {object} models.TodoListResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /todos [get]
+func (h *TodoHandler) ListTodos(w http.ResponseWriter, r *http.Request) {
+	principal, ok := todoPrincipal(w, r)
+	if !ok {
+		return
+	}
+	filter, err := parseTodoFilter(r)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	result, err := h.todos.ListTodos(ctx, principal.UserID, filter)
+	if err != nil {
+		if errors.Is(err, business.ErrInvalidTodoInput) {
+			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Filter task tidak valid"})
+			return
+		}
+		log.Printf("Gagal mengambil todo user %d: %v", principal.UserID, err)
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Gagal mengambil daftar task"})
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+// GetTodo returns a task and its recursive subtask tree.
+// @Summary Get to-do details
+// @Description Returns a task owned by the authenticated user, its full recursive subtask tree, and completion progress.
+// @Tags To-Do
+// @Produce json
+// @Security BearerAuth
+// @Param todo_id path int true "To-do ID" example(1)
+// @Success 200 {object} models.TodoDetail
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /todos/{todo_id} [get]
+func (h *TodoHandler) GetTodo(w http.ResponseWriter, r *http.Request) {
+	principal, todoID, ok := todoRequestIdentity(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	detail, err := h.todos.GetTodoDetail(ctx, principal.UserID, todoID)
+	if err != nil {
+		if errors.Is(err, business.ErrTodoNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Task tidak ditemukan"})
+			return
+		}
+		log.Printf("Gagal mengambil todo %d: %v", todoID, err)
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Gagal mengambil detail task"})
+		return
+	}
+	writeJSON(w, http.StatusOK, detail)
+}
+
+// UpdateTodo updates task fields, workflow status, parent, or board position.
+// @Summary Update a to-do
+// @Description Updates only supplied fields. Set nullable dates or parent_todo_id to null to clear them. Subtasks cannot have their own subtasks, and a task with subtasks cannot be moved under another task. Changing status without a position moves the task to the end of the destination column. A task cannot be marked done while any descendant is still open; reopening a subtask reopens completed ancestors.
+// @Tags To-Do
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param todo_id path int true "To-do ID" example(1)
+// @Param request body models.UpdateTodoRequest true "Fields to update"
+// @Success 200 {object} models.Todo
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 409 {object} models.TodoCompletionConflict
+// @Failure 500 {object} ErrorResponse
+// @Router /todos/{todo_id} [patch]
+func (h *TodoHandler) UpdateTodo(w http.ResponseWriter, r *http.Request) {
+	principal, todoID, ok := todoRequestIdentity(w, r)
+	if !ok {
+		return
+	}
+	var request models.UpdateTodoRequest
+	if !decodeJSONBody(w, r, &request) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	todo, err := h.todos.UpdateTodo(ctx, principal.UserID, todoID, business.UpdateTodoInput{
+		Title: request.Title, Description: request.Description, Status: request.Status,
+		Priority: request.Priority, Position: request.Position,
+		StartAtSet: request.StartAt.Set, StartAt: request.StartAt.Value,
+		DueAtSet: request.DueAt.Set, DueAt: request.DueAt.Value,
+		ParentTodoSet: request.ParentTodoID.Set, ParentTodoID: request.ParentTodoID.Value,
+	})
+	if err != nil {
+		var completionConflict *business.TodoCompletionConflictError
+		if errors.As(err, &completionConflict) {
+			writeJSON(w, http.StatusConflict, models.TodoCompletionConflict{
+				Error:            "Task belum dapat diselesaikan",
+				OpenSubtaskCount: completionConflict.OpenSubtaskCount,
+			})
+			return
+		}
+		if errors.Is(err, business.ErrInvalidTodoInput) {
+			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Data perubahan task tidak valid"})
+			return
+		}
+		if errors.Is(err, business.ErrTodoDepthExceeded) {
+			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Subtask tidak dapat memiliki subtask; task yang memiliki subtask tidak dapat dipindahkan ke dalam task lain"})
+			return
+		}
+		if errors.Is(err, business.ErrTodoNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Task atau parent task tidak ditemukan"})
+			return
+		}
+		log.Printf("Gagal memperbarui todo %d: %v", todoID, err)
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Gagal memperbarui task"})
+		return
+	}
+	writeJSON(w, http.StatusOK, todo)
+}
+
+// DeleteTodo deletes a task and all its descendant subtasks.
+// @Summary Delete a to-do
+// @Description Permanently deletes a task owned by the authenticated user. PostgreSQL cascades deletion to its subtasks.
+// @Tags To-Do
+// @Produce json
+// @Security BearerAuth
+// @Param todo_id path int true "To-do ID" example(1)
+// @Success 204 "Task deleted"
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /todos/{todo_id} [delete]
+func (h *TodoHandler) DeleteTodo(w http.ResponseWriter, r *http.Request) {
+	principal, todoID, ok := todoRequestIdentity(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	if err := h.todos.DeleteTodo(ctx, principal.UserID, todoID); err != nil {
+		if errors.Is(err, business.ErrInvalidTodoInput) {
+			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "ID task tidak valid"})
+			return
+		}
+		if errors.Is(err, business.ErrTodoNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Task tidak ditemukan"})
+			return
+		}
+		log.Printf("Gagal menghapus todo %d: %v", todoID, err)
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Gagal menghapus task"})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func todoPrincipal(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, bool) {
+	principal, ok := AuthenticatedPrincipal(r.Context())
+	if !ok || principal.UserID <= 0 {
+		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Token tidak valid atau tidak tersedia"})
+		return models.AuthPrincipal{}, false
+	}
+	return principal, true
+}
+
+func todoRequestIdentity(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, int64, bool) {
+	principal, ok := todoPrincipal(w, r)
+	if !ok {
+		return models.AuthPrincipal{}, 0, false
+	}
+	todoID, err := strconv.ParseInt(r.PathValue("todo_id"), 10, 64)
+	if err != nil || todoID <= 0 {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "todo_id harus berupa bilangan bulat positif"})
+		return models.AuthPrincipal{}, 0, false
+	}
+	return principal, todoID, true
+}
+
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, target any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Body JSON tidak valid"})
+		return false
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Body harus berisi satu objek JSON"})
+		return false
+	}
+	return true
+}
+
+func parseTodoFilter(r *http.Request) (models.TodoListFilter, error) {
+	query := r.URL.Query()
+	filter := models.TodoListFilter{Search: strings.TrimSpace(query.Get("q")), Limit: 50}
+	if value := query.Get("status"); value != "" {
+		status := models.TodoStatus(value)
+		filter.Status = &status
+	}
+	if value := query.Get("priority"); value != "" {
+		priority := models.TodoPriority(value)
+		filter.Priority = &priority
+	}
+	if value := query.Get("parent_todo_id"); value != "" {
+		parentID, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || parentID <= 0 {
+			return models.TodoListFilter{}, errors.New("parent_todo_id harus berupa bilangan bulat positif")
+		}
+		filter.ParentTodoID = &parentID
+	}
+	if value := query.Get("due_after"); value != "" {
+		parsed, err := time.Parse(time.RFC3339, value)
+		if err != nil {
+			return models.TodoListFilter{}, errors.New("due_after harus berformat RFC3339")
+		}
+		filter.DueAfter = &parsed
+	}
+	if value := query.Get("due_before"); value != "" {
+		parsed, err := time.Parse(time.RFC3339, value)
+		if err != nil {
+			return models.TodoListFilter{}, errors.New("due_before harus berformat RFC3339")
+		}
+		filter.DueBefore = &parsed
+	}
+	if value := query.Get("limit"); value != "" {
+		limit, err := strconv.Atoi(value)
+		if err != nil || limit < 1 || limit > 100 {
+			return models.TodoListFilter{}, errors.New("limit harus antara 1 dan 100")
+		}
+		filter.Limit = limit
+	}
+	if value := query.Get("offset"); value != "" {
+		offset, err := strconv.Atoi(value)
+		if err != nil || offset < 0 {
+			return models.TodoListFilter{}, errors.New("offset harus bilangan bulat nol atau lebih")
+		}
+		filter.Offset = offset
+	}
+	return filter, nil
+}

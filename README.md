@@ -22,6 +22,38 @@ Menghapus baris riwayat tidak membatalkan perubahan SQL yang sudah dilakukan. Se
 
 Backend terhubung ke PostgreSQL dengan pool koneksi pada `backend/internal/database/`. Akun `admin` dibuat dari hash bcrypt pada `database/002_seed_admin.sql` jika username tersebut belum ada. Migration `003_user_profile_roles_and_password_reset.sql` menambahkan email wajib admin `drlobsterard@gmail.com`, role `admin`/`user`, tabel profile, dan penyimpanan token reset. Profile admin awal memakai nilai contoh (`Membaca`, `+620000000000`, `Administrator`) yang dapat diubah kemudian.
 
+### To-Do API
+
+Migration `database/008_todos.sql` membuat tabel `todos`; `database/009_todo_max_hierarchy_depth.sql` membatasi hierarki menjadi task utama dan satu tingkat subtask. Migration `database/010_todo_admin_examples.sql` menambahkan contoh task untuk admin. Migration diterapkan otomatis melalui `make dev-postgres` atau `make up`. Task dimiliki user dari bearer token. `parent_todo_id` membuat subtask langsung; subtask tidak dapat memiliki subtask sendiri. Parent harus milik user yang sama, dan menghapus parent menghapus turunannya. Kolom `position` mengatur urutan kartu dalam kolom status atau daftar subtask. Pages belum menjadi bagian dari To-Do; integrasi dapat ditambahkan kemudian.
+
+| Method | Endpoint | Fungsi |
+|---|---|---|
+| POST | `/todos` | Membuat task atau subtask |
+| GET | `/todos` | Daftar semua task milik user, termasuk subtask, untuk board; mendukung filter status, prioritas, tenggat, pencarian, dan pagination |
+| GET | `/todos/{todo_id}` | Detail task, seluruh pohon subtask, dan progres penyelesaian |
+| PATCH | `/todos/{todo_id}` | Mengubah task, status, posisi kartu, parent, atau tenggat |
+| DELETE | `/todos/{todo_id}` | Menghapus task beserta seluruh turunannya |
+
+`GET /todos` tanpa filter parent mengembalikan semua task user, termasuk subtask; gunakan `parent_todo_id` pada respons untuk membangun hubungan task di frontend. Untuk mengambil hanya subtask langsung dari satu parent, gunakan `GET /todos?parent_todo_id={todo_id}`. `GET /todos/{todo_id}` menyertakan subtask secara rekursif; tiap tingkat berisi `subtask_count`, `completed_subtask_count`, `descendant_count`, `completed_descendant_count`, dan `progress_percent`. Pada PATCH, kirim `null` untuk menghapus `start_at`, `due_at`, atau melepaskan task dari parent. Perpindahan status tanpa `position` baru menempatkan task di bagian akhir kolom tujuan. Status yang tersedia adalah `todo`, `in_progress`, `blocked`, dan `done`; prioritas `low`, `medium`, `high`, dan `urgent`.
+
+Task hanya dapat dipindahkan ke `done` jika semua subtask-nya sudah `done`. Jika masih ada yang terbuka, API merespons `409 Conflict` dengan jumlah task turunan yang belum selesai. Mengubah subtask dari `done` ke status lain akan membuka kembali induknya yang sebelumnya `done`. Membuat subtask terbuka di bawah task selesai juga membuka kembali induknya. Perubahan status hierarki dilakukan dalam transaksi.
+
+Semua endpoint To-Do membutuhkan autentikasi. Kontrak lengkap request dan response tersedia di Swagger pada <http://localhost:8080/swagger/index.html>.
+
+Contoh membuat task dan memindahkannya ke kolom `in_progress`:
+
+```bash
+curl -X POST 'http://localhost:8080/todos' \
+  -H 'Authorization: Bearer <token>' \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Siapkan environment development","priority":"high"}'
+
+curl -X PATCH 'http://localhost:8080/todos/1' \
+  -H 'Authorization: Bearer <token>' \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"in_progress","position":1024}'
+```
+
 ### Persiapan album dan MinIO
 
 Migration `database/006_album_storage.sql` membuat tabel `albums` dan `photos`; migration `database/007_photo_notes.sql` menambahkan kolom `notes` pada foto. Migration diterapkan otomatis saat menjalankan `make dev-postgres` atau `make up`; riwayatnya dicatat pada `public.schema_scripts`. Tabel menyimpan metadata foto dan `object_key`; file foto berada di bucket MinIO. Endpoint hapus album menghapus object pada prefix MinIO sebelum menghapus record album beserta metadata foto.
@@ -73,6 +105,11 @@ Semua endpoint selain login, signup, dan dua endpoint reset password membutuhkan
 | POST | `/albums/{album_id}/photos` | Login | Upload foto multipart dengan field `file` (maksimal 10 MiB) |
 | GET | `/albums/{album_id}/photos/{photo_id}` | Login | Mendapatkan metadata foto dan URL akses sementara |
 | DELETE | `/albums/{album_id}/photos/{photo_id}` | Login | Menghapus object foto dan metadata fotonya |
+| POST | `/todos` | Login | Membuat task atau subtask |
+| GET | `/todos` | Login | Daftar semua task, termasuk subtask, untuk board dengan filter dan pagination |
+| GET | `/todos/{todo_id}` | Login | Detail task, pohon subtask rekursif, dan progres |
+| PATCH | `/todos/{todo_id}` | Login | Mengubah task, status, prioritas, tenggat, parent, atau posisi |
+| DELETE | `/todos/{todo_id}` | Login | Menghapus task dan turunannya |
 | GET | `/api/health` | Login | Status backend |
 
 Contoh membuat album:

@@ -41,21 +41,21 @@ func main() {
 	var albumObjectStore storage.ObjectStore
 	minioConfig, minioEnabled, err := minioStorage.ConfigFromEnv()
 	if err != nil {
-		log.Fatalf("Konfigurasi MinIO tidak valid: %v", err)
-	}
-	if minioEnabled {
+		log.Printf("Konfigurasi MinIO tidak valid; backend tetap berjalan, API album/foto tidak tersedia: %v", err)
+	} else if minioEnabled {
 		minioClient, err := minioStorage.New(minioConfig)
 		if err != nil {
-			log.Fatalf("Gagal membuat client MinIO: %v", err)
-		}
-		minioCtx, minioCancel := context.WithTimeout(startupCtx, 5*time.Second)
-		if err := minioClient.CheckBucket(minioCtx); err != nil {
+			log.Printf("Gagal membuat client MinIO; backend tetap berjalan, API album/foto tidak tersedia: %v", err)
+		} else {
+			albumObjectStore = minioClient
+			minioCtx, minioCancel := context.WithTimeout(startupCtx, 5*time.Second)
+			if err := minioClient.CheckBucket(minioCtx); err != nil {
+				log.Printf("MinIO belum tersedia; backend tetap berjalan, operasi album/foto akan gagal sementara: %v", err)
+			} else {
+				log.Printf("Koneksi MinIO siap; bucket %q tersedia", minioClient.Bucket())
+			}
 			minioCancel()
-			log.Fatalf("Gagal memeriksa koneksi MinIO: %v", err)
 		}
-		minioCancel()
-		log.Printf("Koneksi MinIO siap; bucket %q tersedia", minioClient.Bucket())
-		albumObjectStore = minioClient
 	} else {
 		log.Println("MINIO_ENDPOINT belum diatur; pemeriksaan MinIO dilewati")
 	}
@@ -67,6 +67,9 @@ func main() {
 	albumService := business.NewAlbumService(albumRepository, albumObjectStore)
 	albumHandler := api.NewAlbumHandler(albumService)
 	photoHandler := api.NewPhotoHandler(albumService)
+	todoRepository := repository.NewTodoRepository(dbPool)
+	todoService := business.NewTodoService(todoRepository)
+	todoHandler := api.NewTodoHandler(todoService)
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if len(strings.TrimSpace(jwtSecret)) < 32 {
 		log.Fatal("JWT_SECRET harus diisi dengan minimal 32 karakter")
@@ -106,6 +109,11 @@ func main() {
 	apiMux.HandleFunc("POST /albums/{album_id}/photos", photoHandler.UploadPhoto)
 	apiMux.HandleFunc("GET /albums/{album_id}/photos/{photo_id}", photoHandler.GetPhoto)
 	apiMux.HandleFunc("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
+	apiMux.HandleFunc("POST /todos", todoHandler.CreateTodo)
+	apiMux.HandleFunc("GET /todos", todoHandler.ListTodos)
+	apiMux.HandleFunc("GET /todos/{todo_id}", todoHandler.GetTodo)
+	apiMux.HandleFunc("PATCH /todos/{todo_id}", todoHandler.UpdateTodo)
+	apiMux.HandleFunc("DELETE /todos/{todo_id}", todoHandler.DeleteTodo)
 	apiMux.HandleFunc("GET /user/{identifier}", userHandler.GetUser)
 	apiMux.HandleFunc("POST /user", userHandler.CreateUserAsAdmin)
 	apiMux.HandleFunc("PATCH /user/{identifier}", userHandler.UpdateUser)

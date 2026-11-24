@@ -159,6 +159,37 @@ definitions:
     required:
     - title
     type: object
+  models.CreateTodoRequest:
+    properties:
+      description:
+        example: Pasang dependency dan konfigurasi lokal
+        type: string
+      due_at:
+        example: "2026-11-30T17:00:00Z"
+        format: date-time
+        type: string
+      parent_todo_id:
+        example: 3
+        type: integer
+      position:
+        example: 1024
+        type: integer
+      priority:
+        allOf:
+        - $ref: '#/definitions/models.TodoPriority'
+        example: medium
+      start_at:
+        example: "2026-11-25T09:00:00Z"
+        format: date-time
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/models.TodoStatus'
+        example: todo
+      title:
+        example: Siapkan environment development
+        type: string
+    type: object
   models.Photo:
     properties:
       album_id:
@@ -236,6 +267,158 @@ definitions:
       role_name:
         type: string
     type: object
+  models.Todo:
+    properties:
+      completed_at:
+        format: date-time
+        type: string
+      created_at:
+        type: string
+      description:
+        example: Pasang dependency dan konfigurasi lokal
+        type: string
+      due_at:
+        format: date-time
+        type: string
+      parent_todo_id:
+        example: 3
+        type: integer
+      position:
+        example: 1024
+        type: integer
+      priority:
+        allOf:
+        - $ref: '#/definitions/models.TodoPriority'
+        example: high
+      start_at:
+        format: date-time
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/models.TodoStatus'
+        example: in_progress
+      title:
+        example: Siapkan environment development
+        type: string
+      todo_id:
+        example: 1
+        type: integer
+      updated_at:
+        type: string
+      user_id:
+        example: 12
+        type: integer
+    type: object
+  models.TodoCompletionConflict:
+    properties:
+      error:
+        example: Task belum dapat diselesaikan
+        type: string
+      open_subtask_count:
+        example: 2
+        type: integer
+    type: object
+  models.TodoDetail:
+    properties:
+      completed_at:
+        format: date-time
+        type: string
+      completed_descendant_count:
+        example: 5
+        type: integer
+      completed_subtask_count:
+        example: 2
+        type: integer
+      created_at:
+        type: string
+      descendant_count:
+        example: 7
+        type: integer
+      description:
+        example: Pasang dependency dan konfigurasi lokal
+        type: string
+      due_at:
+        format: date-time
+        type: string
+      parent_todo_id:
+        example: 3
+        type: integer
+      position:
+        example: 1024
+        type: integer
+      priority:
+        allOf:
+        - $ref: '#/definitions/models.TodoPriority'
+        example: high
+      progress_percent:
+        example: 71
+        type: integer
+      start_at:
+        format: date-time
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/models.TodoStatus'
+        example: in_progress
+      subtask_count:
+        example: 4
+        type: integer
+      subtasks:
+        items:
+          $ref: '#/definitions/models.TodoDetail'
+        type: array
+      title:
+        example: Siapkan environment development
+        type: string
+      todo_id:
+        example: 1
+        type: integer
+      updated_at:
+        type: string
+      user_id:
+        example: 12
+        type: integer
+    type: object
+  models.TodoListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/models.Todo'
+        type: array
+      limit:
+        example: 50
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        example: 42
+        type: integer
+    type: object
+  models.TodoPriority:
+    enum:
+    - low
+    - medium
+    - high
+    - urgent
+    type: string
+    x-enum-varnames:
+    - TodoPriorityLow
+    - TodoPriorityMedium
+    - TodoPriorityHigh
+    - TodoPriorityUrgent
+  models.TodoStatus:
+    enum:
+    - todo
+    - in_progress
+    - blocked
+    - done
+    type: string
+    x-enum-varnames:
+    - TodoStatusTodo
+    - TodoStatusInProgress
+    - TodoStatusBlocked
+    - TodoStatusDone
   models.UpdateAlbumRequest:
     properties:
       description:
@@ -243,6 +426,34 @@ definitions:
         type: string
       title:
         example: Liburan Bali 2026
+        type: string
+    type: object
+  models.UpdateTodoRequest:
+    properties:
+      description:
+        example: Tambahkan validasi dan dokumentasi
+        type: string
+      due_at:
+        format: date-time
+        type: string
+      parent_todo_id:
+        type: integer
+      position:
+        example: 2048
+        type: integer
+      priority:
+        allOf:
+        - $ref: '#/definitions/models.TodoPriority'
+        example: high
+      start_at:
+        format: date-time
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/models.TodoStatus'
+        example: in_progress
+      title:
+        example: Implementasikan endpoint todo
         type: string
     type: object
   models.User:
@@ -800,6 +1011,255 @@ paths:
       summary: Sign up
       tags:
       - Authentication
+  /todos:
+    get:
+      description: Returns all tasks for the authenticated user, including subtasks,
+        ordered by board status and position. Use parent_todo_id to filter for one
+        task's direct subtasks.
+      parameters:
+      - description: Filter by workflow status
+        enum:
+        - todo
+        - in_progress
+        - blocked
+        - done
+        in: query
+        name: status
+        type: string
+      - description: Filter by priority
+        enum:
+        - low
+        - medium
+        - high
+        - urgent
+        in: query
+        name: priority
+        type: string
+      - description: List direct subtasks of this task
+        in: query
+        name: parent_todo_id
+        type: integer
+      - description: Include tasks due at or after this RFC3339 timestamp
+        format: date-time
+        in: query
+        name: due_after
+        type: string
+      - description: Include tasks due at or before this RFC3339 timestamp
+        format: date-time
+        in: query
+        name: due_before
+        type: string
+      - description: Search title and description
+        in: query
+        name: q
+        type: string
+      - default: 50
+        description: Page size (1-100; default 50)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - default: 0
+        description: Number of tasks to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.TodoListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List to-dos
+      tags:
+      - To-Do
+    post:
+      consumes:
+      - application/json
+      description: Creates a task owned by the authenticated user. Set parent_todo_id
+        to create a subtask. Subtasks cannot have their own subtasks. Position is
+        assigned at the end of its board column when omitted.
+      parameters:
+      - description: Task details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.CreateTodoRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Todo'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a to-do
+      tags:
+      - To-Do
+  /todos/{todo_id}:
+    delete:
+      description: Permanently deletes a task owned by the authenticated user. PostgreSQL
+        cascades deletion to its subtasks.
+      parameters:
+      - description: To-do ID
+        example: 1
+        in: path
+        name: todo_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Task deleted
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a to-do
+      tags:
+      - To-Do
+    get:
+      description: Returns a task owned by the authenticated user, its full recursive
+        subtask tree, and completion progress.
+      parameters:
+      - description: To-do ID
+        example: 1
+        in: path
+        name: todo_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.TodoDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get to-do details
+      tags:
+      - To-Do
+    patch:
+      consumes:
+      - application/json
+      description: Updates only supplied fields. Set nullable dates or parent_todo_id
+        to null to clear them. Subtasks cannot have their own subtasks, and a task
+        with subtasks cannot be moved under another task. Changing status without
+        a position moves the task to the end of the destination column. A task cannot
+        be marked done while any descendant is still open; reopening a subtask reopens
+        completed ancestors.
+      parameters:
+      - description: To-do ID
+        example: 1
+        in: path
+        name: todo_id
+        required: true
+        type: integer
+      - description: Fields to update
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.UpdateTodoRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Todo'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/models.TodoCompletionConflict'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update a to-do
+      tags:
+      - To-Do
   /user:
     get:
       description: Returns all user accounts and their profile information.

@@ -800,6 +800,367 @@
                 }
             }
         },
+        "/todos": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns all tasks for the authenticated user, including subtasks, ordered by board status and position. Use parent_todo_id to filter for one task's direct subtasks.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "To-Do"
+                ],
+                "summary": "List to-dos",
+                "parameters": [
+                    {
+                        "enum": [
+                            "todo",
+                            "in_progress",
+                            "blocked",
+                            "done"
+                        ],
+                        "type": "string",
+                        "description": "Filter by workflow status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "low",
+                            "medium",
+                            "high",
+                            "urgent"
+                        ],
+                        "type": "string",
+                        "description": "Filter by priority",
+                        "name": "priority",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "List direct subtasks of this task",
+                        "name": "parent_todo_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Include tasks due at or after this RFC3339 timestamp",
+                        "name": "due_after",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Include tasks due at or before this RFC3339 timestamp",
+                        "name": "due_before",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search title and description",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 50,
+                        "description": "Page size (1-100; default 50)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 0,
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Number of tasks to skip",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.TodoListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates a task owned by the authenticated user. Set parent_todo_id to create a subtask. Subtasks cannot have their own subtasks. Position is assigned at the end of its board column when omitted.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "To-Do"
+                ],
+                "summary": "Create a to-do",
+                "parameters": [
+                    {
+                        "description": "Task details",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.CreateTodoRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/models.Todo"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/todos/{todo_id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns a task owned by the authenticated user, its full recursive subtask tree, and completion progress.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "To-Do"
+                ],
+                "summary": "Get to-do details",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "example": 1,
+                        "description": "To-do ID",
+                        "name": "todo_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.TodoDetail"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Permanently deletes a task owned by the authenticated user. PostgreSQL cascades deletion to its subtasks.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "To-Do"
+                ],
+                "summary": "Delete a to-do",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "example": 1,
+                        "description": "To-do ID",
+                        "name": "todo_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Task deleted"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Updates only supplied fields. Set nullable dates or parent_todo_id to null to clear them. Subtasks cannot have their own subtasks, and a task with subtasks cannot be moved under another task. Changing status without a position moves the task to the end of the destination column. A task cannot be marked done while any descendant is still open; reopening a subtask reopens completed ancestors.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "To-Do"
+                ],
+                "summary": "Update a to-do",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "example": 1,
+                        "description": "To-do ID",
+                        "name": "todo_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to update",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.UpdateTodoRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.Todo"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/models.TodoCompletionConflict"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/user": {
             "get": {
                 "security": [
@@ -1271,6 +1632,53 @@
                 }
             }
         },
+        "models.CreateTodoRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "Pasang dependency dan konfigurasi lokal"
+                },
+                "due_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2026-11-30T17:00:00Z"
+                },
+                "parent_todo_id": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "position": {
+                    "type": "integer",
+                    "example": 1024
+                },
+                "priority": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.TodoPriority"
+                        }
+                    ],
+                    "example": "medium"
+                },
+                "start_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2026-11-25T09:00:00Z"
+                },
+                "status": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.TodoStatus"
+                        }
+                    ],
+                    "example": "todo"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Siapkan environment development"
+                }
+            }
+        },
         "models.Photo": {
             "type": "object",
             "properties": {
@@ -1381,6 +1789,224 @@
                 }
             }
         },
+        "models.Todo": {
+            "type": "object",
+            "properties": {
+                "completed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Pasang dependency dan konfigurasi lokal"
+                },
+                "due_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "parent_todo_id": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "position": {
+                    "type": "integer",
+                    "example": 1024
+                },
+                "priority": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.TodoPriority"
+                        }
+                    ],
+                    "example": "high"
+                },
+                "start_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "status": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.TodoStatus"
+                        }
+                    ],
+                    "example": "in_progress"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Siapkan environment development"
+                },
+                "todo_id": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer",
+                    "example": 12
+                }
+            }
+        },
+        "models.TodoCompletionConflict": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string",
+                    "example": "Task belum dapat diselesaikan"
+                },
+                "open_subtask_count": {
+                    "type": "integer",
+                    "example": 2
+                }
+            }
+        },
+        "models.TodoDetail": {
+            "type": "object",
+            "properties": {
+                "completed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "completed_descendant_count": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "completed_subtask_count": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "descendant_count": {
+                    "type": "integer",
+                    "example": 7
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Pasang dependency dan konfigurasi lokal"
+                },
+                "due_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "parent_todo_id": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "position": {
+                    "type": "integer",
+                    "example": 1024
+                },
+                "priority": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.TodoPriority"
+                        }
+                    ],
+                    "example": "high"
+                },
+                "progress_percent": {
+                    "type": "integer",
+                    "example": 71
+                },
+                "start_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "status": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.TodoStatus"
+                        }
+                    ],
+                    "example": "in_progress"
+                },
+                "subtask_count": {
+                    "type": "integer",
+                    "example": 4
+                },
+                "subtasks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.TodoDetail"
+                    }
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Siapkan environment development"
+                },
+                "todo_id": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer",
+                    "example": 12
+                }
+            }
+        },
+        "models.TodoListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Todo"
+                    }
+                },
+                "limit": {
+                    "type": "integer",
+                    "example": 50
+                },
+                "offset": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 42
+                }
+            }
+        },
+        "models.TodoPriority": {
+            "type": "string",
+            "enum": [
+                "low",
+                "medium",
+                "high",
+                "urgent"
+            ],
+            "x-enum-varnames": [
+                "TodoPriorityLow",
+                "TodoPriorityMedium",
+                "TodoPriorityHigh",
+                "TodoPriorityUrgent"
+            ]
+        },
+        "models.TodoStatus": {
+            "type": "string",
+            "enum": [
+                "todo",
+                "in_progress",
+                "blocked",
+                "done"
+            ],
+            "x-enum-varnames": [
+                "TodoStatusTodo",
+                "TodoStatusInProgress",
+                "TodoStatusBlocked",
+                "TodoStatusDone"
+            ]
+        },
         "models.UpdateAlbumRequest": {
             "type": "object",
             "properties": {
@@ -1391,6 +2017,50 @@
                 "title": {
                     "type": "string",
                     "example": "Liburan Bali 2026"
+                }
+            }
+        },
+        "models.UpdateTodoRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "Tambahkan validasi dan dokumentasi"
+                },
+                "due_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "parent_todo_id": {
+                    "type": "integer"
+                },
+                "position": {
+                    "type": "integer",
+                    "example": 2048
+                },
+                "priority": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.TodoPriority"
+                        }
+                    ],
+                    "example": "high"
+                },
+                "start_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "status": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.TodoStatus"
+                        }
+                    ],
+                    "example": "in_progress"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Implementasikan endpoint todo"
                 }
             }
         },
