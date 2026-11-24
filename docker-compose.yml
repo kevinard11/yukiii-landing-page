@@ -14,6 +14,7 @@ services:
       DB_SSLMODE: disable
       JWT_SECRET: ${JWT_SECRET:-kevinside-local-dev-jwt-secret-change-before-production}
       APP_ENV: ${APP_ENV:-development}
+      DEV_TOKENS_ENABLED: ${DEV_TOKENS_ENABLED:-}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       SMTP_HOST: ${SMTP_HOST:-}

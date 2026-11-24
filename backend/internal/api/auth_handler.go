@@ -29,7 +29,7 @@ func NewAuthHandler(auth authService) *AuthHandler {
 
 // Login authenticates a user using username, email, or identifier.
 // @Summary Login
-// @Description Authenticate with exactly one of identifier, username, or email. The response includes the user role description and a JWT valid for 24 hours.
+// @Description Authenticate with exactly one of identifier, username, or email. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.
 // @Tags Authentication
 // @Accept json
 // @Produce json
@@ -37,6 +37,7 @@ func NewAuthHandler(auth authService) *AuthHandler {
 // @Success 200 {object} LoginResponse
 // @Failure 400 {object} ErrorResponse
 // @Failure 401 {object} ErrorResponse
+// @Failure 423 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Router /login [post]
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +84,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	user, token, err := h.auth.Login(ctx, identifier, request.Password)
+	if errors.Is(err, business.ErrAccountLocked) {
+		writeJSON(w, http.StatusLocked, map[string]string{"error": "Akun terkunci setelah terlalu banyak kegagalan login; hubungi admin untuk membuka kunci"})
+		return
+	}
 	if errors.Is(err, business.ErrInvalidCredentials) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "email/username atau password salah"})
 		return

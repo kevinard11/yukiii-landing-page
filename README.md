@@ -93,7 +93,20 @@ Swagger UI aktif secara default saat `APP_ENV` bukan `production`, dan tidak did
 
 Login tersedia melalui `POST /login`. Kirim tepat satu field identitas (`identifier`, `username`, atau `email`) dan `password`. Contoh: `{"email":"drlobsterard@gmail.com","password":"<password>"}`. Respons sukses berisi `user` dan JWT `token` yang berlaku 24 jam. Nama dan deskripsi role akun dikembalikan dari tabel `role` melalui `user.role.role_name` dan `user.role.role_description`.
 
-Semua endpoint selain login, signup, dan dua endpoint reset password membutuhkan header `Authorization: Bearer <token>`. JWT ditandatangani dengan HS256; `JWT_SECRET` minimal 32 karakter. Untuk development, Makefile dan Compose menyediakan secret default. Ganti melalui variabel `JWT_SECRET` di `.env` sebelum deployment. Token development `ainayaaurelya` memakai principal dari user `admin` aktif di database, termasuk `user_id` aktualnya; jika admin tidak tersedia, token bypass ditolak. Hapus token development dari `backend/internal/business/auth_token_service.go` sebelum deployment.
+Semua endpoint selain login, signup, dan dua endpoint reset password membutuhkan header `Authorization: Bearer <token>`. JWT ditandatangani dengan HS256; `JWT_SECRET` minimal 32 karakter. Untuk development, Makefile dan Compose menyediakan secret default. Ganti melalui variabel `JWT_SECRET` di `.env` sebelum deployment. Token development `ainayaaurelya` memakai principal dari user `admin`, sedangkan `ainayaaurel` memakai principal user `ainaya`; kedua akun harus aktif dan memiliki role yang sesuai. Token bypass aktif default di luar production dan nonaktif default pada `APP_ENV=production`; atur `DEV_TOKENS_ENABLED=false` untuk mematikannya secara eksplisit.
+
+Login mengunci akun setelah batas kegagalan tercapai dalam jendela waktu kebijakan. Nilai awalnya 3 kegagalan dalam 1 menit dan durasi lock 5 menit. `lock_expires_at` dihitung sejak waktu akun dikunci. Setelah waktu itu lewat, password yang salah tetap tidak membuka akun; login dengan password yang benar membuka akun secara otomatis dan mencatat waktu pembukaan. Admin juga dapat membuka akun secara manual. Setiap event lock/unlock membuat notifikasi pada tabel umum `notifications` untuk akun terkait dan seluruh admin aktif. Pengguna hanya dapat membaca dan menandai notifikasi miliknya sendiri.
+
+| Method | Endpoint | Akses | Fungsi |
+|---|---|---|---|
+| GET | `/admin/login-security/config` | Admin | Membaca kebijakan lockout |
+| PATCH | `/admin/login-security/config` | Admin | Mengubah batas kegagalan, jendela menit, dan durasi lock |
+| GET | `/admin/login-security/locked-users` | Admin | Melihat akun yang masih terkunci |
+| POST | `/admin/login-security/users/{user_id}/unlock` | Admin | Membuka lock akun secara manual |
+| GET | `/notifications` | Login | Membaca notifikasi milik pengguna, mendukung filter unread dan pagination |
+| PATCH | `/notifications/{notification_id}/read` | Login | Menandai notifikasi milik sendiri telah dibaca |
+
+Nilai kebijakan dapat diubah sebagian, misalnya `{"max_failed_attempts":5,"failure_window_minutes":10,"lock_duration_minutes":15}`. Batas valid: 1-20 percobaan, jendela 1-1440 menit, dan durasi 1-10080 menit. Migration `database/011_login_security.sql` membuat tabel kebijakan dan status lock per akun; `database/013_general_notifications.sql` membuat tabel notifikasi umum dan memindahkan histori notifikasi admin lama. `database/012_seed_ainaya_dev.sql` menambahkan user `ainaya` dengan role `user`, profile contoh, dan satu To-Do contoh.
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
@@ -118,6 +131,12 @@ Semua endpoint selain login, signup, dan dua endpoint reset password membutuhkan
 | GET | `/todos/{todo_id}` | Login | Detail task, pohon subtask rekursif, dan progres |
 | PATCH | `/todos/{todo_id}` | Login | Mengubah task, status, prioritas, tenggat, parent, atau posisi |
 | DELETE | `/todos/{todo_id}` | Login | Menghapus task dan turunannya |
+| GET | `/admin/login-security/config` | Admin | Kebijakan lockout login |
+| PATCH | `/admin/login-security/config` | Admin | Mengubah kebijakan lockout login |
+| GET | `/admin/login-security/locked-users` | Admin | Daftar akun terkunci |
+| POST | `/admin/login-security/users/{user_id}/unlock` | Admin | Membuka kunci akun |
+| GET | `/notifications` | Login | Daftar notifikasi milik pengguna |
+| PATCH | `/notifications/{notification_id}/read` | Login | Menandai notifikasi milik sendiri sudah dibaca |
 | GET | `/api/health` | Login | Status backend |
 
 Contoh membuat album:

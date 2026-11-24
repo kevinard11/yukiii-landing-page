@@ -89,6 +89,18 @@ func describeActivity(method, path string) string {
 		return "memperbarui akun pengguna"
 	case first == "user" && len(parts) == 2 && method == http.MethodGet:
 		return "mengambil detail pengguna"
+	case first == "admin" && len(parts) >= 3 && parts[1] == "login-security" && parts[2] == "config" && method == http.MethodGet:
+		return "melihat konfigurasi keamanan login"
+	case first == "admin" && len(parts) >= 3 && parts[1] == "login-security" && parts[2] == "config" && method == http.MethodPatch:
+		return "mengubah konfigurasi keamanan login"
+	case first == "admin" && len(parts) == 3 && parts[1] == "login-security" && parts[2] == "locked-users":
+		return "melihat daftar akun terkunci"
+	case first == "admin" && len(parts) == 5 && parts[1] == "login-security" && parts[2] == "users" && parts[4] == "unlock" && method == http.MethodPost:
+		return "membuka kunci akun pengguna"
+	case path == "/notifications" && method == http.MethodGet:
+		return "mengambil daftar notifikasi"
+	case first == "notifications" && len(parts) == 3 && parts[2] == "read" && method == http.MethodPatch:
+		return "menandai notifikasi sudah dibaca"
 	default:
 		return "mengakses layanan"
 	}

@@ -12,21 +12,32 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-var ErrInvalidCredentials = errors.New("email/username atau password salah")
+var (
+	ErrInvalidCredentials = errors.New("email/username atau password salah")
+	ErrAccountLocked      = models.ErrAccountLocked
+)
 
 type authUserRepository interface {
 	GetCredentialsByLogin(ctx context.Context, identifier string) (models.UserCredentials, error)
 }
 
+type authSecurityRepository interface {
+	GetAccountLoginState(ctx context.Context, userID int64) (models.AccountLoginState, error)
+	RecordLoginFailure(ctx context.Context, userID int64, username string) (models.LoginFailureOutcome, error)
+	RecordSuccessfulLogin(ctx context.Context, userID int64) error
+}
+
 type AuthService struct {
 	users     authUserRepository
+	security  authSecurityRepository
 	jwtSecret []byte
 	tokenTTL  time.Duration
 }
 
-func NewAuthService(users authUserRepository, jwtSecret string) *AuthService {
+func NewAuthService(users authUserRepository, security authSecurityRepository, jwtSecret string) *AuthService {
 	return &AuthService{
 		users:     users,
+		security:  security,
 		jwtSecret: []byte(jwtSecret),
 		tokenTTL:  24 * time.Hour,
 	}
@@ -40,9 +51,34 @@ func (s *AuthService) Login(ctx context.Context, identifier, password string) (m
 	if err != nil {
 		return models.User{}, "", fmt.Errorf("ambil kredensial user: %w", err)
 	}
+	loginState, err := s.security.GetAccountLoginState(ctx, credentials.User.UserID)
+	if err != nil {
+		return models.User{}, "", fmt.Errorf("periksa status keamanan login: %w", err)
+	}
+	if loginState.IsLocked && (loginState.LockExpiresAt == nil || time.Now().UTC().Before(*loginState.LockExpiresAt)) {
+		return models.User{}, "", ErrAccountLocked
+	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(credentials.PasswordHash), []byte(password)); err != nil || !credentials.User.IsActive {
+	if err := bcrypt.CompareHashAndPassword([]byte(credentials.PasswordHash), []byte(password)); err != nil {
+		if credentials.User.IsActive {
+			outcome, recordErr := s.security.RecordLoginFailure(ctx, credentials.User.UserID, credentials.User.Username)
+			if recordErr != nil {
+				return models.User{}, "", fmt.Errorf("catat kegagalan login: %w", recordErr)
+			}
+			if outcome.State.IsLocked {
+				return models.User{}, "", ErrAccountLocked
+			}
+		}
 		return models.User{}, "", ErrInvalidCredentials
+	}
+	if !credentials.User.IsActive {
+		return models.User{}, "", ErrInvalidCredentials
+	}
+	if err := s.security.RecordSuccessfulLogin(ctx, credentials.User.UserID); err != nil {
+		if errors.Is(err, models.ErrAccountLocked) {
+			return models.User{}, "", ErrAccountLocked
+		}
+		return models.User{}, "", fmt.Errorf("reset counter kegagalan login: %w", err)
 	}
 
 	now := time.Now()

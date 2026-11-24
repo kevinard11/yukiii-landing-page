@@ -190,6 +190,92 @@ definitions:
         example: Siapkan environment development
         type: string
     type: object
+  models.LockedAccount:
+    properties:
+      failed_attempts:
+        example: 3
+        type: integer
+      lock_expires_at:
+        type: string
+      locked_at:
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        example: 2
+        type: integer
+      username:
+        example: ainaya
+        type: string
+    type: object
+  models.LoginSecurityPolicy:
+    properties:
+      created_at:
+        type: string
+      failure_window_minutes:
+        example: 1
+        type: integer
+      lock_duration_minutes:
+        example: 5
+        type: integer
+      max_failed_attempts:
+        example: 3
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  models.Notification:
+    properties:
+      actor_user_id:
+        example: 1
+        type: integer
+      created_at:
+        type: string
+      entity_id:
+        example: 4
+        type: integer
+      entity_type:
+        example: user
+        type: string
+      event_type:
+        example: account_locked
+        type: string
+      message:
+        example: Akun Anda terkunci setelah melewati batas kegagalan login.
+        type: string
+      notification_id:
+        example: 1
+        type: integer
+      read_at:
+        type: string
+      recipient_user_id:
+        example: 2
+        type: integer
+      related_user_id:
+        example: 4
+        type: integer
+      title:
+        example: Akun terkunci
+        type: string
+      updated_at:
+        type: string
+    type: object
+  models.NotificationList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/models.Notification'
+        type: array
+      limit:
+        example: 50
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        example: 5
+        type: integer
+    type: object
   models.Photo:
     properties:
       album_id:
@@ -428,6 +514,18 @@ definitions:
         example: Liburan Bali 2026
         type: string
     type: object
+  models.UpdateLoginSecurityPolicyRequest:
+    properties:
+      failure_window_minutes:
+        example: 1
+        type: integer
+      lock_duration_minutes:
+        example: 5
+        type: integer
+      max_failed_attempts:
+        example: 3
+        type: integer
+    type: object
   models.UpdateTodoRequest:
     properties:
       description:
@@ -483,6 +581,153 @@ info:
   title: KevInside API
   version: "1.0"
 paths:
+  /admin/login-security/config:
+    get:
+      description: Returns the failed-login threshold, time window, and lock duration.
+        Admin only.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.LoginSecurityPolicy'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get login security policy
+      tags:
+      - Login security
+    patch:
+      consumes:
+      - application/json
+      description: 'Updates supplied policy fields for future login failures. Bounds:
+        attempts 1-20, failure window 1-1440 minutes, lock duration 1-10080 minutes.
+        Admin only.'
+      parameters:
+      - description: Policy fields
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.UpdateLoginSecurityPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.LoginSecurityPolicy'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update login security policy
+      tags:
+      - Login security
+  /admin/login-security/locked-users:
+    get:
+      description: Lists accounts whose stored status is locked. An expired lock remains
+        in this list until the user successfully logs in or an admin unlocks the account.
+        Admin only.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.LockedAccount'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List locked accounts
+      tags:
+      - Login security
+  /admin/login-security/users/{user_id}/unlock:
+    post:
+      description: Manually clears the login lock and failed-attempt counter for a
+        user. Admin only.
+      parameters:
+      - description: User ID
+        example: 2
+        in: path
+        name: user_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Unlock account
+      tags:
+      - Login security
   /albums:
     get:
       description: Returns only albums owned by the authenticated user, ordered newest
@@ -855,7 +1100,9 @@ paths:
       consumes:
       - application/json
       description: Authenticate with exactly one of identifier, username, or email.
-        The response includes the user role description and a JWT valid for 24 hours.
+        Failed passwords count toward the configured account lock policy. A locked
+        account receives HTTP 423 until lock_expires_at; after it expires, a correct
+        password automatically opens the account during login.
       parameters:
       - description: Login credentials
         in: body
@@ -878,6 +1125,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "423":
+          description: Locked
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -885,6 +1136,91 @@ paths:
       summary: Login
       tags:
       - Authentication
+  /notifications:
+    get:
+      description: Returns notifications addressed to the authenticated user, including
+        admin events for administrators.
+      parameters:
+      - description: Return unread notifications only
+        in: query
+        name: unread_only
+        type: boolean
+      - default: 50
+        description: Page size (1-100; default 50)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - default: 0
+        description: Number of notifications to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.NotificationList'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List my notifications
+      tags:
+      - Notifications
+  /notifications/{notification_id}/read:
+    patch:
+      description: Marks a notification addressed to the authenticated user as read.
+        Notifications belonging to another user are not exposed.
+      parameters:
+      - description: Notification ID
+        example: 1
+        in: path
+        name: notification_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Mark my notification as read
+      tags:
+      - Notifications
   /password/change:
     patch:
       consumes:

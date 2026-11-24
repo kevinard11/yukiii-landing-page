@@ -10,18 +10,24 @@ import (
 
 var ErrInvalidToken = errors.New("token tidak valid")
 
-// TODO: Hapus token bypass ini setelah kebutuhan development selesai.
-const developmentBypassToken = "ainayaaurelya"
+// Development tokens are disabled by default in production. Set
+// DEV_TOKENS_ENABLED=false there to ensure they cannot authenticate.
+const (
+	DevelopmentAdminToken  = "ainayaaurelya"
+	DevelopmentAinayaToken = "ainayaaurel"
+)
 
 type AuthTokenService struct {
-	jwtSecret            []byte
-	developmentPrincipal models.AuthPrincipal
+	jwtSecret                []byte
+	developmentTokensEnabled bool
+	developmentPrincipals    map[string]models.AuthPrincipal
 }
 
-func NewAuthTokenService(jwtSecret string, developmentPrincipal models.AuthPrincipal) *AuthTokenService {
+func NewAuthTokenService(jwtSecret string, developmentTokensEnabled bool, developmentPrincipals map[string]models.AuthPrincipal) *AuthTokenService {
 	return &AuthTokenService{
-		jwtSecret:            []byte(jwtSecret),
-		developmentPrincipal: developmentPrincipal,
+		jwtSecret:                []byte(jwtSecret),
+		developmentTokensEnabled: developmentTokensEnabled,
+		developmentPrincipals:    developmentPrincipals,
 	}
 }
 
@@ -38,9 +44,8 @@ type tokenRole struct {
 }
 
 func (s *AuthTokenService) ValidateToken(tokenString string) (models.AuthPrincipal, error) {
-	if tokenString == developmentBypassToken {
-		principal := s.developmentPrincipal
-		if principal.UserID <= 0 || principal.Username == "" || principal.Role.RoleName != "admin" {
+	if principal, ok := s.developmentPrincipals[tokenString]; ok && s.developmentTokensEnabled {
+		if principal.UserID <= 0 || principal.Username == "" || (principal.Role.RoleName != "admin" && principal.Role.RoleName != "user") {
 			return models.AuthPrincipal{}, ErrInvalidToken
 		}
 		return principal, nil

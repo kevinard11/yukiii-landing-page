@@ -14,6 +14,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,6 +65,12 @@ func main() {
 	userRepository := repository.NewUserRepository(dbPool)
 	userService := business.NewUserService(userRepository)
 	userHandler := api.NewUserHandler(userService)
+	loginSecurityRepository := repository.NewLoginSecurityRepository(dbPool)
+	loginSecurityService := business.NewLoginSecurityService(loginSecurityRepository)
+	loginSecurityHandler := api.NewLoginSecurityHandler(loginSecurityService)
+	notificationRepository := repository.NewNotificationRepository(dbPool)
+	notificationService := business.NewNotificationService(notificationRepository)
+	notificationHandler := api.NewNotificationHandler(notificationService)
 	albumRepository := repository.NewAlbumRepository(dbPool)
 	albumService := business.NewAlbumService(albumRepository, albumObjectStore)
 	albumHandler := api.NewAlbumHandler(albumService)
@@ -75,21 +82,37 @@ func main() {
 	if len(strings.TrimSpace(jwtSecret)) < 32 {
 		log.Fatal("JWT_SECRET harus diisi dengan minimal 32 karakter")
 	}
-	var developmentPrincipal models.AuthPrincipal
-	adminUser, err := userRepository.GetUserByUsername(startupCtx, "admin")
+	devTokensEnabled, err := developmentTokensEnabled()
 	if err != nil {
-		log.Printf("Token development tidak tersedia: user admin tidak dapat dimuat: %v", err)
-	} else if !adminUser.IsActive || adminUser.Role.RoleName != "admin" {
-		log.Println("Token development tidak tersedia: user admin tidak aktif atau tidak memiliki role admin")
-	} else {
-		developmentPrincipal = models.AuthPrincipal{
-			UserID:   adminUser.UserID,
-			Username: adminUser.Username,
-			Role:     adminUser.Role,
-		}
+		log.Fatalf("Konfigurasi DEV_TOKENS_ENABLED tidak valid: %v", err)
 	}
-	authService := business.NewAuthService(userRepository, jwtSecret)
-	authTokenService := business.NewAuthTokenService(jwtSecret, developmentPrincipal)
+	developmentPrincipals := make(map[string]models.AuthPrincipal)
+	if devTokensEnabled {
+		developmentUsers := []struct {
+			token        string
+			username     string
+			expectedRole string
+		}{
+			{token: business.DevelopmentAdminToken, username: "admin", expectedRole: "admin"},
+			{token: business.DevelopmentAinayaToken, username: "ainaya", expectedRole: "user"},
+		}
+		for _, developmentUser := range developmentUsers {
+			user, err := userRepository.GetUserByUsername(startupCtx, developmentUser.username)
+			if err != nil {
+				log.Printf("Token development %s tidak tersedia: user tidak dapat dimuat: %v", developmentUser.username, err)
+				continue
+			}
+			if !user.IsActive || user.Role.RoleName != developmentUser.expectedRole {
+				log.Printf("Token development %s tidak tersedia: user tidak aktif atau rolenya bukan %s", developmentUser.username, developmentUser.expectedRole)
+				continue
+			}
+			developmentPrincipals[developmentUser.token] = models.AuthPrincipal{UserID: user.UserID, Username: user.Username, Role: user.Role}
+		}
+	} else {
+		log.Println("Token development dinonaktifkan melalui konfigurasi")
+	}
+	authService := business.NewAuthService(userRepository, loginSecurityRepository, jwtSecret)
+	authTokenService := business.NewAuthTokenService(jwtSecret, devTokensEnabled, developmentPrincipals)
 	authHandler := api.NewAuthHandler(authService)
 	passwordResetURL := os.Getenv("PASSWORD_RESET_URL")
 	if passwordResetURL == "" {
@@ -123,6 +146,12 @@ func main() {
 	apiMux.HandleFunc("PATCH /password/change", passwordHandler.ChangePassword)
 	apiMux.HandleFunc("POST /reset-password", passwordHandler.RequestReset)
 	apiMux.HandleFunc("PATCH /reset-password", passwordHandler.ConfirmReset)
+	apiMux.HandleFunc("GET /admin/login-security/config", loginSecurityHandler.GetPolicy)
+	apiMux.HandleFunc("PATCH /admin/login-security/config", loginSecurityHandler.UpdatePolicy)
+	apiMux.HandleFunc("GET /admin/login-security/locked-users", loginSecurityHandler.ListLockedAccounts)
+	apiMux.HandleFunc("POST /admin/login-security/users/{user_id}/unlock", loginSecurityHandler.UnlockAccount)
+	apiMux.HandleFunc("GET /notifications", notificationHandler.ListNotifications)
+	apiMux.HandleFunc("PATCH /notifications/{notification_id}/read", notificationHandler.MarkNotificationRead)
 
 	rootMux := http.NewServeMux()
 	rootMux.Handle("/", api.RequireAuth(authTokenService, apiMux))
@@ -145,6 +174,18 @@ func main() {
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+}
+
+func developmentTokensEnabled() (bool, error) {
+	configured := strings.TrimSpace(os.Getenv("DEV_TOKENS_ENABLED"))
+	if configured == "" {
+		return !strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production"), nil
+	}
+	enabled, err := strconv.ParseBool(configured)
+	if err != nil {
+		return false, err
+	}
+	return enabled, nil
 }
 
 func withCORS(next http.Handler) http.Handler {
