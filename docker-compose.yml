@@ -15,6 +15,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-kevinside-local-dev-jwt-secret-change-before-production}
       APP_ENV: ${APP_ENV:-development}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

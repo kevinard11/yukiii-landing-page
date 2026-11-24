@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"example.com/starter/backend/internal/logging"
 	"example.com/starter/backend/internal/models"
 )
 
@@ -44,6 +45,7 @@ func RequireAuth(tokens tokenValidator, next http.Handler) http.Handler {
 			return
 		}
 
+		logging.SetUsername(r.Context(), principal.Username)
 		ctx := context.WithValue(r.Context(), principalContextKey{}, principal)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

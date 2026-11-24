@@ -1,0 +1,125 @@
+package logging
+
+import (
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+func requestMessage(actor, sourceIP string, request *http.Request, status int, durationMS int64, panicOccurred bool) string {
+	if actor == "" {
+		actor = "user"
+	} else if !strings.HasPrefix(actor, "user ") {
+		actor = safeActor(actor)
+	}
+	path := safeRequestPath(request.URL.EscapedPath())
+	verb := strings.ToUpper(request.Method)
+	action := describeActivity(verb, path)
+
+	result := "berhasil"
+	if status >= http.StatusInternalServerError || panicOccurred {
+		result = "gagal di server"
+	} else if status >= http.StatusBadRequest {
+		result = "gagal"
+	} else if status >= http.StatusMultipleChoices {
+		result = "dialihkan"
+	}
+	if panicOccurred {
+		result = "terhenti karena panic"
+	}
+
+	return fmt.Sprintf("%s %s %s melalui %s %s; request %s dengan HTTP %d dalam %d ms.",
+		sourceIP, actor, action, verb, strconv.Quote(path), result, status, durationMS)
+}
+
+func describeActivity(method, path string) string {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	first := ""
+	if len(parts) > 0 {
+		first = parts[0]
+	}
+
+	switch {
+	case path == "/login" && method == http.MethodPost:
+		return "melakukan login"
+	case path == "/signup" && method == http.MethodPost:
+		return "mendaftar akun"
+	case path == "/reset-password" && method == http.MethodPost:
+		return "meminta reset password"
+	case path == "/reset-password" && method == http.MethodPatch:
+		return "mengonfirmasi reset password"
+	case path == "/password/change" && method == http.MethodPatch:
+		return "mengganti password"
+	case path == "/api/health" && method == http.MethodGet:
+		return "memeriksa kesehatan API"
+	case strings.HasPrefix(path, "/swagger"):
+		return "mengakses dokumentasi API"
+	case first == "todos" && len(parts) == 1 && method == http.MethodPost:
+		return "membuat task To-Do"
+	case first == "todos" && len(parts) == 1 && method == http.MethodGet:
+		return "mengambil daftar task To-Do"
+	case first == "todos" && len(parts) == 2 && method == http.MethodPatch:
+		return "memperbarui task To-Do"
+	case first == "todos" && len(parts) == 2 && method == http.MethodDelete:
+		return "menghapus task To-Do"
+	case first == "todos" && len(parts) == 2 && method == http.MethodGet:
+		return "mengambil detail task To-Do"
+	case first == "albums" && len(parts) == 1 && method == http.MethodPost:
+		return "membuat album"
+	case first == "albums" && len(parts) == 1 && method == http.MethodGet:
+		return "mengambil daftar album"
+	case first == "albums" && len(parts) == 2 && method == http.MethodPatch:
+		return "memperbarui album"
+	case first == "albums" && len(parts) == 2 && method == http.MethodDelete:
+		return "menghapus album"
+	case first == "albums" && len(parts) == 2 && method == http.MethodGet:
+		return "mengambil detail album"
+	case first == "albums" && len(parts) == 3 && parts[2] == "photos" && method == http.MethodPost:
+		return "mengunggah foto ke album"
+	case first == "albums" && len(parts) == 4 && parts[2] == "photos" && method == http.MethodDelete:
+		return "menghapus foto dari album"
+	case first == "albums" && len(parts) == 4 && parts[2] == "photos" && method == http.MethodGet:
+		return "mengambil foto dari album"
+	case first == "user" && len(parts) == 1 && method == http.MethodPost:
+		return "membuat akun pengguna"
+	case first == "user" && len(parts) == 1 && method == http.MethodGet:
+		return "mengambil daftar pengguna"
+	case first == "user" && len(parts) == 2 && method == http.MethodPatch:
+		return "memperbarui akun pengguna"
+	case first == "user" && len(parts) == 2 && method == http.MethodGet:
+		return "mengambil detail pengguna"
+	default:
+		return "mengakses layanan"
+	}
+}
+
+func safeActor(username string) string {
+	var builder strings.Builder
+	for _, character := range username {
+		if character < 0x20 || character == 0x7f {
+			continue
+		}
+		builder.WriteRune(character)
+		if builder.Len() >= 80 {
+			break
+		}
+	}
+	if builder.Len() == 0 {
+		return "pengguna terautentikasi"
+	}
+	return builder.String()
+}
+
+func syslogSeverity(status int, panicOccurred bool) int {
+	if panicOccurred || status >= http.StatusInternalServerError {
+		return 3 // error
+	}
+	if status >= http.StatusBadRequest {
+		return 4 // warning
+	}
+	if status >= http.StatusMultipleChoices {
+		return 5 // notice
+	}
+	return 6 // informational
+}

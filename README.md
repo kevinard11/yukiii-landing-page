@@ -22,6 +22,14 @@ Menghapus baris riwayat tidak membatalkan perubahan SQL yang sudah dilakukan. Se
 
 Backend terhubung ke PostgreSQL dengan pool koneksi pada `backend/internal/database/`. Akun `admin` dibuat dari hash bcrypt pada `database/002_seed_admin.sql` jika username tersebut belum ada. Migration `003_user_profile_roles_and_password_reset.sql` menambahkan email wajib admin `drlobsterard@gmail.com`, role `admin`/`user`, tabel profile, dan penyimpanan token reset. Profile admin awal memakai nilai contoh (`Membaca`, `+620000000000`, `Administrator`) yang dapat diubah kemudian.
 
+### Request logging
+
+Middleware pada `backend/internal/logging/` mencatat seluruh request HTTP, termasuk request yang gagal autentikasi, error API, health check, Swagger, preflight CORS, dan route yang tidak dikenal. Pesan dikirim sebagai string syslog RFC 5424 dengan kalimat yang memuat IP sumber, username bila terautentikasi, aktivitas, method dan path, status HTTP, serta durasi. Contoh: `192.168.1.12 admin membuat task To-Do melalui POST "/todos"; request berhasil dengan HTTP 201 dalam 18 ms.` Username pada login sukses diambil dari hasil autentikasi. Body, password, bearer token, dan header Authorization tidak dicatat; query string juga tidak disertakan.
+
+Logger menyimpan 50 baris terakhir dalam ring buffer di memori, sehingga buffer kosong saat backend dimulai ulang. Baris juga ditulis ke output aplikasi dan dapat dilihat melalui `make backend-logs` atau `docker compose logs -f backend`. Sink log dibuat terpisah agar pengiriman ke syslog server dapat ditambahkan kemudian. Route baru tetap tercatat otomatis dengan pesan generik; untuk kalimat aktivitas yang lebih spesifik, tambahkan aturan pada `backend/internal/logging/activity.go`.
+
+Secara default IP dicatat dari koneksi langsung (`RemoteAddr`). Jika backend berjalan di belakang Nginx atau reverse proxy GUI, isi `TRUSTED_PROXIES` dengan IP/CIDR proxy agar `X-Forwarded-For` atau `X-Real-IP` dapat dipercaya. Nilai ini harus hanya mencakup proxy yang Anda kendalikan; header dari sumber lain diabaikan. Contoh `.env`: `TRUSTED_PROXIES=172.20.20.10,172.20.20.0/24`.
+
 ### To-Do API
 
 Migration `database/008_todos.sql` membuat tabel `todos`; `database/009_todo_max_hierarchy_depth.sql` membatasi hierarki menjadi task utama dan satu tingkat subtask. Migration `database/010_todo_admin_examples.sql` menambahkan contoh task untuk admin. Migration diterapkan otomatis melalui `make dev-postgres` atau `make up`. Task dimiliki user dari bearer token. `parent_todo_id` membuat subtask langsung; subtask tidak dapat memiliki subtask sendiri. Parent harus milik user yang sama, dan menghapus parent menghapus turunannya. Kolom `position` mengatur urutan kartu dalam kolom status atau daftar subtask. Pages belum menjadi bagian dari To-Do; integrasi dapat ditambahkan kemudian.

@@ -22,6 +22,7 @@ import (
 	"example.com/starter/backend/internal/business"
 	"example.com/starter/backend/internal/database"
 	"example.com/starter/backend/internal/email"
+	"example.com/starter/backend/internal/logging"
 	"example.com/starter/backend/internal/models"
 	"example.com/starter/backend/internal/repository"
 	"example.com/starter/backend/internal/storage"
@@ -126,11 +127,19 @@ func main() {
 	rootMux := http.NewServeMux()
 	rootMux.Handle("/", api.RequireAuth(authTokenService, apiMux))
 	apidocs.Register(rootMux)
+	requestLogger, err := logging.NewRequestLogger(logging.Config{
+		ApplicationName: "kevinside-api",
+		TrustedProxies:  os.Getenv("TRUSTED_PROXIES"),
+		BufferSize:      50,
+	}, os.Stdout)
+	if err != nil {
+		log.Fatalf("Konfigurasi request logger tidak valid: %v", err)
+	}
 
 	log.Println("Backend berjalan di http://localhost:8080")
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           withCORS(rootMux),
+		Handler:           requestLogger.Middleware(withCORS(rootMux)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {

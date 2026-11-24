@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"example.com/starter/backend/internal/business"
+	"example.com/starter/backend/internal/logging"
 	"example.com/starter/backend/internal/models"
 )
 
@@ -70,6 +71,9 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if identifier == "" {
 		identifier = strings.TrimSpace(request.Email)
 	}
+	if identifier != "" {
+		logging.SetLoginIdentifier(r.Context(), identifier)
+	}
 	if identifiers != 1 || request.Password == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "isi tepat satu dari identifier, username, atau email, serta password"})
 		return
@@ -89,6 +93,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	logging.SetUsername(r.Context(), user.Username)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user":  user,
 		"token": token,
