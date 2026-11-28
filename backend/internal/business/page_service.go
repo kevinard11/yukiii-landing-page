@@ -1,0 +1,356 @@
+package business
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"example.com/starter/backend/internal/config"
+	"example.com/starter/backend/internal/models"
+	"example.com/starter/backend/internal/storage"
+)
+
+var (
+	ErrInvalidPageInput       = errors.New("data halaman tidak valid")
+	ErrPageStorageUnavailable = errors.New("storage gambar halaman tidak tersedia")
+	ErrPageNotFound           = models.ErrPageNotFound
+	ErrPageImageNotFound      = models.ErrPageImageNotFound
+)
+
+const (
+	maxPageTitleLength = 200
+	maxPageImageAltLen = 500
+	maxPageListLimit   = 100
+)
+
+type PageListFilter struct {
+	Limit  int
+	Offset int
+}
+
+type pageRepository interface {
+	CreatePage(context.Context, int64, string, []byte) (models.Page, error)
+	GetPagesByUserID(context.Context, int64, int, int) ([]models.Page, int, error)
+	GetPageByIDAndUserID(context.Context, int64, int64) (models.Page, error)
+	UpdatePage(context.Context, int64, int64, *string, []byte, bool) (models.Page, error)
+	DeletePage(context.Context, int64, int64) error
+	GetPageImages(context.Context, int64, int64) ([]models.PageImage, error)
+	CreatePageImage(context.Context, models.PageImage) (models.PageImage, error)
+	GetPageImage(context.Context, int64, int64, int64) (models.PageImage, error)
+	PageImageBelongsToPage(context.Context, int64, int64, int64) (bool, error)
+	DeletePageImage(context.Context, int64, int64, int64) error
+}
+
+type pageObjectStore interface {
+	Put(context.Context, string, string, int64, io.Reader) (storage.ObjectInfo, error)
+	Remove(context.Context, string) error
+	RemovePrefix(context.Context, string) error
+	PresignGet(context.Context, string, time.Duration) (*url.URL, error)
+}
+
+type PageService struct {
+	pages   pageRepository
+	storage pageObjectStore
+}
+
+func NewPageService(pages pageRepository, objectStore pageObjectStore) *PageService {
+	return &PageService{pages: pages, storage: objectStore}
+}
+
+func (s *PageService) CreatePage(ctx context.Context, userID int64, input models.CreatePageRequest) (models.Page, error) {
+	input.Title = strings.TrimSpace(input.Title)
+	if userID <= 0 || !validPageTitle(input.Title) {
+		return models.Page{}, ErrInvalidPageInput
+	}
+	content, imageIDs, err := marshalPageDocument(input.Content)
+	if err != nil || len(imageIDs) != 0 {
+		return models.Page{}, ErrInvalidPageInput
+	}
+	page, err := s.pages.CreatePage(ctx, userID, input.Title, content)
+	if err != nil {
+		return models.Page{}, fmt.Errorf("create page for user %d: %w", userID, err)
+	}
+	return page, nil
+}
+
+func (s *PageService) ListPages(ctx context.Context, userID int64, filter PageListFilter) (models.PageListResponse, error) {
+	if userID <= 0 || filter.Limit < 1 || filter.Limit > maxPageListLimit || filter.Offset < 0 {
+		return models.PageListResponse{}, ErrInvalidPageInput
+	}
+	pages, total, err := s.pages.GetPagesByUserID(ctx, userID, filter.Limit, filter.Offset)
+	if err != nil {
+		return models.PageListResponse{}, fmt.Errorf("list pages for user %d: %w", userID, err)
+	}
+	if pages == nil {
+		pages = []models.Page{}
+	}
+	return models.PageListResponse{Items: pages, Total: total, Limit: filter.Limit, Offset: filter.Offset}, nil
+}
+
+func (s *PageService) GetPage(ctx context.Context, userID, pageID int64) (models.PageDetail, error) {
+	if userID <= 0 || pageID <= 0 {
+		return models.PageDetail{}, ErrInvalidPageInput
+	}
+	page, err := s.pages.GetPageByIDAndUserID(ctx, userID, pageID)
+	if err != nil {
+		return models.PageDetail{}, fmt.Errorf("get page %d: %w", pageID, err)
+	}
+	images, err := s.pages.GetPageImages(ctx, userID, pageID)
+	if err != nil {
+		return models.PageDetail{}, fmt.Errorf("get images for page %d: %w", pageID, err)
+	}
+	if images == nil {
+		images = []models.PageImage{}
+	}
+	return models.PageDetail{Page: page, Images: images}, nil
+}
+
+func (s *PageService) UpdatePage(ctx context.Context, userID, pageID int64, input models.UpdatePageRequest) (models.Page, error) {
+	if userID <= 0 || pageID <= 0 || (input.Title == nil && input.Content == nil) {
+		return models.Page{}, ErrInvalidPageInput
+	}
+	if input.Title != nil {
+		title := strings.TrimSpace(*input.Title)
+		if !validPageTitle(title) {
+			return models.Page{}, ErrInvalidPageInput
+		}
+		input.Title = &title
+	}
+	if _, err := s.pages.GetPageByIDAndUserID(ctx, userID, pageID); err != nil {
+		return models.Page{}, fmt.Errorf("verify page ownership before update: %w", err)
+	}
+
+	var content []byte
+	updateContent := input.Content != nil
+	if updateContent {
+		var imageIDs []int64
+		var err error
+		content, imageIDs, err = marshalPageDocument(*input.Content)
+		if err != nil {
+			return models.Page{}, ErrInvalidPageInput
+		}
+		for _, imageID := range imageIDs {
+			belongs, err := s.pages.PageImageBelongsToPage(ctx, userID, pageID, imageID)
+			if err != nil {
+				return models.Page{}, fmt.Errorf("validate image %d on page %d: %w", imageID, pageID, err)
+			}
+			if !belongs {
+				return models.Page{}, ErrInvalidPageInput
+			}
+		}
+	}
+	page, err := s.pages.UpdatePage(ctx, userID, pageID, input.Title, content, updateContent)
+	if err != nil {
+		return models.Page{}, fmt.Errorf("update page %d: %w", pageID, err)
+	}
+	return page, nil
+}
+
+func (s *PageService) DeletePage(ctx context.Context, userID, pageID int64) error {
+	if userID <= 0 || pageID <= 0 {
+		return ErrInvalidPageInput
+	}
+	if _, err := s.pages.GetPageByIDAndUserID(ctx, userID, pageID); err != nil {
+		return fmt.Errorf("verify page ownership before delete: %w", err)
+	}
+	images, err := s.pages.GetPageImages(ctx, userID, pageID)
+	if err != nil {
+		return fmt.Errorf("list images before deleting page %d: %w", pageID, err)
+	}
+	if len(images) > 0 {
+		if s.storage == nil {
+			return ErrPageStorageUnavailable
+		}
+		if err := s.storage.RemovePrefix(ctx, pageObjectPrefix(pageID)); err != nil {
+			return fmt.Errorf("%w: remove objects for page %d: %v", ErrPageStorageUnavailable, pageID, err)
+		}
+	}
+	if err := s.pages.DeletePage(ctx, userID, pageID); err != nil {
+		return fmt.Errorf("delete page %d after object cleanup: %w", pageID, err)
+	}
+	return nil
+}
+
+func (s *PageService) UploadPageImage(ctx context.Context, userID, pageID int64, filename, altText string, data []byte) (models.PageImage, error) {
+	filename = cleanOriginalFilename(filename)
+	altText = strings.TrimSpace(altText)
+	if userID <= 0 || pageID <= 0 || len(data) == 0 || int64(len(data)) > config.MaxPageImageSizeBytes || utf8.RuneCountInString(altText) > maxPageImageAltLen {
+		return models.PageImage{}, ErrInvalidPageInput
+	}
+	extension, contentType, err := validatePhotoFile(filename, data)
+	if err != nil {
+		return models.PageImage{}, ErrInvalidPageInput
+	}
+	if s.storage == nil {
+		return models.PageImage{}, ErrPageStorageUnavailable
+	}
+	if _, err := s.pages.GetPageByIDAndUserID(ctx, userID, pageID); err != nil {
+		return models.PageImage{}, fmt.Errorf("verify page ownership before image upload: %w", err)
+	}
+	name := make([]byte, 16)
+	if _, err := rand.Read(name); err != nil {
+		return models.PageImage{}, fmt.Errorf("generate page image object name: %w", err)
+	}
+	key := pageObjectPrefix(pageID) + "images/" + hex.EncodeToString(name) + extension
+	info, err := s.storage.Put(ctx, key, contentType, int64(len(data)), bytes.NewReader(data))
+	if err != nil {
+		return models.PageImage{}, fmt.Errorf("%w: upload image object: %v", ErrPageStorageUnavailable, err)
+	}
+	image := models.PageImage{
+		PageID: pageID, ObjectKey: info.ObjectKey, OriginalFilename: filename,
+		ContentType: contentType, SizeBytes: info.Size, AltText: altText,
+	}
+	created, err := s.pages.CreatePageImage(ctx, image)
+	if err != nil {
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		cleanupErr := s.storage.Remove(cleanupCtx, info.ObjectKey)
+		if cleanupErr != nil {
+			return models.PageImage{}, fmt.Errorf("save page image metadata: %w; cleanup object: %v", err, cleanupErr)
+		}
+		return models.PageImage{}, fmt.Errorf("save page image metadata: %w", err)
+	}
+	return created, nil
+}
+
+func (s *PageService) GetPageImage(ctx context.Context, userID, pageID, imageID int64) (models.PageImageAccess, error) {
+	if userID <= 0 || pageID <= 0 || imageID <= 0 {
+		return models.PageImageAccess{}, ErrInvalidPageInput
+	}
+	if s.storage == nil {
+		return models.PageImageAccess{}, ErrPageStorageUnavailable
+	}
+	image, err := s.pages.GetPageImage(ctx, userID, pageID, imageID)
+	if err != nil {
+		return models.PageImageAccess{}, fmt.Errorf("get page image %d: %w", imageID, err)
+	}
+	const urlLifetime = 15 * time.Minute
+	accessURL, err := s.storage.PresignGet(ctx, image.ObjectKey, urlLifetime)
+	if err != nil {
+		return models.PageImageAccess{}, fmt.Errorf("%w: create page image URL: %v", ErrPageStorageUnavailable, err)
+	}
+	return models.PageImageAccess{PageImage: image, AccessURL: accessURL.String(), URLExpiresAt: time.Now().Add(urlLifetime)}, nil
+}
+
+func (s *PageService) DeletePageImage(ctx context.Context, userID, pageID, imageID int64) error {
+	if userID <= 0 || pageID <= 0 || imageID <= 0 {
+		return ErrInvalidPageInput
+	}
+	if s.storage == nil {
+		return ErrPageStorageUnavailable
+	}
+	image, err := s.pages.GetPageImage(ctx, userID, pageID, imageID)
+	if err != nil {
+		return fmt.Errorf("verify page image ownership before delete: %w", err)
+	}
+	if err := s.storage.Remove(ctx, image.ObjectKey); err != nil {
+		return fmt.Errorf("%w: remove image object: %v", ErrPageStorageUnavailable, err)
+	}
+	if err := s.pages.DeletePageImage(ctx, userID, pageID, imageID); err != nil {
+		return fmt.Errorf("delete page image metadata after object cleanup: %w", err)
+	}
+	return nil
+}
+
+func validPageTitle(title string) bool {
+	return title != "" && utf8.RuneCountInString(title) <= maxPageTitleLength
+}
+
+func marshalPageDocument(document models.PageDocument) ([]byte, []int64, error) {
+	if document.Version != 1 || document.Blocks == nil || len(document.Blocks) > 500 {
+		return nil, nil, ErrInvalidPageInput
+	}
+	imageIDs := make([]int64, 0)
+	for _, block := range document.Blocks {
+		var values map[string]json.RawMessage
+		if block.Type == "" || len(block.Data) == 0 || !json.Valid(block.Data) || json.Unmarshal(block.Data, &values) != nil || values == nil {
+			return nil, nil, ErrInvalidPageInput
+		}
+		if !validPageBlock(block.Type, values) {
+			return nil, nil, ErrInvalidPageInput
+		}
+		if block.Type == "image" {
+			var image struct {
+				ImageID int64 `json:"image_id"`
+			}
+			if err := json.Unmarshal(block.Data, &image); err != nil || image.ImageID <= 0 {
+				return nil, nil, ErrInvalidPageInput
+			}
+			imageIDs = append(imageIDs, image.ImageID)
+		}
+	}
+	content, err := json.Marshal(document)
+	if err != nil {
+		return nil, nil, fmt.Errorf("encode page document: %w", err)
+	}
+	return content, imageIDs, nil
+}
+
+func validPageBlock(blockType string, data map[string]json.RawMessage) bool {
+	stringField := func(name string, required bool) bool {
+		raw, ok := data[name]
+		if !ok {
+			return !required
+		}
+		var value string
+		return json.Unmarshal(raw, &value) == nil
+	}
+	switch blockType {
+	case "heading":
+		var heading struct {
+			Level int    `json:"level"`
+			Text  string `json:"text"`
+		}
+		return json.Unmarshal(rawObject(data), &heading) == nil && heading.Level >= 1 && heading.Level <= 6 && utf8.ValidString(heading.Text)
+	case "paragraph", "quote":
+		return stringField("text", true)
+	case "callout":
+		return stringField("text", true) && stringField("variant", false)
+	case "bullet_list", "ordered_list":
+		var list struct {
+			Items []string `json:"items"`
+		}
+		return json.Unmarshal(rawObject(data), &list) == nil && list.Items != nil && len(list.Items) <= 500
+	case "table":
+		var table struct {
+			Rows [][]string `json:"rows"`
+		}
+		if json.Unmarshal(rawObject(data), &table) != nil || table.Rows == nil || len(table.Rows) > 100 {
+			return false
+		}
+		for _, row := range table.Rows {
+			if len(row) > 30 {
+				return false
+			}
+		}
+		return true
+	case "image":
+		var image struct {
+			ImageID int64  `json:"image_id"`
+			AltText string `json:"alt_text"`
+		}
+		return json.Unmarshal(rawObject(data), &image) == nil && image.ImageID > 0 && utf8.RuneCountInString(image.AltText) <= maxPageImageAltLen
+	case "divider":
+		return true
+	default:
+		return false
+	}
+}
+
+func rawObject(fields map[string]json.RawMessage) []byte {
+	encoded, _ := json.Marshal(fields)
+	return encoded
+}
+
+func pageObjectPrefix(pageID int64) string {
+	return fmt.Sprintf("pages/%d/", pageID)
+}

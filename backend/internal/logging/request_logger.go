@@ -70,6 +70,10 @@ func (l *RequestLogger) RecentLogs() []string {
 
 func (l *RequestLogger) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isSwaggerAssetRequest(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		startedAt := time.Now()
 		requestContext, audit := withRequestAudit(r.Context())
 		request := r.WithContext(requestContext)
@@ -101,6 +105,13 @@ func (l *RequestLogger) Middleware(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(writer, request)
 	})
+}
+
+func isSwaggerAssetRequest(requestPath string) bool {
+	if requestPath == "/swagger/index.html" {
+		return false
+	}
+	return requestPath == "/swagger" || strings.HasPrefix(requestPath, "/swagger/") || strings.HasPrefix(requestPath, "/swagger-")
 }
 
 func (l *RequestLogger) clientIP(request *http.Request) string {

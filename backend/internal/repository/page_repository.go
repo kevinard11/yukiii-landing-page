@@ -1,0 +1,270 @@
+package repository
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"example.com/starter/backend/internal/models"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type PageRepository struct {
+	db *pgxpool.Pool
+}
+
+func NewPageRepository(db *pgxpool.Pool) *PageRepository {
+	return &PageRepository{db: db}
+}
+
+func (r *PageRepository) CreatePage(ctx context.Context, userID int64, title string, content []byte) (models.Page, error) {
+	page, err := scanPage(r.db.QueryRow(ctx, `
+		INSERT INTO public.pages (user_id, title, content)
+		VALUES ($1, $2, $3::jsonb)
+		RETURNING page_id, user_id, title, content, created_at, updated_at
+	`, userID, title, content))
+	if err != nil {
+		return models.Page{}, fmt.Errorf("insert page: %w", err)
+	}
+	return page, nil
+}
+
+func (r *PageRepository) GetPagesByUserID(ctx context.Context, userID int64, limit, offset int) ([]models.Page, int, error) {
+	var total int
+	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.pages WHERE user_id = $1`, userID).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count pages for user: %w", err)
+	}
+	rows, err := r.db.Query(ctx, `
+		SELECT page_id, user_id, title, content, created_at, updated_at
+		FROM public.pages
+		WHERE user_id = $1
+		ORDER BY updated_at DESC, page_id DESC
+		LIMIT $2 OFFSET $3
+	`, userID, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("query pages for user: %w", err)
+	}
+	defer rows.Close()
+
+	pages := make([]models.Page, 0)
+	for rows.Next() {
+		page, err := scanPage(rows)
+		if err != nil {
+			return nil, 0, fmt.Errorf("scan page: %w", err)
+		}
+		pages = append(pages, page)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iterate pages: %w", err)
+	}
+	return pages, total, nil
+}
+
+func (r *PageRepository) GetPageByIDAndUserID(ctx context.Context, userID, pageID int64) (models.Page, error) {
+	page, err := scanPage(r.db.QueryRow(ctx, `
+		SELECT page_id, user_id, title, content, created_at, updated_at
+		FROM public.pages
+		WHERE page_id = $1 AND user_id = $2
+	`, pageID, userID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Page{}, fmt.Errorf("%w: id %d", models.ErrPageNotFound, pageID)
+	}
+	if err != nil {
+		return models.Page{}, fmt.Errorf("query page by owner: %w", err)
+	}
+	return page, nil
+}
+
+func (r *PageRepository) UpdatePage(ctx context.Context, userID, pageID int64, title *string, content []byte, updateContent bool) (models.Page, error) {
+	var contentValue any
+	if updateContent {
+		contentValue = content
+	}
+	page, err := scanPage(r.db.QueryRow(ctx, `
+		UPDATE public.pages
+		SET title = COALESCE($3, title),
+		    content = CASE WHEN $4::boolean THEN $5::jsonb ELSE content END
+		WHERE page_id = $1 AND user_id = $2
+		RETURNING page_id, user_id, title, content, created_at, updated_at
+	`, pageID, userID, title, updateContent, contentValue))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Page{}, fmt.Errorf("%w: id %d", models.ErrPageNotFound, pageID)
+	}
+	if err != nil {
+		return models.Page{}, fmt.Errorf("update page: %w", err)
+	}
+	return page, nil
+}
+
+func (r *PageRepository) DeletePage(ctx context.Context, userID, pageID int64) error {
+	result, err := r.db.Exec(ctx, `DELETE FROM public.pages WHERE page_id = $1 AND user_id = $2`, pageID, userID)
+	if err != nil {
+		return fmt.Errorf("delete page: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("%w: id %d", models.ErrPageNotFound, pageID)
+	}
+	return nil
+}
+
+func (r *PageRepository) GetPageImages(ctx context.Context, userID, pageID int64) ([]models.PageImage, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT i.image_id, i.page_id, i.object_key, i.original_filename,
+		       i.content_type, i.size_bytes, i.alt_text, i.created_at, i.updated_at
+		FROM public.page_images i
+		JOIN public.pages p ON p.page_id = i.page_id
+		WHERE p.page_id = $1 AND p.user_id = $2
+		ORDER BY i.created_at, i.image_id
+	`, pageID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("query page images: %w", err)
+	}
+	defer rows.Close()
+
+	images := make([]models.PageImage, 0)
+	for rows.Next() {
+		image, err := scanPageImage(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan page image: %w", err)
+		}
+		images = append(images, image)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate page images: %w", err)
+	}
+	return images, nil
+}
+
+func (r *PageRepository) CreatePageImage(ctx context.Context, image models.PageImage) (models.PageImage, error) {
+	err := r.db.QueryRow(ctx, `
+		INSERT INTO public.page_images (page_id, object_key, original_filename, content_type, size_bytes, alt_text)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING image_id, page_id, object_key, original_filename, content_type, size_bytes, alt_text, created_at, updated_at
+	`, image.PageID, image.ObjectKey, image.OriginalFilename, image.ContentType, image.SizeBytes, image.AltText).Scan(
+		&image.ImageID, &image.PageID, &image.ObjectKey, &image.OriginalFilename,
+		&image.ContentType, &image.SizeBytes, &image.AltText, &image.CreatedAt, &image.UpdatedAt,
+	)
+	if err != nil {
+		return models.PageImage{}, fmt.Errorf("insert page image metadata: %w", err)
+	}
+	return image, nil
+}
+
+func (r *PageRepository) GetPageImage(ctx context.Context, userID, pageID, imageID int64) (models.PageImage, error) {
+	image, err := scanPageImage(r.db.QueryRow(ctx, `
+		SELECT i.image_id, i.page_id, i.object_key, i.original_filename,
+		       i.content_type, i.size_bytes, i.alt_text, i.created_at, i.updated_at
+		FROM public.page_images i
+		JOIN public.pages p ON p.page_id = i.page_id
+		WHERE i.image_id = $1 AND i.page_id = $2 AND p.user_id = $3
+	`, imageID, pageID, userID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.PageImage{}, fmt.Errorf("%w: id %d", models.ErrPageImageNotFound, imageID)
+	}
+	if err != nil {
+		return models.PageImage{}, fmt.Errorf("query page image by owner: %w", err)
+	}
+	return image, nil
+}
+
+func (r *PageRepository) PageImageBelongsToPage(ctx context.Context, userID, pageID, imageID int64) (bool, error) {
+	var exists bool
+	err := r.db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM public.page_images i
+			JOIN public.pages p ON p.page_id = i.page_id
+			WHERE i.image_id = $1 AND i.page_id = $2 AND p.user_id = $3
+		)
+	`, imageID, pageID, userID).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("check page image ownership: %w", err)
+	}
+	return exists, nil
+}
+
+func (r *PageRepository) DeletePageImage(ctx context.Context, userID, pageID, imageID int64) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin delete page image: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var content []byte
+	err = tx.QueryRow(ctx, `
+		SELECT p.content FROM public.pages p
+		WHERE p.page_id = $1 AND p.user_id = $2 FOR UPDATE
+	`, pageID, userID).Scan(&content)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("%w: id %d", models.ErrPageNotFound, pageID)
+	}
+	if err != nil {
+		return fmt.Errorf("lock page before image deletion: %w", err)
+	}
+	var exists bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.page_images WHERE page_id=$1 AND image_id=$2)`, pageID, imageID).Scan(&exists); err != nil {
+		return fmt.Errorf("check page image before deletion: %w", err)
+	}
+	if !exists {
+		return fmt.Errorf("%w: id %d", models.ErrPageImageNotFound, imageID)
+	}
+	var document models.PageDocument
+	if err := json.Unmarshal(content, &document); err != nil {
+		return fmt.Errorf("decode page content before image deletion: %w", err)
+	}
+	blocks := make([]models.PageBlock, 0, len(document.Blocks))
+	for _, block := range document.Blocks {
+		if block.Type == "image" {
+			var image struct {
+				ImageID int64 `json:"image_id"`
+			}
+			if json.Unmarshal(block.Data, &image) == nil && image.ImageID == imageID {
+				continue
+			}
+		}
+		blocks = append(blocks, block)
+	}
+	document.Blocks = blocks
+	updatedContent, err := json.Marshal(document)
+	if err != nil {
+		return fmt.Errorf("encode page content after image deletion: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE public.pages SET content=$1::jsonb WHERE page_id=$2`, updatedContent, pageID); err != nil {
+		return fmt.Errorf("remove page image references: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM public.page_images WHERE page_id=$1 AND image_id=$2`, pageID, imageID); err != nil {
+		return fmt.Errorf("delete page image metadata: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit page image deletion: %w", err)
+	}
+	return nil
+}
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanPage(row rowScanner) (models.Page, error) {
+	var page models.Page
+	var content []byte
+	err := row.Scan(&page.PageID, &page.UserID, &page.Title, &content, &page.CreatedAt, &page.UpdatedAt)
+	if err != nil {
+		return models.Page{}, err
+	}
+	if err := json.Unmarshal(content, &page.Content); err != nil {
+		return models.Page{}, fmt.Errorf("decode page content: %w", err)
+	}
+	if page.Content.Blocks == nil {
+		page.Content.Blocks = []models.PageBlock{}
+	}
+	return page, nil
+}
+
+func scanPageImage(row rowScanner) (models.PageImage, error) {
+	var image models.PageImage
+	err := row.Scan(&image.ImageID, &image.PageID, &image.ObjectKey, &image.OriginalFilename,
+		&image.ContentType, &image.SizeBytes, &image.AltText, &image.CreatedAt, &image.UpdatedAt)
+	return image, err
+}

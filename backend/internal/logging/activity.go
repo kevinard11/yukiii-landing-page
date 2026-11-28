@@ -81,6 +81,22 @@ func describeActivity(method, path string) string {
 		return "menghapus foto dari album"
 	case first == "albums" && len(parts) == 4 && parts[2] == "photos" && method == http.MethodGet:
 		return "mengambil foto dari album"
+	case first == "pages" && len(parts) == 1 && method == http.MethodPost:
+		return "membuat halaman"
+	case first == "pages" && len(parts) == 1 && method == http.MethodGet:
+		return "mengambil daftar halaman"
+	case first == "pages" && len(parts) == 2 && method == http.MethodGet:
+		return "mengambil detail halaman"
+	case first == "pages" && len(parts) == 2 && method == http.MethodPatch:
+		return "memperbarui halaman"
+	case first == "pages" && len(parts) == 2 && method == http.MethodDelete:
+		return "menghapus halaman"
+	case first == "pages" && len(parts) == 3 && parts[2] == "images" && method == http.MethodPost:
+		return "mengunggah gambar ke halaman"
+	case first == "pages" && len(parts) == 4 && parts[2] == "images" && method == http.MethodGet:
+		return "mengakses gambar halaman"
+	case first == "pages" && len(parts) == 4 && parts[2] == "images" && method == http.MethodDelete:
+		return "menghapus gambar dari halaman"
 	case first == "user" && len(parts) == 1 && method == http.MethodPost:
 		return "membuat akun pengguna"
 	case first == "user" && len(parts) == 1 && method == http.MethodGet:

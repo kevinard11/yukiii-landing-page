@@ -40,7 +40,7 @@ Secara default IP dicatat dari koneksi langsung (`RemoteAddr`). Jika backend ber
 
 ### To-Do API
 
-Migration `database/008_todos.sql` membuat tabel `todos`; `database/009_todo_max_hierarchy_depth.sql` membatasi hierarki menjadi task utama dan satu tingkat subtask. Migration `database/010_todo_admin_examples.sql` menambahkan contoh task untuk admin. Migration diterapkan otomatis melalui `make dev-postgres` atau `make up`. Task dimiliki user dari bearer token. `parent_todo_id` membuat subtask langsung; subtask tidak dapat memiliki subtask sendiri. Parent harus milik user yang sama, dan menghapus parent menghapus turunannya. Kolom `position` mengatur urutan kartu dalam kolom status atau daftar subtask. Pages belum menjadi bagian dari To-Do; integrasi dapat ditambahkan kemudian.
+Migration `database/008_todos.sql` membuat tabel `todos`; `database/009_todo_max_hierarchy_depth.sql` membatasi hierarki menjadi task utama dan satu tingkat subtask. Migration `database/010_todo_admin_examples.sql` menambahkan contoh task untuk admin. Migration diterapkan otomatis melalui `make dev-postgres` atau `make up`. Task dimiliki user dari bearer token. `parent_todo_id` membuat subtask langsung; subtask tidak dapat memiliki subtask sendiri. Parent harus milik user yang sama, dan menghapus parent menghapus turunannya. Kolom `position` mengatur urutan kartu dalam kolom status atau daftar subtask. Pages adalah fitur terpisah; integrasi dengan To-Do dapat ditambahkan kemudian.
 
 | Method | Endpoint | Fungsi |
 |---|---|---|
@@ -55,6 +55,25 @@ Migration `database/008_todos.sql` membuat tabel `todos`; `database/009_todo_max
 Task hanya dapat dipindahkan ke `done` jika semua subtask-nya sudah `done`. Jika masih ada yang terbuka, API merespons `409 Conflict` dengan jumlah task turunan yang belum selesai. Mengubah subtask dari `done` ke status lain akan membuka kembali induknya yang sebelumnya `done`. Membuat subtask terbuka di bawah task selesai juga membuka kembali induknya. Perubahan status hierarki dilakukan dalam transaksi.
 
 Semua endpoint To-Do membutuhkan autentikasi. Kontrak lengkap request dan response tersedia di Swagger pada <http://localhost:8080/swagger/index.html>.
+
+### Pages API
+
+Migration `database/014_pages.sql` membuat tabel `pages` dan `page_images`; migration diterapkan otomatis melalui `make dev-postgres` atau `make up`. Setiap halaman dimiliki oleh user dari bearer token. Isi halaman disimpan sebagai dokumen JSON versi 1 yang terdiri dari blok `heading`, `paragraph`, `bullet_list`, `ordered_list`, `table`, `image`, `callout`, `quote`, atau `divider`. JSON blok disimpan di PostgreSQL; bytes gambar disimpan di MinIO dan tabel hanya menyimpan metadata serta `object_key`.
+
+| Method | Endpoint | Fungsi |
+|---|---|---|
+| POST | `/pages` | Membuat halaman |
+| GET | `/pages` | Daftar halaman milik user dengan pagination `limit` dan `offset` |
+| GET | `/pages/{page_id}` | Detail halaman dan metadata gambarnya |
+| PATCH | `/pages/{page_id}` | Mengubah judul dan/atau dokumen blok |
+| DELETE | `/pages/{page_id}` | Menghapus halaman dan gambar yang tercatat |
+| POST | `/pages/{page_id}/images` | Upload gambar menggunakan multipart/form-data |
+| GET | `/pages/{page_id}/images/{image_id}` | Metadata gambar dan presigned URL 15 menit |
+| DELETE | `/pages/{page_id}/images/{image_id}` | Menghapus gambar dan metadata |
+
+Ukuran maksimum satu gambar **1 MB (1.000.000 byte)**. Batas ini diatur pada `backend/internal/config/upload_limits.go` melalui `MaxPageImageSizeBytes`. Format mengikuti validasi gambar album: JPEG, PNG, GIF, WebP, serta subset SVG statis yang diperiksa keamanannya. Buat halaman terlebih dahulu, unggah gambar, lalu simpan `image_id` pada blok gambar. API hanya menerima image ID yang memang terdaftar pada halaman yang sama. Menghapus gambar juga menghapus blok gambar yang merujuknya dari dokumen.
+
+MinIO opsional untuk konten teks. Saat MinIO mati, membuat halaman, membaca halaman, serta mengubah judul atau blok non-gambar tetap dapat berjalan. Upload, mengambil URL akses gambar, dan menghapus gambar memerlukan MinIO. Menghapus halaman tanpa gambar tidak memerlukan MinIO; jika halaman memiliki gambar, backend menghapus object MinIO dahulu dan membatalkan penghapusan jika storage tidak tersedia. Semua endpoint memerlukan bearer token dan membatasi data ke pemilik halaman. Request/response terdokumentasi di Swagger pada <http://localhost:8080/swagger/index.html>.
 
 Contoh membuat task dan memindahkannya ke kolom `in_progress`:
 
