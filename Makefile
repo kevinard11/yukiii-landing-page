@@ -1,9 +1,13 @@
-.PHONY: up down stop build rebuild logs ps restart clean dev dev-backend dev-frontend dev-postgres dev-postgres-start dev-postgres-ensure dev-postgres-stop dev-postgres-reload dev-postgres-logs dev-pgadmin dev-pgadmin-stop dev-pgadmin-logs dev-stop dev-logs dev-app-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs api-docs git-status git-push git-commit-push
+.PHONY: up down stop build rebuild logs ps restart clean wazuh-network dev dev-backend dev-frontend dev-postgres dev-postgres-start dev-postgres-ensure dev-postgres-stop dev-postgres-reload dev-postgres-logs dev-pgadmin dev-pgadmin-stop dev-pgadmin-logs dev-stop dev-logs dev-app-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs api-docs git-status git-push git-commit-push
 
 APP_ENV ?= development
+LOG_NETWORK_NAME ?= $(shell sed -n 's/^LOG_NETWORK_NAME=//p' .env 2>/dev/null | tail -1)
+LOG_NETWORK_SUBNET ?= $(shell sed -n 's/^LOG_NETWORK_SUBNET=//p' .env 2>/dev/null | tail -1)
+LOG_NETWORK_NAME := $(if $(strip $(LOG_NETWORK_NAME)),$(LOG_NETWORK_NAME),yukiii-logs)
+LOG_NETWORK_SUBNET := $(if $(strip $(LOG_NETWORK_SUBNET)),$(LOG_NETWORK_SUBNET),172.20.20.0/24)
 
 # Docker commands return to the prompt; use logs to follow output.
-up:
+up: wazuh-network
 	docker compose up --build -d --force-recreate postgres
 	$(MAKE) dev-postgres-ensure
 	@if [ "$(APP_ENV)" = "production" ]; then \
@@ -11,6 +15,14 @@ up:
 	else \
 		docker compose --profile dev up --build -d backend frontend pgadmin; \
 	fi
+
+# The external network remains available when the separate Wazuh stack is stopped.
+wazuh-network:
+	@if docker network inspect "$(LOG_NETWORK_NAME)" >/dev/null 2>&1; then \
+		actual_subnet=$$(docker network inspect "$(LOG_NETWORK_NAME)" --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}' | tr -d '[:space:]'); \
+		if [ "$$actual_subnet" != "$(LOG_NETWORK_SUBNET)" ]; then echo "Network $(LOG_NETWORK_NAME) memakai subnet $$actual_subnet; yang diharapkan $(LOG_NETWORK_SUBNET)." >&2; exit 1; fi; \
+		echo "Network Docker $(LOG_NETWORK_NAME) tersedia ($$actual_subnet)."; \
+	else docker network create --driver bridge --subnet "$(LOG_NETWORK_SUBNET)" "$(LOG_NETWORK_NAME)"; fi
 
 down:
 	docker compose down
@@ -103,7 +115,7 @@ dev-app-logs:
 
 backend-start:
 	@if [ -f .env ]; then set -a; . ./.env; set +a; fi; \
-	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
+	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED=false ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
 
 backend-stop:
 	sh scripts/stop-local-service.sh Backend backend 8080 backend/tmp/backend.pid backend-server

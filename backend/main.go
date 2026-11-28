@@ -156,11 +156,15 @@ func main() {
 	rootMux := http.NewServeMux()
 	rootMux.Handle("/", api.RequireAuth(authTokenService, apiMux))
 	apidocs.Register(rootMux)
+	wazuhSink := wazuhLogSink()
+	if closer, ok := wazuhSink.(interface{ Close() }); ok {
+		defer closer.Close()
+	}
 	requestLogger, err := logging.NewRequestLogger(logging.Config{
 		ApplicationName: "kevinside-api",
 		TrustedProxies:  os.Getenv("TRUSTED_PROXIES"),
 		BufferSize:      50,
-	}, os.Stdout)
+	}, os.Stdout, wazuhSink)
 	if err != nil {
 		log.Fatalf("Konfigurasi request logger tidak valid: %v", err)
 	}
@@ -174,6 +178,43 @@ func main() {
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+}
+
+func wazuhLogSink() logging.LogSink {
+	enabledValue := strings.TrimSpace(os.Getenv("WAZUH_SYSLOG_ENABLED"))
+	if enabledValue == "" {
+		return nil
+	}
+	enabled, err := strconv.ParseBool(enabledValue)
+	if err != nil || !enabled {
+		if err != nil {
+			log.Printf("Konfigurasi WAZUH_SYSLOG_ENABLED tidak valid; pengiriman ke Wazuh dinonaktifkan: %v", err)
+		}
+		return nil
+	}
+	queuePath := strings.TrimSpace(os.Getenv("WAZUH_SYSLOG_QUEUE_PATH"))
+	if queuePath == "" {
+		queuePath = "tmp/wazuh-syslog-queue.log"
+	}
+	syslogAddress := strings.TrimSpace(os.Getenv("WAZUH_SYSLOG_ADDRESS"))
+	if syslogAddress == "" {
+		syslogAddress = "wazuh-syslog:514"
+	}
+	probeAddress := strings.TrimSpace(os.Getenv("WAZUH_HEALTHCHECK_ADDRESS"))
+	if probeAddress == "" {
+		probeAddress = "wazuh-syslog:55000"
+	}
+	sink, err := logging.NewWazuhSink(logging.WazuhSinkConfig{
+		SyslogAddress: syslogAddress,
+		ProbeAddress:  probeAddress,
+		QueuePath:     queuePath,
+	})
+	if err != nil {
+		log.Printf("Pengiriman log Wazuh tidak aktif; backend tetap berjalan: %v", err)
+		return nil
+	}
+	log.Printf("Pengiriman log Wazuh aktif; antrean lokal: %s", queuePath)
+	return sink
 }
 
 func developmentTokensEnabled() (bool, error) {

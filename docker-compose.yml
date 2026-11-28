@@ -28,8 +28,16 @@ services:
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-adminminio123@@@}
       MINIO_BUCKET: ${MINIO_BUCKET:-kevinside}
       MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
+      WAZUH_SYSLOG_ENABLED: ${WAZUH_SYSLOG_ENABLED:-true}
+      WAZUH_SYSLOG_ADDRESS: ${WAZUH_SYSLOG_ADDRESS:-wazuh-syslog:514}
+      WAZUH_HEALTHCHECK_ADDRESS: ${WAZUH_HEALTHCHECK_ADDRESS:-wazuh-syslog:55000}
+      WAZUH_SYSLOG_QUEUE_PATH: /var/lib/kevinside/wazuh-syslog-queue.log
     volumes:
       - ./backend:/app
+      - wazuh_syslog_queue:/var/lib/kevinside
+    networks:
+      - default
+      - wazuh-logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,3 +100,10 @@ services:
 volumes:
   postgres_data:
   pgadmin_data:
+  wazuh_syslog_queue:
+
+networks:
+  default:
+  wazuh-logs:
+    external: true
+    name: ${LOG_NETWORK_NAME:-yukiii-logs}
