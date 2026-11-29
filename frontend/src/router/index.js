@@ -13,7 +13,7 @@ import PagesPage from "../pages/PagesPage.vue";
 import AlbumPage from "../pages/AlbumPage.vue";
 import AuthenticatedLayout from "../layouts/AuthenticatedLayout.vue";
 import DashboardPlaceholderPage from "../pages/DashboardPlaceholderPage.vue";
-import { isAuthenticated } from "../stores/authSession.js";
+import { authSessionReady, isAuthenticated, restoreAuthSession } from "../stores/authSession.js";
 
 // Daftar route memisahkan setiap halaman supaya navigasi tidak bergantung pada anchor satu halaman.
 const routes = [
@@ -74,7 +74,12 @@ const router = createRouter({
 });
 
 // Route guard mencegah user tanpa sesi membuka dashboard secara langsung.
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
+  // Jika app dibuka langsung di dashboard/login, backend memvalidasi cookie sebelum route diputuskan.
+  if ((to.meta.requiresAuth || to.name === "login") && !authSessionReady.value) {
+    await restoreAuthSession();
+  }
+
   if (to.meta.requiresAuth && !isAuthenticated.value) {
     return { name: "login", query: { redirect: to.fullPath } };
   }

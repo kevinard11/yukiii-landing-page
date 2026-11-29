@@ -33,6 +33,11 @@ import (
 
 // main merangkai konfigurasi, dependency, route, middleware, dan server HTTP backend.
 func main() {
+	authCookieConfig, err := api.AuthCookieConfigFromEnv(os.Getenv("APP_ENV"))
+	if err != nil {
+		log.Fatalf("Konfigurasi cookie autentikasi tidak valid: %v", err)
+	}
+
 	startupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
@@ -130,7 +135,8 @@ func main() {
 	}
 	authService := business.NewAuthService(userRepository, loginSecurityRepository, jwtSecret)
 	authTokenService := business.NewAuthTokenService(jwtSecret, devTokensEnabled, developmentPrincipals)
-	authHandler := api.NewAuthHandler(authService)
+	authHandler := api.NewAuthHandler(authService, authCookieConfig)
+	authSessionHandler := api.NewAuthSessionHandler(authCookieConfig)
 	passwordResetURL := os.Getenv("PASSWORD_RESET_URL")
 	if passwordResetURL == "" {
 		passwordResetURL = "http://localhost:5173/reset-password"
@@ -170,6 +176,8 @@ func main() {
 	apiMux.HandleFunc("PATCH /user/{identifier}", userHandler.UpdateUser)
 	apiMux.HandleFunc("POST /signup", userHandler.Signup)
 	apiMux.HandleFunc("POST /login", authHandler.Login)
+	apiMux.HandleFunc("GET /session", authSessionHandler.Session)
+	apiMux.HandleFunc("POST /logout", authSessionHandler.Logout)
 	apiMux.HandleFunc("PATCH /password/change", passwordHandler.ChangePassword)
 	apiMux.HandleFunc("POST /reset-password", passwordHandler.RequestReset)
 	apiMux.HandleFunc("PATCH /reset-password", passwordHandler.ConfirmReset)
@@ -181,7 +189,7 @@ func main() {
 	apiMux.HandleFunc("PATCH /notifications/{notification_id}/read", notificationHandler.MarkNotificationRead)
 
 	rootMux := http.NewServeMux()
-	rootMux.Handle("/", api.RequireAuth(authTokenService, apiMux))
+	rootMux.Handle("/", api.RequireAuth(authTokenService, authCookieConfig, apiMux))
 	apidocs.Register(rootMux)
 	wazuhSink := wazuhLogSink()
 	if closer, ok := wazuhSink.(interface{ Close() }); ok {
@@ -200,7 +208,7 @@ func main() {
 	log.Println("Backend berjalan di http://localhost:8080")
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           requestLogger.Middleware(withCORS(rootMux)),
+		Handler:           requestLogger.Middleware(withCORS(rootMux, authCookieConfig.AllowedOrigins)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -269,13 +277,18 @@ func developmentTokensEnabled() (bool, error) {
 }
 
 // withCORS Menambahkan header CORS dan menjawab preflight request dari frontend.
-func withCORS(next http.Handler) http.Handler {
+func withCORS(next http.Handler, allowedOrigins []string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Origin") == "http://localhost:5173" {
-			w.Header().Set("Access-Control-Allow-Origin", "http://localhost:5173")
+		origin := strings.TrimRight(strings.TrimSpace(r.Header.Get("Origin")), "/")
+		if origin != "" && containsAllowedOrigin(allowedOrigins, origin) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Set("Vary", "Origin")
+		} else if origin != "" && r.Method == http.MethodOptions {
+			http.Error(w, "Origin request tidak diizinkan", http.StatusForbidden)
+			return
 		}
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -283,4 +296,14 @@ func withCORS(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// containsAllowedOrigin accepts only configured public browser origins for credentialed CORS.
+func containsAllowedOrigin(allowedOrigins []string, origin string) bool {
+	for _, allowed := range allowedOrigins {
+		if allowed == origin {
+			return true
+		}
+	}
+	return false
 }

@@ -26,10 +26,9 @@ type LoginRequest struct {
 	Password   string `json:"password" example:"StrongPass1!"`
 }
 
-// LoginResponse contains the authenticated account and its bearer token.
+// LoginResponse contains the authenticated account; the JWT is set in an HttpOnly cookie.
 type LoginResponse struct {
-	User  models.User `json:"user"`
-	Token string      `json:"token" example:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."`
+	User models.User `json:"user"`
 }
 
 // CreateUserRequest is used by signup and the admin-only user creation API.

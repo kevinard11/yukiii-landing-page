@@ -1,42 +1,53 @@
-// Baca sesi tab yang tersimpan agar header bisa menampilkan status login setelah refresh.
-function readSavedSession() {
-  try {
-    return {
-      token: sessionStorage.getItem("kevinside.token") || "",
-      user: JSON.parse(sessionStorage.getItem("kevinside.user") || "null"),
-    };
-  } catch {
-    return { token: "", user: null };
-  }
+// reactive menyimpan profil sesi di memori; credential autentikasi tetap berada di cookie HttpOnly.
+import { computed, reactive, ref } from "vue";
+import { requestJson } from "../services/apiClient.js";
+
+// Hapus credential lama yang pernah tersimpan di Web Storage setelah versi cookie mulai digunakan.
+try {
+  sessionStorage.removeItem("kevinside.token");
+  sessionStorage.removeItem("kevinside.user");
+  localStorage.removeItem("kevinside.token");
+  localStorage.removeItem("kevinside.user");
+} catch {
+  // Browser privat dapat membatasi storage; sesi baru tetap memakai cookie HttpOnly.
 }
 
-// reactive membuat perubahan sesi langsung terlihat di header dan halaman Vue lain.
-import { computed, reactive } from "vue";
-export const authSession = reactive(readSavedSession());
-export const isAuthenticated = computed(() => Boolean(authSession.token));
+export const authSession = reactive({ user: null });
+export const isAuthenticated = computed(() => Boolean(authSession.user));
+export const authSessionReady = ref(false);
+let restoreRequest = null;
 
-// saveAuthSession menyimpan token dan profil user selama tab browser masih terbuka.
-export function saveAuthSession(token, user) {
-  authSession.token = token;
+// restoreAuthSession meminta backend memvalidasi cookie dan mengembalikan user setelah refresh browser.
+export function restoreAuthSession() {
+  if (authSessionReady.value) return Promise.resolve(authSession.user);
+  if (restoreRequest) return restoreRequest;
+
+  restoreRequest = requestJson("/session")
+    .then((result) => {
+      authSession.user = result.user || null;
+      return authSession.user;
+    })
+    .catch(() => {
+      // Backend menentukan apakah sesi masih valid; browser tidak membaca isi cookie.
+      authSession.user = null;
+      return null;
+    })
+    .finally(() => {
+      authSessionReady.value = true;
+      restoreRequest = null;
+    });
+
+  return restoreRequest;
+}
+
+// saveAuthSession menaruh profil login di memori tanpa menyimpan JWT di Web Storage.
+export function saveAuthSession(user) {
   authSession.user = user;
-
-  try {
-    sessionStorage.setItem("kevinside.token", token);
-    sessionStorage.setItem("kevinside.user", JSON.stringify(user));
-  } catch {
-    // Sesi tetap aktif di memori walau browser membatasi sessionStorage.
-  }
+  authSessionReady.value = true;
 }
 
-// clearAuthSession membersihkan sesi ketika user memilih Logout.
+// clearAuthSession menghapus state tampilan setelah logout atau response 401.
 export function clearAuthSession() {
-  authSession.token = "";
   authSession.user = null;
-
-  try {
-    sessionStorage.removeItem("kevinside.token");
-    sessionStorage.removeItem("kevinside.user");
-  } catch {
-    // Tidak ada tindakan tambahan bila storage browser tidak tersedia.
-  }
+  authSessionReady.value = true;
 }

@@ -47,7 +47,7 @@ async function loadAlbums(preferredAlbumID = selectedAlbumID.value) {
   loadingAlbums.value = true;
   errorMessage.value = "";
   try {
-    albums.value = await listAlbums(authSession.token);
+    albums.value = await listAlbums();
     const nextID = albums.value.some((album) => album.album_id === preferredAlbumID) ? preferredAlbumID : albums.value[0]?.album_id || null;
     if (nextID) await selectAlbum(nextID);
     else { selectedAlbumID.value = null; selectedAlbum.value = null; photoURLs.value = {}; }
@@ -67,12 +67,12 @@ async function selectAlbum(albumID) {
   loadingDetail.value = true;
   errorMessage.value = "";
   try {
-    const detail = await getAlbum(authSession.token, albumID);
+    const detail = await getAlbum(albumID);
     if (version !== detailRequestVersion.value) return;
     selectedAlbum.value = detail;
     // URL presigned diminta untuk tiap foto secara paralel agar gambar dapat dipratinjau dari MinIO.
     const results = await Promise.allSettled((detail.photos || []).map(async (photo) => {
-      const access = await getAlbumPhoto(authSession.token, albumID, photo.photo_id);
+      const access = await getAlbumPhoto(albumID, photo.photo_id);
       return [photo.photo_id, access.access_url];
     }));
     if (version !== detailRequestVersion.value) return;
@@ -112,7 +112,7 @@ async function saveAlbum() {
   successMessage.value = "";
   try {
     const body = { title: form.title.trim(), description: form.description.trim() };
-    const album = editingAlbumID.value ? await updateAlbum(authSession.token, editingAlbumID.value, body) : await createAlbum(authSession.token, body);
+    const album = editingAlbumID.value ? await updateAlbum(editingAlbumID.value, body) : await createAlbum(body);
     editorOpen.value = false;
     successMessage.value = editingAlbumID.value ? "Album berhasil diperbarui." : "Album berhasil dibuat.";
     await loadAlbums(album.album_id);
@@ -130,7 +130,7 @@ async function removeAlbum() {
   errorMessage.value = "";
   successMessage.value = "";
   try {
-    await deleteAlbum(authSession.token, selectedAlbum.value.album_id);
+    await deleteAlbum(selectedAlbum.value.album_id);
     successMessage.value = "Album dan foto-fotonya berhasil dihapus.";
     await loadAlbums(null);
   } catch (error) {
@@ -173,7 +173,7 @@ async function uploadPhoto() {
   successMessage.value = "";
   try {
     const albumID = selectedAlbum.value.album_id;
-    await uploadAlbumPhoto(authSession.token, albumID, uploadForm.file, uploadForm.notes.trim());
+    await uploadAlbumPhoto(albumID, uploadForm.file, uploadForm.notes.trim());
     uploadForm.file = null;
     uploadForm.notes = "";
     successMessage.value = "Foto berhasil ditambahkan ke album.";
@@ -193,7 +193,7 @@ async function removePhoto(photo) {
   successMessage.value = "";
   try {
     const albumID = selectedAlbum.value.album_id;
-    await deleteAlbumPhoto(authSession.token, albumID, photo.photo_id);
+    await deleteAlbumPhoto(albumID, photo.photo_id);
     successMessage.value = "Foto berhasil dihapus.";
     await selectAlbum(albumID);
   } catch (error) {

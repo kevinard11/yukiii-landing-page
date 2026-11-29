@@ -75,7 +75,7 @@ async function loadPages(preferredPageID = selectedPageID.value) {
   loadingPages.value = true;
   errorMessage.value = "";
   try {
-    pages.value = await listPages(authSession.token);
+    pages.value = await listPages();
     const nextPageID = pages.value.some((page) => page.page_id === preferredPageID)
       ? preferredPageID
       : pages.value[0]?.page_id || null;
@@ -97,7 +97,7 @@ async function loadPages(preferredPageID = selectedPageID.value) {
 // loadTodoOptions menyediakan task milik user untuk relasi opsional page-task.
 async function loadTodoOptions() {
   try {
-    todoOptions.value = await listTodos(authSession.token);
+    todoOptions.value = await listTodos();
   } catch (error) {
     // Halaman tetap bisa digunakan saat daftar task belum tersedia.
     if (error.status === 401) await handleRequestError(error);
@@ -123,14 +123,14 @@ async function selectPage(pageID) {
   errorMessage.value = "";
 
   try {
-    const detail = await getPage(authSession.token, pageID);
+    const detail = await getPage(pageID);
     if (requestVersion !== detailRequestVersion.value) return;
     selectedPage.value = detail;
 
     // Setiap URL gambar dibuat terpisah dan memiliki masa berlaku dari backend.
     const imageResults = await Promise.allSettled(
       (detail.images || []).map(async (image) => {
-        const access = await getPageImage(authSession.token, pageID, image.image_id);
+        const access = await getPageImage(pageID, image.image_id);
         return [image.image_id, access.access_url];
       }),
     );
@@ -297,16 +297,16 @@ async function savePage() {
 
   try {
     let savedPage = editingPageID.value
-      ? await updatePage(authSession.token, editingPageID.value, body)
-      : await createPage(authSession.token, body);
+      ? await updatePage(editingPageID.value, body)
+      : await createPage(body);
     // Upload sesudah page punya ID; PATCH berikut menambahkan blok image ke dokumen final.
     for (const block of imageBlocks) {
-      const uploaded = await uploadPageImage(authSession.token, savedPage.page_id, block.pendingFile, block.altText.trim());
+      const uploaded = await uploadPageImage(savedPage.page_id, block.pendingFile, block.altText.trim());
       block.imageID = uploaded.image_id;
       block.pendingFile = null;
     }
     if (imageBlocks.length) {
-      await updatePage(authSession.token, savedPage.page_id, {
+      await updatePage(savedPage.page_id, {
         content: { version: 1, blocks: serializeBlocks() },
       });
     }
@@ -328,7 +328,7 @@ async function removeSelectedPage() {
   errorMessage.value = "";
   successMessage.value = "";
   try {
-    await deletePage(authSession.token, selectedPage.value.page_id);
+    await deletePage(selectedPage.value.page_id);
     successMessage.value = "Halaman berhasil dihapus.";
     selectedPageID.value = null;
     await loadPages(null);
@@ -352,13 +352,13 @@ async function uploadImage(event) {
   successMessage.value = "";
   try {
     const pageID = selectedPage.value.page_id;
-    const uploaded = await uploadPageImage(authSession.token, pageID, file, imageAltText.value.trim());
+    const uploaded = await uploadPageImage(pageID, file, imageAltText.value.trim());
     const content = JSON.parse(JSON.stringify(selectedPage.value.content));
     content.blocks.push({
       type: "image",
       data: { image_id: uploaded.image_id, alt_text: uploaded.alt_text },
     });
-    await updatePage(authSession.token, pageID, { content });
+    await updatePage(pageID, { content });
     imageAltText.value = "";
     successMessage.value = "Gambar berhasil diunggah.";
     await loadPages(pageID);
@@ -375,7 +375,7 @@ async function removeImage(image) {
   deletingImageID.value = image.image_id;
   errorMessage.value = "";
   try {
-    await deletePageImage(authSession.token, selectedPage.value.page_id, image.image_id);
+    await deletePageImage(selectedPage.value.page_id, image.image_id);
     successMessage.value = "Gambar berhasil dihapus.";
     await loadPages(selectedPage.value.page_id);
   } catch (error) {

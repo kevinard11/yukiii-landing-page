@@ -1,16 +1,16 @@
 // systemService menyediakan healthcheck backend dan dependency melalui backend KevInside.
 import { requestJson } from "./apiClient.js";
 
-// Token sesi diperlukan karena seluruh endpoint healthcheck berada di balik auth middleware.
-export function getBackendHealth(token) {
-  return requestJson("/api/health", { token });
+// Cookie sesi dikirim browser untuk endpoint healthcheck yang dilindungi middleware auth.
+export function getBackendHealth() {
+  return requestJson("/api/health");
 }
 
 // Pemeriksaan service terpisah memudahkan status dependency ditampilkan dan dikembangkan sendiri-sendiri.
-export function getMinioHealth(token) {
-  return requestJson("/api/health/minio", { token });
+export function getMinioHealth() {
+  return requestJson("/api/health/minio");
 }
 
-export function getWazuhHealth(token) {
-  return requestJson("/api/health/wazuh", { token });
+export function getWazuhHealth() {
+  return requestJson("/api/health/wazuh");
 }

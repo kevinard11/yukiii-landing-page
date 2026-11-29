@@ -860,7 +860,7 @@ const docTemplate = `{
         },
         "/login": {
             "post": {
-                "description": "Authenticate with exactly one of identifier, username, or email. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.",
+                "description": "Authenticate with exactly one of identifier, username, or email. On success the API sets a 24-hour HttpOnly session cookie and returns the user profile. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.",
                 "consumes": [
                     "application/json"
                 ],
@@ -912,6 +912,20 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
+                    }
+                }
+            }
+        },
+        "/logout": {
+            "post": {
+                "description": "Clears the KevInside browser session cookie.",
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Log out",
+                "responses": {
+                    "204": {
+                        "description": "Session cleared"
                     }
                 }
             }
@@ -1733,6 +1747,32 @@ const docTemplate = `{
                 }
             }
         },
+        "/session": {
+            "get": {
+                "description": "Returns the user and role associated with the HttpOnly session cookie.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Get current session",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/api.AuthSessionResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/signup": {
             "post": {
                 "description": "Public endpoint to create a user account and profile. Password must have at least 8 characters, lowercase, uppercase, a number, and a symbol.",
@@ -2389,6 +2429,14 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "api.AuthSessionResponse": {
+            "type": "object",
+            "properties": {
+                "user": {
+                    "$ref": "#/definitions/models.AuthPrincipal"
+                }
+            }
+        },
         "api.ChangePasswordRequest": {
             "type": "object",
             "properties": {
@@ -2485,10 +2533,6 @@ const docTemplate = `{
         "api.LoginResponse": {
             "type": "object",
             "properties": {
-                "token": {
-                    "type": "string",
-                    "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                },
                 "user": {
                     "$ref": "#/definitions/models.User"
                 }
@@ -2598,6 +2642,20 @@ const docTemplate = `{
                 "user_id": {
                     "type": "integer",
                     "example": 12
+                }
+            }
+        },
+        "models.AuthPrincipal": {
+            "type": "object",
+            "properties": {
+                "role": {
+                    "$ref": "#/definitions/models.Role"
+                },
+                "user_id": {
+                    "type": "integer"
+                },
+                "username": {
+                    "type": "string"
                 }
             }
         },

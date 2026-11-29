@@ -8,6 +8,8 @@ const backendTarget = process.env.VITE_API_PROXY_TARGET || 'http://localhost:808
 const backendApiPaths = [
   '/api',
   '/login',
+  '/session',
+  '/logout',
   '/signup',
   '/todos',
   '/pages',

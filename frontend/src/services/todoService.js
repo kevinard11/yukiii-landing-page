@@ -4,13 +4,13 @@ import { requestJson } from "./apiClient.js";
 const TODO_PAGE_SIZE = 100;
 
 // listTodos mengambil seluruh halaman hasil API karena endpoint memakai pagination.
-export async function listTodos(token) {
+export async function listTodos() {
   const items = [];
   let offset = 0;
   let total = Number.POSITIVE_INFINITY;
 
   while (items.length < total) {
-    const result = await requestJson(`/todos?limit=${TODO_PAGE_SIZE}&offset=${offset}`, { token });
+    const result = await requestJson(`/todos?limit=${TODO_PAGE_SIZE}&offset=${offset}`);
     const pageItems = Array.isArray(result.items) ? result.items : [];
     items.push(...pageItems);
 
@@ -24,16 +24,16 @@ export async function listTodos(token) {
 }
 
 // createTodo membuat task baru atau subtask bila parent_todo_id disertakan.
-export function createTodo(token, body) {
-  return requestJson("/todos", { method: "POST", token, body });
+export function createTodo(body) {
+  return requestJson("/todos", { method: "POST", body });
 }
 
 // updateTodo mengirim hanya field yang dipilih oleh form edit atau perubahan status.
-export function updateTodo(token, todoId, body) {
-  return requestJson(`/todos/${todoId}`, { method: "PATCH", token, body });
+export function updateTodo(todoId, body) {
+  return requestJson(`/todos/${todoId}`, { method: "PATCH", body });
 }
 
 // deleteTodo menghapus task; backend juga menghapus seluruh subtask turunannya.
-export function deleteTodo(token, todoId) {
-  return requestJson(`/todos/${todoId}`, { method: "DELETE", token });
+export function deleteTodo(todoId) {
+  return requestJson(`/todos/${todoId}`, { method: "DELETE" });
 }

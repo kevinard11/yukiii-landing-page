@@ -11,6 +11,11 @@ export async function login({ identityType, identifier, password }) {
   });
 }
 
+// logoutSession meminta backend menghapus cookie sesi dari browser.
+export function logoutSession() {
+  return requestJson("/logout", { method: "POST" });
+}
+
 // Signup membuat akun role user dan membuat profile kosong karena API mewajibkan object profile.
 export async function signup({ username, email, password }) {
   await checkBackendHealth();

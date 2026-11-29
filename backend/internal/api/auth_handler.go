@@ -22,17 +22,18 @@ type authService interface {
 
 // AuthHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type AuthHandler struct {
-	auth authService
+	auth          authService
+	sessionCookie AuthCookieConfig
 }
 
 // NewAuthHandler membuat auth handler dan menyiapkan dependency yang dibutuhkan.
-func NewAuthHandler(auth authService) *AuthHandler {
-	return &AuthHandler{auth: auth}
+func NewAuthHandler(auth authService, sessionCookie AuthCookieConfig) *AuthHandler {
+	return &AuthHandler{auth: auth, sessionCookie: sessionCookie}
 }
 
 // Login authenticates a user using username, email, or identifier.
 // @Summary Login
-// @Description Authenticate with exactly one of identifier, username, or email. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.
+// @Description Authenticate with exactly one of identifier, username, or email. On success the API sets a 24-hour HttpOnly session cookie and returns the user profile. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.
 // @Tags Authentication
 // @Accept json
 // @Produce json
@@ -42,9 +43,10 @@ func NewAuthHandler(auth authService) *AuthHandler {
 // @Failure 401 {object} ErrorResponse
 // @Failure 423 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
-// Login Memeriksa lock dan kredensial, mencatat hasil login, lalu menerbitkan JWT.
+// Login Memeriksa lock dan kredensial, mencatat hasil login, lalu menerbitkan cookie sesi HttpOnly.
 // @Router /login [post]
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	// Batasi ukuran body agar request login tidak dapat mengirim payload tak terbatas.
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
@@ -112,9 +114,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logging.SetUsername(r.Context(), user.Username)
-	// Kembalikan profil user dan JWT agar frontend mengetahui identitas sesi login.
+	// Simpan JWT di cookie HttpOnly agar skrip frontend tidak dapat membaca credential sesi.
+	h.sessionCookie.Set(w, token)
+	// Kembalikan profil user; token hanya tersedia bagi browser melalui Set-Cookie.
 	writeJSON(w, http.StatusOK, map[string]any{
-		"user":  user,
-		"token": token,
+		"user": user,
 	})
 }
