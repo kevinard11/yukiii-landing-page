@@ -15,3 +15,5 @@ Untuk logo Yukiii, gunakan `/assets/yukiii-logo.svg` dan `alt="Yukiii"`. Jika as
 ## Gambar lain
 
 Simpan gambar di `frontend/public/assets/images/`, lalu gunakan URL seperti `/assets/images/nama-file.jpg` pada komponen Vue. Untuk foto yang diunggah pengguna, nantinya gunakan API backend dan MinIO, bukan folder aset ini.
+
+Untuk foto profil pada landing page, simpan gambar di folder `images` tersebut lalu isi `imageSrc` pada `frontend/src/data/profileContent.js`, contohnya `/assets/images/profile-photo.jpg`. Jika `imageSrc` kosong, halaman tetap menampilkan placeholder.

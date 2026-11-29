@@ -1,23 +1,73 @@
 <script setup>
-// Data profil landing page dipisahkan dari markup agar copy mudah disunting.
+// PageIntro menjaga pola heading tetap konsisten dengan halaman lain di landing page.
 import PageIntro from "../components/PageIntro.vue";
-
-const principles = [
-  { number: "01", title: "Satu ruang pribadi", description: "Satukan rencana, catatan, dan koleksi yang biasanya tersebar di banyak tempat." },
-  { number: "02", title: "Konteks tetap terhubung", description: "Hubungkan task dengan halaman dan referensi yang membantu Anda menyelesaikannya." },
-  { number: "03", title: "Bertumbuh bersama Anda", description: "Mulai dari hal sederhana, lalu kembangkan ruang kerja sesuai kebutuhan." },
-];
+// Data profil dipisahkan supaya isi contoh bisa diganti tanpa mengutak-atik tampilan.
+import { profileContent } from "../data/profileContent.js";
 </script>
 
 <template>
-  <div class="inner-page">
-    <PageIntro number="01" eyebrow="PROFILE" title="Ruang digital yang mengikuti cara Anda berpikir." description="KevInside membantu Anda menjaga ide, pekerjaan, dan momen penting tetap tertata dalam satu ruang." />
-    <section class="content-width profile-story">
-      <div class="story-mark" aria-hidden="true">K<span>✳</span></div>
-      <div><p class="page-overline">TENTANG KEVINSIDE</p><h2>Lebih banyak ruang untuk hal yang berarti.</h2><p class="page-copy">Kami membangun tempat sederhana untuk menangkap ide, menyusun langkah kecil, dan menyimpan cerita. Anda menentukan apa yang penting; KevInside membantu semuanya tetap mudah ditemukan.</p></div>
+  <div class="inner-page profile-page">
+    <PageIntro
+      number="01"
+      eyebrow="PROFILE"
+      title="Sedikit tentang saya."
+      description="Ruang kecil untuk mengenal siapa yang membangun KevInside, hal yang sedang dikerjakan, dan apa yang membuat saya terus penasaran."
+    />
+
+    <section class="content-width profile-hero" aria-labelledby="profile-name">
+      <div class="profile-portrait-wrap">
+        <!-- Foto profil akan tampil otomatis saat imageSrc diisi pada data profil. -->
+        <img v-if="profileContent.imageSrc" class="profile-portrait" :src="profileContent.imageSrc" :alt="`Foto ${profileContent.name}`" />
+        <div v-else class="profile-portrait profile-portrait-placeholder" aria-label="Placeholder foto profil">
+          <span>{{ profileContent.name.slice(0, 1) }}</span>
+          <small>YOUR PHOTO</small>
+        </div>
+        <span class="portrait-sparkle" aria-hidden="true">✳</span>
+      </div>
+
+      <div class="profile-hero-copy">
+        <p class="page-overline">HALO, SAYA</p>
+        <h1 id="profile-name">{{ profileContent.name }}<span>.</span></h1>
+        <p class="profile-role">{{ profileContent.role }} <span>·</span> {{ profileContent.location }}</p>
+        <p class="profile-headline">{{ profileContent.headline }}</p>
+        <a class="profile-contact" :href="`mailto:${profileContent.email}`">Hubungi saya <span aria-hidden="true">↗</span></a>
+      </div>
+
+      <div class="profile-side-note"><span>✳</span><p>Curious by nature.<br />Building with purpose.</p></div>
     </section>
-    <section class="content-width principle-grid" aria-label="Prinsip KevInside">
-      <article v-for="principle in principles" :key="principle.number" class="principle-card"><span>{{ principle.number }}</span><h3>{{ principle.title }}</h3><p>{{ principle.description }}</p></article>
+
+    <section class="content-width profile-about" aria-labelledby="about-title">
+      <div class="profile-section-heading">
+        <p class="page-overline">01 / CERITA SAYA</p>
+        <h2 id="about-title">Perjalanan dimulai<br />dari rasa ingin tahu.</h2>
+      </div>
+      <div class="profile-about-copy">
+        <p v-for="paragraph in profileContent.biography" :key="paragraph">{{ paragraph }}</p>
+        <div class="interest-block">
+          <span class="page-overline">YANG SEDANG SAYA MINATI</span>
+          <div class="interest-tags"><span v-for="interest in profileContent.interests" :key="interest">{{ interest }}</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="profile-highlights">
+      <div class="content-width">
+        <div class="profile-highlights-heading"><div><p class="page-overline">02 / CARA SAYA BEKERJA</p><h2>Proses yang saya bawa ke setiap pekerjaan.</h2></div><span class="highlight-caption">THOUGHTFUL WORK, STEP BY STEP</span></div>
+        <div class="profile-highlight-grid">
+          <article v-for="item in profileContent.workingStyle" :key="item.number" class="profile-highlight-card">
+            <span>{{ item.number }}</span><h3>{{ item.title }}</h3><p>{{ item.description }}</p><b aria-hidden="true">↗</b>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-width profile-contact-banner">
+      <span class="contact-banner-mark" aria-hidden="true">K</span>
+      <div><p class="page-overline">PUNYA IDE ATAU INGIN MENYAPA?</p><h2>Selalu senang bertukar cerita.</h2></div>
+      <div class="profile-contact-actions">
+        <a class="primary-button" :href="`mailto:${profileContent.email}`">Kirim email <span aria-hidden="true">↗</span></a>
+        <a class="github-link" :href="profileContent.githubUrl" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+      </div>
     </section>
   </div>
 </template>

@@ -12,6 +12,7 @@ import './styles/portfolio.css'
 import './styles/features.css'
 import './styles/site-chrome.css'
 import './styles/pages.css'
+import './styles/profile-page.css'
 import './styles/responsive.css'
 
 // Pasang router sebelum mount agar URL awal langsung menampilkan halaman yang sesuai.
