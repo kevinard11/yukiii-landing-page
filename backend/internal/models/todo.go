@@ -12,6 +12,8 @@ var (
 	ErrTodoDepthExceeded = errors.New("subtask tidak dapat memiliki subtask")
 )
 
+var ErrPageLinkNotFound = errors.New("halaman referensi tidak ditemukan")
+
 // TodoStatus represents a task's workflow state on the user's board.
 type TodoStatus string
 
@@ -46,6 +48,7 @@ type Todo struct {
 	StartAt      *time.Time   `json:"start_at,omitempty" format:"date-time"`
 	DueAt        *time.Time   `json:"due_at,omitempty" format:"date-time"`
 	CompletedAt  *time.Time   `json:"completed_at,omitempty" format:"date-time"`
+	Links        []TodoLink   `json:"links"`
 	CreatedAt    time.Time    `json:"created_at"`
 	UpdatedAt    time.Time    `json:"updated_at"`
 }
@@ -75,6 +78,8 @@ type TodoChanges struct {
 	DueAt         *time.Time
 	ParentTodoSet bool
 	ParentTodoID  *int64
+	LinksSet      bool
+	Links         []TodoLinkInput
 }
 
 // TodoDescendant is a task returned from a recursive hierarchy query.

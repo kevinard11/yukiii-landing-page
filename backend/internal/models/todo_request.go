@@ -9,14 +9,15 @@ import (
 
 // CreateTodoRequest is the payload used to create a task or subtask.
 type CreateTodoRequest struct {
-	ParentTodoID *int64       `json:"parent_todo_id,omitempty" example:"3"`
-	Title        string       `json:"title" example:"Siapkan environment development"`
-	Description  string       `json:"description,omitempty" example:"Pasang dependency dan konfigurasi lokal"`
-	Status       TodoStatus   `json:"status,omitempty" example:"todo"`
-	Priority     TodoPriority `json:"priority,omitempty" example:"medium"`
-	Position     *int64       `json:"position,omitempty" example:"1024"`
-	StartAt      *time.Time   `json:"start_at,omitempty" format:"date-time" example:"2026-11-25T09:00:00Z"`
-	DueAt        *time.Time   `json:"due_at,omitempty" format:"date-time" example:"2026-11-30T17:00:00Z"`
+	ParentTodoID *int64          `json:"parent_todo_id,omitempty" example:"3"`
+	Title        string          `json:"title" example:"Siapkan environment development"`
+	Description  string          `json:"description,omitempty" example:"Pasang dependency dan konfigurasi lokal"`
+	Status       TodoStatus      `json:"status,omitempty" example:"todo"`
+	Priority     TodoPriority    `json:"priority,omitempty" example:"medium"`
+	Position     *int64          `json:"position,omitempty" example:"1024"`
+	StartAt      *time.Time      `json:"start_at,omitempty" format:"date-time" example:"2026-11-25T09:00:00Z"`
+	DueAt        *time.Time      `json:"due_at,omitempty" format:"date-time" example:"2026-11-30T17:00:00Z"`
+	Links        []TodoLinkInput `json:"links,omitempty"`
 }
 
 // OptionalTime distinguishes an omitted PATCH field from an explicit null.
@@ -61,12 +62,13 @@ func (v *OptionalInt64) UnmarshalJSON(data []byte) error {
 
 // UpdateTodoRequest applies only the fields included in the request.
 type UpdateTodoRequest struct {
-	Title        *string       `json:"title,omitempty" example:"Implementasikan endpoint todo"`
-	Description  *string       `json:"description,omitempty" example:"Tambahkan validasi dan dokumentasi"`
-	Status       *TodoStatus   `json:"status,omitempty" example:"in_progress"`
-	Priority     *TodoPriority `json:"priority,omitempty" example:"high"`
-	Position     *int64        `json:"position,omitempty" example:"2048"`
-	StartAt      OptionalTime  `json:"start_at,omitempty" swaggertype:"string" format:"date-time"`
-	DueAt        OptionalTime  `json:"due_at,omitempty" swaggertype:"string" format:"date-time"`
-	ParentTodoID OptionalInt64 `json:"parent_todo_id,omitempty" swaggertype:"integer"`
+	Title        *string          `json:"title,omitempty" example:"Implementasikan endpoint todo"`
+	Description  *string          `json:"description,omitempty" example:"Tambahkan validasi dan dokumentasi"`
+	Status       *TodoStatus      `json:"status,omitempty" example:"in_progress"`
+	Priority     *TodoPriority    `json:"priority,omitempty" example:"high"`
+	Position     *int64           `json:"position,omitempty" example:"2048"`
+	StartAt      OptionalTime     `json:"start_at,omitempty" swaggertype:"string" format:"date-time"`
+	DueAt        OptionalTime     `json:"due_at,omitempty" swaggertype:"string" format:"date-time"`
+	ParentTodoID OptionalInt64    `json:"parent_todo_id,omitempty" swaggertype:"integer"`
+	Links        *[]TodoLinkInput `json:"links,omitempty"`
 }

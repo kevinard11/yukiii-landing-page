@@ -19,14 +19,26 @@ func NewPageRepository(db *pgxpool.Pool) *PageRepository {
 	return &PageRepository{db: db}
 }
 
-func (r *PageRepository) CreatePage(ctx context.Context, userID int64, title string, content []byte) (models.Page, error) {
-	page, err := scanPage(r.db.QueryRow(ctx, `
+func (r *PageRepository) CreatePage(ctx context.Context, userID int64, title string, content []byte, todoIDs []int64) (models.Page, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return models.Page{}, fmt.Errorf("begin create page: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	page, err := scanPage(tx.QueryRow(ctx, `
 		INSERT INTO public.pages (user_id, title, content)
 		VALUES ($1, $2, $3::jsonb)
 		RETURNING page_id, user_id, title, content, created_at, updated_at
 	`, userID, title, content))
 	if err != nil {
 		return models.Page{}, fmt.Errorf("insert page: %w", err)
+	}
+	if err := replacePageTodoLinks(ctx, tx, userID, page.PageID, todoIDs); err != nil {
+		return models.Page{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return models.Page{}, fmt.Errorf("commit create page: %w", err)
 	}
 	return page, nil
 }
@@ -77,12 +89,17 @@ func (r *PageRepository) GetPageByIDAndUserID(ctx context.Context, userID, pageI
 	return page, nil
 }
 
-func (r *PageRepository) UpdatePage(ctx context.Context, userID, pageID int64, title *string, content []byte, updateContent bool) (models.Page, error) {
+func (r *PageRepository) UpdatePage(ctx context.Context, userID, pageID int64, title *string, content []byte, updateContent bool, todoIDs []int64, updateTodoIDs bool) (models.Page, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return models.Page{}, fmt.Errorf("begin update page: %w", err)
+	}
+	defer tx.Rollback(ctx)
 	var contentValue any
 	if updateContent {
 		contentValue = content
 	}
-	page, err := scanPage(r.db.QueryRow(ctx, `
+	page, err := scanPage(tx.QueryRow(ctx, `
 		UPDATE public.pages
 		SET title = COALESCE($3, title),
 		    content = CASE WHEN $4::boolean THEN $5::jsonb ELSE content END
@@ -95,7 +112,68 @@ func (r *PageRepository) UpdatePage(ctx context.Context, userID, pageID int64, t
 	if err != nil {
 		return models.Page{}, fmt.Errorf("update page: %w", err)
 	}
+	if updateTodoIDs {
+		if err := replacePageTodoLinks(ctx, tx, userID, pageID, todoIDs); err != nil {
+			return models.Page{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return models.Page{}, fmt.Errorf("commit update page: %w", err)
+	}
 	return page, nil
+}
+
+func (r *PageRepository) GetPageTodosByPageIDs(ctx context.Context, userID int64, pageIDs []int64) (map[int64][]models.LinkedTodo, error) {
+	result := make(map[int64][]models.LinkedTodo, len(pageIDs))
+	if len(pageIDs) == 0 {
+		return result, nil
+	}
+	rows, err := r.db.Query(ctx, `
+		SELECT l.page_id, t.todo_id, t.title
+		FROM public.todo_links l
+		JOIN public.todos t ON t.todo_id = l.todo_id AND t.user_id = l.user_id
+		WHERE l.user_id = $1 AND l.page_id = ANY($2::bigint[])
+		ORDER BY l.page_id, l.position, t.todo_id
+	`, userID, pageIDs)
+	if err != nil {
+		return nil, fmt.Errorf("query linked todos for pages: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var pageID int64
+		var todo models.LinkedTodo
+		if err := rows.Scan(&pageID, &todo.TodoID, &todo.Title); err != nil {
+			return nil, fmt.Errorf("scan linked todo for page: %w", err)
+		}
+		todo.Path = fmt.Sprintf("/todos/%d", todo.TodoID)
+		result[pageID] = append(result[pageID], todo)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate linked todos for pages: %w", err)
+	}
+	return result, nil
+}
+
+func replacePageTodoLinks(ctx context.Context, tx pgx.Tx, userID, pageID int64, todoIDs []int64) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM public.todo_links WHERE user_id=$1 AND page_id=$2`, userID, pageID); err != nil {
+		return fmt.Errorf("replace page task links: delete old links: %w", err)
+	}
+	for position, todoID := range todoIDs {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.todos WHERE user_id=$1 AND todo_id=$2)`, userID, todoID).Scan(&exists); err != nil {
+			return fmt.Errorf("check linked todo %d: %w", todoID, err)
+		}
+		if !exists {
+			return fmt.Errorf("%w: id %d", models.ErrTodoNotFound, todoID)
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO public.todo_links (user_id, todo_id, page_id, position)
+			VALUES ($1, $2, $3, $4)
+		`, userID, todoID, pageID, position); err != nil {
+			return fmt.Errorf("insert page-task link: %w", err)
+		}
+	}
+	return nil
 }
 
 func (r *PageRepository) DeletePage(ctx context.Context, userID, pageID int64) error {

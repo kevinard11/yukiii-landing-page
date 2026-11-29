@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"example.com/starter/backend/internal/models"
 	"github.com/jackc/pgx/v5"
@@ -18,7 +19,7 @@ func NewTodoRepository(db *pgxpool.Pool) *TodoRepository {
 	return &TodoRepository{db: db}
 }
 
-func (r *TodoRepository) CreateTodo(ctx context.Context, todo models.Todo, position *int64) (models.Todo, error) {
+func (r *TodoRepository) CreateTodo(ctx context.Context, todo models.Todo, position *int64, links []models.TodoLinkInput) (models.Todo, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return models.Todo{}, fmt.Errorf("begin create todo: %w", err)
@@ -72,6 +73,14 @@ func (r *TodoRepository) CreateTodo(ctx context.Context, todo models.Todo, posit
 	if err != nil {
 		return models.Todo{}, fmt.Errorf("insert todo: %w", err)
 	}
+	if err := replaceTodoLinks(ctx, tx, todo.UserID, created.TodoID, links); err != nil {
+		return models.Todo{}, err
+	}
+	linkMap, err := getTodoLinks(ctx, tx, todo.UserID, []int64{created.TodoID})
+	if err != nil {
+		return models.Todo{}, err
+	}
+	created.Links = linkMap[created.TodoID]
 	if err := tx.Commit(ctx); err != nil {
 		return models.Todo{}, fmt.Errorf("commit create todo: %w", err)
 	}
@@ -132,6 +141,18 @@ func (r *TodoRepository) ListTodos(ctx context.Context, userID int64, filter mod
 	if err := rows.Err(); err != nil {
 		return nil, 0, fmt.Errorf("iterate todos: %w", err)
 	}
+	rows.Close()
+	ids := make([]int64, len(todos))
+	for i := range todos {
+		ids[i] = todos[i].TodoID
+	}
+	linkMap, err := getTodoLinks(ctx, r.db, userID, ids)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range todos {
+		todos[i].Links = linkMap[todos[i].TodoID]
+	}
 	return todos, total, nil
 }
 
@@ -148,6 +169,11 @@ func (r *TodoRepository) GetTodoByID(ctx context.Context, userID, todoID int64) 
 	if err != nil {
 		return models.Todo{}, fmt.Errorf("query todo by owner: %w", err)
 	}
+	linkMap, err := getTodoLinks(ctx, r.db, userID, []int64{todoID})
+	if err != nil {
+		return models.Todo{}, err
+	}
+	todo.Links = linkMap[todoID]
 	return todo, nil
 }
 
@@ -193,6 +219,18 @@ func (r *TodoRepository) GetTodoDescendants(ctx context.Context, userID, todoID 
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate subtasks: %w", err)
+	}
+	rows.Close()
+	ids := make([]int64, len(subtasks))
+	for i := range subtasks {
+		ids[i] = subtasks[i].TodoID
+	}
+	linkMap, err := getTodoLinks(ctx, r.db, userID, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range subtasks {
+		subtasks[i].Links = linkMap[subtasks[i].TodoID]
 	}
 	return subtasks, nil
 }
@@ -329,10 +367,100 @@ func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, c
 			return models.Todo{}, 0, fmt.Errorf("reopen todo ancestors: %w", err)
 		}
 	}
+	if changes.LinksSet {
+		if err := replaceTodoLinks(ctx, tx, userID, todoID, changes.Links); err != nil {
+			return models.Todo{}, 0, err
+		}
+	}
+	linkMap, err := getTodoLinks(ctx, tx, userID, []int64{todoID})
+	if err != nil {
+		return models.Todo{}, 0, err
+	}
+	todo.Links = linkMap[todoID]
 	if err := tx.Commit(ctx); err != nil {
 		return models.Todo{}, 0, fmt.Errorf("commit update todo: %w", err)
 	}
 	return todo, 0, nil
+}
+
+type todoLinkQueryer interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+func replaceTodoLinks(ctx context.Context, tx pgx.Tx, userID, todoID int64, links []models.TodoLinkInput) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM public.todo_links WHERE user_id=$1 AND todo_id=$2`, userID, todoID); err != nil {
+		return fmt.Errorf("replace todo links: delete old links: %w", err)
+	}
+	for position, link := range links {
+		if link.PageID != nil {
+			var exists bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.pages WHERE user_id=$1 AND page_id=$2)`, userID, *link.PageID).Scan(&exists); err != nil {
+				return fmt.Errorf("check referenced page %d: %w", *link.PageID, err)
+			}
+			if !exists {
+				return fmt.Errorf("%w: id %d", models.ErrPageLinkNotFound, *link.PageID)
+			}
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO public.todo_links (user_id, todo_id, page_id, position)
+				VALUES ($1, $2, $3, $4)
+			`, userID, todoID, *link.PageID, position); err != nil {
+				return fmt.Errorf("insert todo page link: %w", err)
+			}
+			continue
+		}
+		url := strings.TrimSpace(link.URL)
+		var title any
+		if strings.TrimSpace(link.Title) != "" {
+			title = strings.TrimSpace(link.Title)
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO public.todo_links (user_id, todo_id, url, title, position)
+			VALUES ($1, $2, $3, $4, $5)
+		`, userID, todoID, url, title, position); err != nil {
+			return fmt.Errorf("insert todo URL link: %w", err)
+		}
+	}
+	return nil
+}
+
+func getTodoLinks(ctx context.Context, queryer todoLinkQueryer, userID int64, todoIDs []int64) (map[int64][]models.TodoLink, error) {
+	linksByTodo := make(map[int64][]models.TodoLink, len(todoIDs))
+	if len(todoIDs) == 0 {
+		return linksByTodo, nil
+	}
+	rows, err := queryer.Query(ctx, `
+		SELECT l.todo_id, l.todo_link_id,
+		       CASE WHEN l.page_id IS NOT NULL THEN 'page' ELSE 'url' END,
+		       l.page_id, l.url,
+		       COALESCE(p.title, l.title, ''),
+		       CASE WHEN l.page_id IS NOT NULL THEN '/pages/' || l.page_id::text ELSE '' END,
+		       l.position
+		FROM public.todo_links l
+		LEFT JOIN public.pages p ON p.page_id = l.page_id AND p.user_id = l.user_id
+		WHERE l.user_id = $1 AND l.todo_id = ANY($2::bigint[])
+		ORDER BY l.todo_id, l.position, l.todo_link_id
+	`, userID, todoIDs)
+	if err != nil {
+		return nil, fmt.Errorf("query todo links: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var todoID int64
+		var link models.TodoLink
+		if err := rows.Scan(&todoID, &link.TodoLinkID, &link.Type, &link.PageID, &link.URL, &link.Title, &link.Path, &link.Position); err != nil {
+			return nil, fmt.Errorf("scan todo link: %w", err)
+		}
+		linksByTodo[todoID] = append(linksByTodo[todoID], link)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate todo links: %w", err)
+	}
+	for _, todoID := range todoIDs {
+		if linksByTodo[todoID] == nil {
+			linksByTodo[todoID] = []models.TodoLink{}
+		}
+	}
+	return linksByTodo, nil
 }
 
 func (r *TodoRepository) DeleteTodo(ctx context.Context, userID, todoID int64) error {
@@ -365,7 +493,7 @@ type todoRowScanner interface {
 }
 
 func scanTodo(row todoRowScanner) (models.Todo, error) {
-	var todo models.Todo
+	todo := models.Todo{Links: []models.TodoLink{}}
 	var status, priority string
 	err := row.Scan(
 		&todo.TodoID, &todo.UserID, &todo.ParentTodoID, &todo.Title, &todo.Description,

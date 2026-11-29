@@ -33,7 +33,7 @@ func NewTodoHandler(todos todoService) *TodoHandler {
 
 // CreateTodo creates a task or subtask for the authenticated user.
 // @Summary Create a to-do
-// @Description Creates a task owned by the authenticated user. Set parent_todo_id to create a subtask. Subtasks cannot have their own subtasks. Position is assigned at the end of its board column when omitted.
+// @Description Creates a task owned by the authenticated user. Set parent_todo_id to create a subtask. Optional links can reference Pages IDs or public HTTP/HTTPS URLs. Subtasks cannot have their own subtasks. Position is assigned at the end of its board column when omitted.
 // @Tags To-Do
 // @Accept json
 // @Produce json
@@ -65,6 +65,7 @@ func (h *TodoHandler) CreateTodo(w http.ResponseWriter, r *http.Request) {
 		Position:     request.Position,
 		StartAt:      request.StartAt,
 		DueAt:        request.DueAt,
+		Links:        request.Links,
 	})
 	if err != nil {
 		if errors.Is(err, business.ErrTodoDepthExceeded) {
@@ -79,6 +80,10 @@ func (h *TodoHandler) CreateTodo(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Parent task tidak ditemukan"})
 			return
 		}
+		if errors.Is(err, models.ErrPageLinkNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Halaman referensi tidak ditemukan atau bukan milik user"})
+			return
+		}
 		log.Printf("Gagal membuat todo untuk user %d: %v", principal.UserID, err)
 		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Gagal membuat task"})
 		return
@@ -88,7 +93,7 @@ func (h *TodoHandler) CreateTodo(w http.ResponseWriter, r *http.Request) {
 
 // ListTodos returns the authenticated user's top-level tasks or direct subtasks.
 // @Summary List to-dos
-// @Description Returns all tasks for the authenticated user, including subtasks, ordered by board status and position. Use parent_todo_id to filter for one task's direct subtasks.
+// @Description Returns all tasks for the authenticated user, including subtasks and their Pages or public URL links, ordered by board status and position. Use parent_todo_id to filter for one task's direct subtasks.
 // @Tags To-Do
 // @Produce json
 // @Security BearerAuth
@@ -165,7 +170,7 @@ func (h *TodoHandler) GetTodo(w http.ResponseWriter, r *http.Request) {
 
 // UpdateTodo updates task fields, workflow status, parent, or board position.
 // @Summary Update a to-do
-// @Description Updates only supplied fields. Set nullable dates or parent_todo_id to null to clear them. Subtasks cannot have their own subtasks, and a task with subtasks cannot be moved under another task. Changing status without a position moves the task to the end of the destination column. A task cannot be marked done while any descendant is still open; reopening a subtask reopens completed ancestors.
+// @Description Updates only supplied fields. Set nullable dates or parent_todo_id to null to clear them. Supplying links replaces the task's links; an empty array clears them. Subtasks cannot have their own subtasks, and a task with subtasks cannot be moved under another task. Changing status without a position moves the task to the end of the destination column. A task cannot be marked done while any descendant is still open; reopening a subtask reopens completed ancestors.
 // @Tags To-Do
 // @Accept json
 // @Produce json
@@ -196,6 +201,8 @@ func (h *TodoHandler) UpdateTodo(w http.ResponseWriter, r *http.Request) {
 		StartAtSet: request.StartAt.Set, StartAt: request.StartAt.Value,
 		DueAtSet: request.DueAt.Set, DueAt: request.DueAt.Value,
 		ParentTodoSet: request.ParentTodoID.Set, ParentTodoID: request.ParentTodoID.Value,
+		LinksSet: request.Links != nil,
+		Links:    pageTodoLinks(request.Links),
 	})
 	if err != nil {
 		var completionConflict *business.TodoCompletionConflictError
@@ -218,11 +225,22 @@ func (h *TodoHandler) UpdateTodo(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Task atau parent task tidak ditemukan"})
 			return
 		}
+		if errors.Is(err, models.ErrPageLinkNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Halaman referensi tidak ditemukan atau bukan milik user"})
+			return
+		}
 		log.Printf("Gagal memperbarui todo %d: %v", todoID, err)
 		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Gagal memperbarui task"})
 		return
 	}
 	writeJSON(w, http.StatusOK, todo)
+}
+
+func pageTodoLinks(links *[]models.TodoLinkInput) []models.TodoLinkInput {
+	if links == nil {
+		return nil
+	}
+	return *links
 }
 
 // DeleteTodo deletes a task and all its descendant subtasks.

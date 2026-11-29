@@ -37,7 +37,7 @@ func NewPageHandler(pages pageService) *PageHandler {
 
 // CreatePage creates a structured page for the authenticated user.
 // @Summary Create a page
-// @Description Creates a page owned by the authenticated user. Page content is a version 1 JSON block document. Image blocks can be added after images have been uploaded.
+// @Description Creates a page owned by the authenticated user. Page content is a version 1 JSON block document. The optional todo_ids list links this page to tasks owned by the same user. Image blocks can be added after images have been uploaded.
 // @Tags Pages
 // @Accept json
 // @Produce json
@@ -46,6 +46,7 @@ func NewPageHandler(pages pageService) *PageHandler {
 // @Success 201 {object} models.Page
 // @Failure 400 {object} ErrorResponse
 // @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
 // @Failure 413 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Router /pages [post]
@@ -66,6 +67,10 @@ func (h *PageHandler) CreatePage(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Data halaman atau format dokumen blok tidak valid"})
 			return
 		}
+		if errors.Is(err, models.ErrTodoNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Task yang akan dihubungkan tidak ditemukan atau bukan milik user"})
+			return
+		}
 		log.Printf("Gagal membuat halaman untuk user %d: %v", principal.UserID, err)
 		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Gagal membuat halaman"})
 		return
@@ -75,7 +80,7 @@ func (h *PageHandler) CreatePage(w http.ResponseWriter, r *http.Request) {
 
 // ListPages returns the authenticated user's pages.
 // @Summary List my pages
-// @Description Returns pages owned by the authenticated user, newest updated first.
+// @Description Returns pages owned by the authenticated user, newest updated first, including linked task summaries.
 // @Tags Pages
 // @Produce json
 // @Security BearerAuth
@@ -113,7 +118,7 @@ func (h *PageHandler) ListPages(w http.ResponseWriter, r *http.Request) {
 
 // GetPage returns a page and its image metadata.
 // @Summary Get a page
-// @Description Returns one page owned by the authenticated user and its registered image metadata.
+// @Description Returns one page owned by the authenticated user, its registered image metadata, and linked task summaries.
 // @Tags Pages
 // @Produce json
 // @Security BearerAuth
@@ -146,7 +151,7 @@ func (h *PageHandler) GetPage(w http.ResponseWriter, r *http.Request) {
 
 // UpdatePage changes a page title and/or document.
 // @Summary Update a page
-// @Description Updates the title and/or structured block document of a page owned by the authenticated user. Referenced image IDs must belong to this page.
+// @Description Updates the title, structured block document, and/or linked task IDs for a page owned by the authenticated user. Referenced image IDs and tasks must belong to this user. Supplying todo_ids replaces page-task links; an empty array clears them.
 // @Tags Pages
 // @Accept json
 // @Produce json
@@ -179,6 +184,10 @@ func (h *PageHandler) UpdatePage(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(err, business.ErrPageNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Halaman tidak ditemukan"})
+			return
+		}
+		if errors.Is(err, models.ErrTodoNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Task yang akan dihubungkan tidak ditemukan atau bukan milik user"})
 			return
 		}
 		log.Printf("Gagal memperbarui halaman %d: %v", pageID, err)

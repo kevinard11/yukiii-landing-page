@@ -4,10 +4,12 @@ package models
 type CreatePageRequest struct {
 	Title   string       `json:"title" example:"Rencana Proyek"`
 	Content PageDocument `json:"content"`
+	TodoIDs []int64      `json:"todo_ids,omitempty"`
 }
 
 // UpdatePageRequest contains fields that can be changed independently.
 type UpdatePageRequest struct {
 	Title   *string       `json:"title,omitempty" example:"Rencana Proyek 2027"`
 	Content *PageDocument `json:"content,omitempty"`
+	TodoIDs *[]int64      `json:"todo_ids,omitempty"`
 }

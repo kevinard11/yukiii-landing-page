@@ -38,10 +38,11 @@ type PageListFilter struct {
 }
 
 type pageRepository interface {
-	CreatePage(context.Context, int64, string, []byte) (models.Page, error)
+	CreatePage(context.Context, int64, string, []byte, []int64) (models.Page, error)
 	GetPagesByUserID(context.Context, int64, int, int) ([]models.Page, int, error)
 	GetPageByIDAndUserID(context.Context, int64, int64) (models.Page, error)
-	UpdatePage(context.Context, int64, int64, *string, []byte, bool) (models.Page, error)
+	UpdatePage(context.Context, int64, int64, *string, []byte, bool, []int64, bool) (models.Page, error)
+	GetPageTodosByPageIDs(context.Context, int64, []int64) (map[int64][]models.LinkedTodo, error)
 	DeletePage(context.Context, int64, int64) error
 	GetPageImages(context.Context, int64, int64) ([]models.PageImage, error)
 	CreatePageImage(context.Context, models.PageImage) (models.PageImage, error)
@@ -68,17 +69,22 @@ func NewPageService(pages pageRepository, objectStore pageObjectStore) *PageServ
 
 func (s *PageService) CreatePage(ctx context.Context, userID int64, input models.CreatePageRequest) (models.Page, error) {
 	input.Title = strings.TrimSpace(input.Title)
-	if userID <= 0 || !validPageTitle(input.Title) {
+	if userID <= 0 || !validPageTitle(input.Title) || !validLinkedTodoIDs(input.TodoIDs) {
 		return models.Page{}, ErrInvalidPageInput
 	}
 	content, imageIDs, err := marshalPageDocument(input.Content)
 	if err != nil || len(imageIDs) != 0 {
 		return models.Page{}, ErrInvalidPageInput
 	}
-	page, err := s.pages.CreatePage(ctx, userID, input.Title, content)
+	page, err := s.pages.CreatePage(ctx, userID, input.Title, content, input.TodoIDs)
 	if err != nil {
 		return models.Page{}, fmt.Errorf("create page for user %d: %w", userID, err)
 	}
+	linkedTodos, err := s.pages.GetPageTodosByPageIDs(ctx, userID, []int64{page.PageID})
+	if err != nil {
+		return models.Page{}, fmt.Errorf("load linked todos for new page %d: %w", page.PageID, err)
+	}
+	page.LinkedTodos = emptyLinkedTodos(linkedTodos[page.PageID])
 	return page, nil
 }
 
@@ -92,6 +98,17 @@ func (s *PageService) ListPages(ctx context.Context, userID int64, filter PageLi
 	}
 	if pages == nil {
 		pages = []models.Page{}
+	}
+	pageIDs := make([]int64, len(pages))
+	for i := range pages {
+		pageIDs[i] = pages[i].PageID
+	}
+	linkedTodos, err := s.pages.GetPageTodosByPageIDs(ctx, userID, pageIDs)
+	if err != nil {
+		return models.PageListResponse{}, fmt.Errorf("load task links for pages: %w", err)
+	}
+	for i := range pages {
+		pages[i].LinkedTodos = emptyLinkedTodos(linkedTodos[pages[i].PageID])
 	}
 	return models.PageListResponse{Items: pages, Total: total, Limit: filter.Limit, Offset: filter.Offset}, nil
 }
@@ -111,12 +128,25 @@ func (s *PageService) GetPage(ctx context.Context, userID, pageID int64) (models
 	if images == nil {
 		images = []models.PageImage{}
 	}
+	linkedTodos, err := s.pages.GetPageTodosByPageIDs(ctx, userID, []int64{pageID})
+	if err != nil {
+		return models.PageDetail{}, fmt.Errorf("get linked todos for page %d: %w", pageID, err)
+	}
+	page.LinkedTodos = emptyLinkedTodos(linkedTodos[pageID])
 	return models.PageDetail{Page: page, Images: images}, nil
 }
 
 func (s *PageService) UpdatePage(ctx context.Context, userID, pageID int64, input models.UpdatePageRequest) (models.Page, error) {
-	if userID <= 0 || pageID <= 0 || (input.Title == nil && input.Content == nil) {
+	if userID <= 0 || pageID <= 0 || (input.Title == nil && input.Content == nil && input.TodoIDs == nil) {
 		return models.Page{}, ErrInvalidPageInput
+	}
+	updateTodoIDs := input.TodoIDs != nil
+	var todoIDs []int64
+	if updateTodoIDs {
+		todoIDs = *input.TodoIDs
+		if !validLinkedTodoIDs(todoIDs) {
+			return models.Page{}, ErrInvalidPageInput
+		}
 	}
 	if input.Title != nil {
 		title := strings.TrimSpace(*input.Title)
@@ -148,11 +178,40 @@ func (s *PageService) UpdatePage(ctx context.Context, userID, pageID int64, inpu
 			}
 		}
 	}
-	page, err := s.pages.UpdatePage(ctx, userID, pageID, input.Title, content, updateContent)
+	page, err := s.pages.UpdatePage(ctx, userID, pageID, input.Title, content, updateContent, todoIDs, updateTodoIDs)
 	if err != nil {
 		return models.Page{}, fmt.Errorf("update page %d: %w", pageID, err)
 	}
+	linkedTodos, err := s.pages.GetPageTodosByPageIDs(ctx, userID, []int64{pageID})
+	if err != nil {
+		return models.Page{}, fmt.Errorf("load linked todos for page %d: %w", pageID, err)
+	}
+	page.LinkedTodos = emptyLinkedTodos(linkedTodos[pageID])
 	return page, nil
+}
+
+func validLinkedTodoIDs(todoIDs []int64) bool {
+	if len(todoIDs) > 50 {
+		return false
+	}
+	seen := make(map[int64]struct{}, len(todoIDs))
+	for _, todoID := range todoIDs {
+		if todoID <= 0 {
+			return false
+		}
+		if _, exists := seen[todoID]; exists {
+			return false
+		}
+		seen[todoID] = struct{}{}
+	}
+	return true
+}
+
+func emptyLinkedTodos(todos []models.LinkedTodo) []models.LinkedTodo {
+	if todos == nil {
+		return []models.LinkedTodo{}
+	}
+	return todos
 }
 
 func (s *PageService) DeletePage(ctx context.Context, userID, pageID int64) error {

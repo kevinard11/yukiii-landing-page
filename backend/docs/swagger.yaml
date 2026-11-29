@@ -166,6 +166,10 @@ definitions:
       title:
         example: Rencana Proyek
         type: string
+      todo_ids:
+        items:
+          type: integer
+        type: array
     type: object
   models.CreateTodoRequest:
     properties:
@@ -176,6 +180,10 @@ definitions:
         example: "2026-11-30T17:00:00Z"
         format: date-time
         type: string
+      links:
+        items:
+          $ref: '#/definitions/models.TodoLinkInput'
+        type: array
       parent_todo_id:
         example: 3
         type: integer
@@ -197,6 +205,18 @@ definitions:
       title:
         example: Siapkan environment development
         type: string
+    type: object
+  models.LinkedTodo:
+    properties:
+      path:
+        example: /todos/1
+        type: string
+      title:
+        example: Riset Album
+        type: string
+      todo_id:
+        example: 1
+        type: integer
     type: object
   models.LockedAccount:
     properties:
@@ -290,6 +310,10 @@ definitions:
         $ref: '#/definitions/models.PageDocument'
       created_at:
         type: string
+      linked_todos:
+        items:
+          $ref: '#/definitions/models.LinkedTodo'
+        type: array
       page_id:
         example: 1
         type: integer
@@ -319,6 +343,10 @@ definitions:
       images:
         items:
           $ref: '#/definitions/models.PageImage'
+        type: array
+      linked_todos:
+        items:
+          $ref: '#/definitions/models.LinkedTodo'
         type: array
       page_id:
         example: 1
@@ -509,6 +537,10 @@ definitions:
       due_at:
         format: date-time
         type: string
+      links:
+        items:
+          $ref: '#/definitions/models.TodoLink'
+        type: array
       parent_todo_id:
         example: 3
         type: integer
@@ -569,6 +601,10 @@ definitions:
       due_at:
         format: date-time
         type: string
+      links:
+        items:
+          $ref: '#/definitions/models.TodoLink'
+        type: array
       parent_todo_id:
         example: 3
         type: integer
@@ -607,6 +643,45 @@ definitions:
       user_id:
         example: 12
         type: integer
+    type: object
+  models.TodoLink:
+    properties:
+      page_id:
+        example: 12
+        type: integer
+      path:
+        example: /pages/12
+        type: string
+      position:
+        example: 0
+        type: integer
+      title:
+        example: Panduan referensi
+        type: string
+      todo_link_id:
+        example: 7
+        type: integer
+      type:
+        example: page
+        type: string
+      url:
+        example: https://example.com/article
+        type: string
+    type: object
+  models.TodoLinkInput:
+    properties:
+      page_id:
+        example: 12
+        type: integer
+      title:
+        example: Panduan referensi
+        type: string
+      type:
+        example: page
+        type: string
+      url:
+        example: https://example.com/article
+        type: string
     type: object
   models.TodoListResponse:
     properties:
@@ -676,6 +751,10 @@ definitions:
       title:
         example: Rencana Proyek 2027
         type: string
+      todo_ids:
+        items:
+          type: integer
+        type: array
     type: object
   models.UpdateTodoRequest:
     properties:
@@ -685,6 +764,10 @@ definitions:
       due_at:
         format: date-time
         type: string
+      links:
+        items:
+          $ref: '#/definitions/models.TodoLinkInput'
+        type: array
       parent_todo_id:
         type: integer
       position:
@@ -1374,7 +1457,8 @@ paths:
       - Notifications
   /pages:
     get:
-      description: Returns pages owned by the authenticated user, newest updated first.
+      description: Returns pages owned by the authenticated user, newest updated first,
+        including linked task summaries.
       parameters:
       - default: 50
         description: Page size (1-100, default 50)
@@ -1417,7 +1501,8 @@ paths:
       consumes:
       - application/json
       description: Creates a page owned by the authenticated user. Page content is
-        a version 1 JSON block document. Image blocks can be added after images have
+        a version 1 JSON block document. The optional todo_ids list links this page
+        to tasks owned by the same user. Image blocks can be added after images have
         been uploaded.
       parameters:
       - description: Page title and block document
@@ -1439,6 +1524,10 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
           schema:
             $ref: '#/definitions/api.ErrorResponse'
         "413":
@@ -1496,8 +1585,8 @@ paths:
       tags:
       - Pages
     get:
-      description: Returns one page owned by the authenticated user and its registered
-        image metadata.
+      description: Returns one page owned by the authenticated user, its registered
+        image metadata, and linked task summaries.
       parameters:
       - description: Page ID
         example: 1
@@ -1536,8 +1625,10 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Updates the title and/or structured block document of a page owned
-        by the authenticated user. Referenced image IDs must belong to this page.
+      description: Updates the title, structured block document, and/or linked task
+        IDs for a page owned by the authenticated user. Referenced image IDs and tasks
+        must belong to this user. Supplying todo_ids replaces page-task links; an
+        empty array clears them.
       parameters:
       - description: Page ID
         example: 1
@@ -1865,9 +1956,9 @@ paths:
       - Authentication
   /todos:
     get:
-      description: Returns all tasks for the authenticated user, including subtasks,
-        ordered by board status and position. Use parent_todo_id to filter for one
-        task's direct subtasks.
+      description: Returns all tasks for the authenticated user, including subtasks
+        and their Pages or public URL links, ordered by board status and position.
+        Use parent_todo_id to filter for one task's direct subtasks.
       parameters:
       - description: Filter by workflow status
         enum:
@@ -1946,8 +2037,9 @@ paths:
       consumes:
       - application/json
       description: Creates a task owned by the authenticated user. Set parent_todo_id
-        to create a subtask. Subtasks cannot have their own subtasks. Position is
-        assigned at the end of its board column when omitted.
+        to create a subtask. Optional links can reference Pages IDs or public HTTP/HTTPS
+        URLs. Subtasks cannot have their own subtasks. Position is assigned at the
+        end of its board column when omitted.
       parameters:
       - description: Task details
         in: body
@@ -2062,11 +2154,12 @@ paths:
       consumes:
       - application/json
       description: Updates only supplied fields. Set nullable dates or parent_todo_id
-        to null to clear them. Subtasks cannot have their own subtasks, and a task
-        with subtasks cannot be moved under another task. Changing status without
-        a position moves the task to the end of the destination column. A task cannot
-        be marked done while any descendant is still open; reopening a subtask reopens
-        completed ancestors.
+        to null to clear them. Supplying links replaces the task's links; an empty
+        array clears them. Subtasks cannot have their own subtasks, and a task with
+        subtasks cannot be moved under another task. Changing status without a position
+        moves the task to the end of the destination column. A task cannot be marked
+        done while any descendant is still open; reopening a subtask reopens completed
+        ancestors.
       parameters:
       - description: To-do ID
         example: 1

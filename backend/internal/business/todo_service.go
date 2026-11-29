@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -42,6 +43,7 @@ type CreateTodoInput struct {
 	Position     *int64
 	StartAt      *time.Time
 	DueAt        *time.Time
+	Links        []models.TodoLinkInput
 }
 
 type UpdateTodoInput struct {
@@ -56,10 +58,12 @@ type UpdateTodoInput struct {
 	DueAt         *time.Time
 	ParentTodoSet bool
 	ParentTodoID  *int64
+	LinksSet      bool
+	Links         []models.TodoLinkInput
 }
 
 type todoRepository interface {
-	CreateTodo(ctx context.Context, todo models.Todo, position *int64) (models.Todo, error)
+	CreateTodo(ctx context.Context, todo models.Todo, position *int64, links []models.TodoLinkInput) (models.Todo, error)
 	ListTodos(ctx context.Context, userID int64, filter models.TodoListFilter) ([]models.Todo, int64, error)
 	GetTodoByID(ctx context.Context, userID, todoID int64) (models.Todo, error)
 	GetTodoDescendants(ctx context.Context, userID, todoID int64) ([]models.TodoDescendant, error)
@@ -90,6 +94,10 @@ func (s *TodoService) CreateTodo(ctx context.Context, userID int64, input Create
 	if !validTodoStatus(input.Status) || !validTodoPriority(input.Priority) || (input.Position != nil && *input.Position < 0) || !validTodoDates(input.StartAt, input.DueAt) {
 		return models.Todo{}, ErrInvalidTodoInput
 	}
+	links, err := normalizeTodoLinks(input.Links)
+	if err != nil {
+		return models.Todo{}, err
+	}
 	if input.ParentTodoID != nil {
 		if *input.ParentTodoID <= 0 {
 			return models.Todo{}, ErrInvalidTodoInput
@@ -117,7 +125,7 @@ func (s *TodoService) CreateTodo(ctx context.Context, userID int64, input Create
 		completedAt := time.Now().UTC()
 		todo.CompletedAt = &completedAt
 	}
-	created, err := s.todos.CreateTodo(ctx, todo, input.Position)
+	created, err := s.todos.CreateTodo(ctx, todo, input.Position, links)
 	if err != nil {
 		return models.Todo{}, fmt.Errorf("buat todo: %w", err)
 	}
@@ -209,8 +217,15 @@ func (s *TodoService) UpdateTodo(ctx context.Context, userID, todoID int64, inpu
 	if userID <= 0 || todoID <= 0 {
 		return models.Todo{}, ErrInvalidTodoInput
 	}
-	if input.Title == nil && input.Description == nil && input.Status == nil && input.Priority == nil && input.Position == nil && !input.StartAtSet && !input.DueAtSet && !input.ParentTodoSet {
+	if input.Title == nil && input.Description == nil && input.Status == nil && input.Priority == nil && input.Position == nil && !input.StartAtSet && !input.DueAtSet && !input.ParentTodoSet && !input.LinksSet {
 		return models.Todo{}, ErrInvalidTodoInput
+	}
+	if input.LinksSet {
+		links, err := normalizeTodoLinks(input.Links)
+		if err != nil {
+			return models.Todo{}, err
+		}
+		input.Links = links
 	}
 	current, err := s.todos.GetTodoByID(ctx, userID, todoID)
 	if err != nil {
@@ -262,6 +277,7 @@ func (s *TodoService) UpdateTodo(ctx context.Context, userID, todoID int64, inpu
 		Position: input.Position, StartAtSet: input.StartAtSet, StartAt: input.StartAt,
 		DueAtSet: input.DueAtSet, DueAt: input.DueAt,
 		ParentTodoSet: input.ParentTodoSet, ParentTodoID: input.ParentTodoID,
+		LinksSet: input.LinksSet, Links: input.Links,
 	})
 	if err != nil {
 		if errors.Is(err, models.ErrTodoCycle) || errors.Is(err, models.ErrTodoDatesInvalid) {
@@ -276,6 +292,49 @@ func (s *TodoService) UpdateTodo(ctx context.Context, userID, todoID int64, inpu
 		return models.Todo{}, &TodoCompletionConflictError{OpenSubtaskCount: openSubtaskCount}
 	}
 	return updated, nil
+}
+
+func normalizeTodoLinks(links []models.TodoLinkInput) ([]models.TodoLinkInput, error) {
+	if len(links) > 50 {
+		return nil, ErrInvalidTodoInput
+	}
+	result := make([]models.TodoLinkInput, len(links))
+	seenPages := make(map[int64]struct{}, len(links))
+	seenURLs := make(map[string]struct{}, len(links))
+	for i, link := range links {
+		link.Title = strings.TrimSpace(link.Title)
+		if utf8.RuneCountInString(link.Title) > 200 {
+			return nil, ErrInvalidTodoInput
+		}
+		switch link.Type {
+		case "page":
+			if link.PageID == nil || *link.PageID <= 0 || strings.TrimSpace(link.URL) != "" {
+				return nil, ErrInvalidTodoInput
+			}
+			if _, exists := seenPages[*link.PageID]; exists {
+				return nil, ErrInvalidTodoInput
+			}
+			seenPages[*link.PageID] = struct{}{}
+			link.Title = ""
+		case "url":
+			if link.PageID != nil {
+				return nil, ErrInvalidTodoInput
+			}
+			parsed, err := url.Parse(strings.TrimSpace(link.URL))
+			if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil || len(parsed.String()) > 2048 {
+				return nil, ErrInvalidTodoInput
+			}
+			link.URL = parsed.String()
+			if _, exists := seenURLs[link.URL]; exists {
+				return nil, ErrInvalidTodoInput
+			}
+			seenURLs[link.URL] = struct{}{}
+		default:
+			return nil, ErrInvalidTodoInput
+		}
+		result[i] = link
+	}
+	return result, nil
 }
 
 func (s *TodoService) DeleteTodo(ctx context.Context, userID, todoID int64) error {

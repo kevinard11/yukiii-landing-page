@@ -976,7 +976,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns pages owned by the authenticated user, newest updated first.",
+                "description": "Returns pages owned by the authenticated user, newest updated first, including linked task summaries.",
                 "produces": [
                     "application/json"
                 ],
@@ -1036,7 +1036,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates a page owned by the authenticated user. Page content is a version 1 JSON block document. Image blocks can be added after images have been uploaded.",
+                "description": "Creates a page owned by the authenticated user. Page content is a version 1 JSON block document. The optional todo_ids list links this page to tasks owned by the same user. Image blocks can be added after images have been uploaded.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1077,6 +1077,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "413": {
                         "description": "Request Entity Too Large",
                         "schema": {
@@ -1099,7 +1105,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns one page owned by the authenticated user and its registered image metadata.",
+                "description": "Returns one page owned by the authenticated user, its registered image metadata, and linked task summaries.",
                 "produces": [
                     "application/json"
                 ],
@@ -1216,7 +1222,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Updates the title and/or structured block document of a page owned by the authenticated user. Referenced image IDs must belong to this page.",
+                "description": "Updates the title, structured block document, and/or linked task IDs for a page owned by the authenticated user. Referenced image IDs and tasks must belong to this user. Supplying todo_ids replaces page-task links; an empty array clears them.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1712,7 +1718,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns all tasks for the authenticated user, including subtasks, ordered by board status and position. Use parent_todo_id to filter for one task's direct subtasks.",
+                "description": "Returns all tasks for the authenticated user, including subtasks and their Pages or public URL links, ordered by board status and position. Use parent_todo_id to filter for one task's direct subtasks.",
                 "produces": [
                     "application/json"
                 ],
@@ -1822,7 +1828,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates a task owned by the authenticated user. Set parent_todo_id to create a subtask. Subtasks cannot have their own subtasks. Position is assigned at the end of its board column when omitted.",
+                "description": "Creates a task owned by the authenticated user. Set parent_todo_id to create a subtask. Optional links can reference Pages IDs or public HTTP/HTTPS URLs. Subtasks cannot have their own subtasks. Position is assigned at the end of its board column when omitted.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1996,7 +2002,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Updates only supplied fields. Set nullable dates or parent_todo_id to null to clear them. Subtasks cannot have their own subtasks, and a task with subtasks cannot be moved under another task. Changing status without a position moves the task to the end of the destination column. A task cannot be marked done while any descendant is still open; reopening a subtask reopens completed ancestors.",
+                "description": "Updates only supplied fields. Set nullable dates or parent_todo_id to null to clear them. Supplying links replaces the task's links; an empty array clears them. Subtasks cannot have their own subtasks, and a task with subtasks cannot be moved under another task. Changing status without a position moves the task to the end of the destination column. A task cannot be marked done while any descendant is still open; reopening a subtask reopens completed ancestors.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2546,6 +2552,12 @@ const docTemplate = `{
                 "title": {
                     "type": "string",
                     "example": "Rencana Proyek"
+                },
+                "todo_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 }
             }
         },
@@ -2560,6 +2572,12 @@ const docTemplate = `{
                     "type": "string",
                     "format": "date-time",
                     "example": "2026-11-30T17:00:00Z"
+                },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.TodoLinkInput"
+                    }
                 },
                 "parent_todo_id": {
                     "type": "integer",
@@ -2593,6 +2611,23 @@ const docTemplate = `{
                 "title": {
                     "type": "string",
                     "example": "Siapkan environment development"
+                }
+            }
+        },
+        "models.LinkedTodo": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "example": "/todos/1"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Riset Album"
+                },
+                "todo_id": {
+                    "type": "integer",
+                    "example": 1
                 }
             }
         },
@@ -2727,6 +2762,12 @@ const docTemplate = `{
                 "created_at": {
                     "type": "string"
                 },
+                "linked_todos": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.LinkedTodo"
+                    }
+                },
                 "page_id": {
                     "type": "integer",
                     "example": 1
@@ -2769,6 +2810,12 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.PageImage"
+                    }
+                },
+                "linked_todos": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.LinkedTodo"
                     }
                 },
                 "page_id": {
@@ -3039,6 +3086,12 @@ const docTemplate = `{
                     "type": "string",
                     "format": "date-time"
                 },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.TodoLink"
+                    }
+                },
                 "parent_todo_id": {
                     "type": "integer",
                     "example": 3
@@ -3127,6 +3180,12 @@ const docTemplate = `{
                     "type": "string",
                     "format": "date-time"
                 },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.TodoLink"
+                    }
+                },
                 "parent_todo_id": {
                     "type": "integer",
                     "example": 3
@@ -3183,6 +3242,60 @@ const docTemplate = `{
                 "user_id": {
                     "type": "integer",
                     "example": 12
+                }
+            }
+        },
+        "models.TodoLink": {
+            "type": "object",
+            "properties": {
+                "page_id": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "path": {
+                    "type": "string",
+                    "example": "/pages/12"
+                },
+                "position": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Panduan referensi"
+                },
+                "todo_link_id": {
+                    "type": "integer",
+                    "example": 7
+                },
+                "type": {
+                    "type": "string",
+                    "example": "page"
+                },
+                "url": {
+                    "type": "string",
+                    "example": "https://example.com/article"
+                }
+            }
+        },
+        "models.TodoLinkInput": {
+            "type": "object",
+            "properties": {
+                "page_id": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Panduan referensi"
+                },
+                "type": {
+                    "type": "string",
+                    "example": "page"
+                },
+                "url": {
+                    "type": "string",
+                    "example": "https://example.com/article"
                 }
             }
         },
@@ -3278,6 +3391,12 @@ const docTemplate = `{
                 "title": {
                     "type": "string",
                     "example": "Rencana Proyek 2027"
+                },
+                "todo_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 }
             }
         },
@@ -3291,6 +3410,12 @@ const docTemplate = `{
                 "due_at": {
                     "type": "string",
                     "format": "date-time"
+                },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.TodoLinkInput"
+                    }
                 },
                 "parent_todo_id": {
                     "type": "integer"

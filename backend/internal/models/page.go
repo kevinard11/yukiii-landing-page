@@ -9,12 +9,13 @@ var ErrPageNotFound = errors.New("halaman tidak ditemukan")
 
 // Page is a structured document owned by a KevInside user.
 type Page struct {
-	PageID    int64        `json:"page_id" example:"1"`
-	UserID    int64        `json:"user_id" example:"12"`
-	Title     string       `json:"title" example:"Catatan Proyek"`
-	Content   PageDocument `json:"content"`
-	CreatedAt time.Time    `json:"created_at"`
-	UpdatedAt time.Time    `json:"updated_at"`
+	PageID      int64        `json:"page_id" example:"1"`
+	UserID      int64        `json:"user_id" example:"12"`
+	Title       string       `json:"title" example:"Catatan Proyek"`
+	Content     PageDocument `json:"content"`
+	LinkedTodos []LinkedTodo `json:"linked_todos"`
+	CreatedAt   time.Time    `json:"created_at"`
+	UpdatedAt   time.Time    `json:"updated_at"`
 }
 
 // PageDetail includes registered image metadata used by the editor.
