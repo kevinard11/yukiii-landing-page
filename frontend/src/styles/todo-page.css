@@ -40,6 +40,7 @@
 .todo-card:active { cursor: grabbing; }
 .todo-card-dragging { opacity: .42; }
 .todo-card-subtask { margin-left: 8px; border-left: 3px solid #b9c5e8; }
+.todo-card-search-target { border-color: #8294d1; box-shadow: 0 0 0 3px rgba(103,124,191,.14); }
 .todo-card-topline { display: flex; align-items: center; justify-content: space-between; }
 .todo-priority { padding: 4px 7px; border-radius: 3px; background: #eef1f6; color: #738097; font-size: 8px; font-weight: 700; }
 .todo-priority.priority-low { background: #edf4f1; color: #518069; }

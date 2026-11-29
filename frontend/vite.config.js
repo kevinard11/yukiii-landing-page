@@ -16,6 +16,8 @@ const backendApiPaths = [
   '/albums',
   '/user',
   '/notifications',
+  '/trash',
+  '/search',
   '/admin',
   '/password',
   '/reset-password',

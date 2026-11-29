@@ -21,6 +21,11 @@ export async function listPages() {
   return items;
 }
 
+// getRecentPages meminta halaman pertama yang otomatis diurutkan berdasarkan updated_at terbaru.
+export function getRecentPages(limit = 5) {
+  return requestJson(`/pages?limit=${limit}&offset=0`);
+}
+
 // getPage mengambil satu dokumen beserta metadata gambar dan task yang terhubung.
 export function getPage(pageID) {
   return requestJson(`/pages/${pageID}`);

@@ -1,12 +1,13 @@
 <script setup>
 // onMounted memuat board dari backend saat user membuka halaman To-Do.
-import { computed, onMounted, reactive, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 import { createTodo, deleteTodo, listTodos, updateTodo } from "../services/todoService.js";
 import { listPages } from "../services/pageService.js";
 
 const router = useRouter();
+const route = useRoute();
 const todos = ref([]);
 const pageOptions = ref([]);
 const loading = ref(true);
@@ -20,6 +21,9 @@ const dialogOpen = ref(false);
 const editingTodoId = ref(null);
 const pageRelationSearch = ref("");
 const linksTouched = ref(false);
+
+// Isi kolom filter dari hasil pencarian global saat halaman To-Do dibuka lewat hasil pencarian.
+watch(() => route.query.q, (value) => { searchText.value = typeof value === "string" ? value : ""; }, { immediate: true });
 
 // Form memuat field yang didukung API CreateTodo dan UpdateTodo.
 const form = reactive({
@@ -340,7 +344,7 @@ onMounted(() => {
             v-for="todo in filteredTodos.filter((item) => item.status === column.status)"
             :key="todo.todo_id"
             class="todo-card"
-            :class="{ 'todo-card-subtask': todo.parent_todo_id, 'todo-card-dragging': draggedTodoId === todo.todo_id }"
+            :class="{ 'todo-card-subtask': todo.parent_todo_id, 'todo-card-dragging': draggedTodoId === todo.todo_id, 'todo-card-search-target': Number(route.query.todoId) === todo.todo_id }"
             draggable="true"
             @dragstart="draggedTodoId = todo.todo_id"
             @dragend="draggedTodoId = null"
