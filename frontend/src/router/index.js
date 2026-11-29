@@ -8,11 +8,13 @@ import FeaturesPage from "../pages/FeaturesPage.vue";
 import LoginPage from "../pages/LoginPage.vue";
 import SignupPage from "../pages/SignupPage.vue";
 import DashboardPage from "../pages/DashboardPage.vue";
+import HealthcheckPage from "../pages/HealthcheckPage.vue";
 import TodoPage from "../pages/TodoPage.vue";
 import PagesPage from "../pages/PagesPage.vue";
 import AlbumPage from "../pages/AlbumPage.vue";
 import AdminSettingsPage from "../pages/AdminSettingsPage.vue";
 import UserProfilePage from "../pages/UserProfilePage.vue";
+import TrashPage from "../pages/TrashPage.vue";
 import AuthenticatedLayout from "../layouts/AuthenticatedLayout.vue";
 import { authSession, authSessionReady, isAuthenticated, restoreAuthSession } from "../stores/authSession.js";
 
@@ -56,8 +58,10 @@ const routes = [
     meta: { requiresAuth: true },
     children: [
       { path: "", name: "dashboard", component: DashboardPage, meta: { title: "Home — KevInside" } },
+      { path: "healthcheck", name: "dashboard-healthcheck", component: HealthcheckPage, meta: { title: "Healthcheck — KevInside", requiresAdmin: true } },
       { path: "todo", name: "dashboard-todo", component: TodoPage, meta: { title: "To-Do — KevInside" } },
       { path: "pages", name: "dashboard-pages", component: PagesPage, meta: { title: "Pages — KevInside" } },
+      { path: "trash", name: "dashboard-trash", component: TrashPage, meta: { title: "Trash — KevInside" } },
       { path: "album", name: "dashboard-album", component: AlbumPage, meta: { title: "Album — KevInside" } },
       { path: "profile", name: "dashboard-profile", component: UserProfilePage, meta: { title: "Profil saya — KevInside" } },
       { path: "settings", name: "dashboard-settings", component: AdminSettingsPage, meta: { title: "Settings — KevInside", requiresAdmin: true } },

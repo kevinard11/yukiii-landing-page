@@ -217,6 +217,71 @@ definitions:
         example: Siapkan environment development
         type: string
     type: object
+  models.DeletedPage:
+    properties:
+      deleted_at:
+        type: string
+      page_id:
+        type: integer
+      title:
+        type: string
+    type: object
+  models.DeletedPageList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/models.DeletedPage'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  models.DeletedTodo:
+    properties:
+      deleted_at:
+        type: string
+      description:
+        type: string
+      parent_todo_id:
+        type: integer
+      priority:
+        $ref: '#/definitions/models.TodoPriority'
+      status:
+        $ref: '#/definitions/models.TodoStatus'
+      title:
+        type: string
+      todo_id:
+        type: integer
+    type: object
+  models.DeletedTodoList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/models.DeletedTodo'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  models.GlobalSearchResponse:
+    properties:
+      pages:
+        items:
+          $ref: '#/definitions/models.SearchPageResult'
+        type: array
+      query:
+        type: string
+      todos:
+        items:
+          $ref: '#/definitions/models.SearchTodoResult'
+        type: array
+    type: object
   models.LinkedTodo:
     properties:
       path:
@@ -534,6 +599,40 @@ definitions:
         type: string
       role_name:
         type: string
+    type: object
+  models.SearchPageResult:
+    properties:
+      linked_todos:
+        items:
+          $ref: '#/definitions/models.LinkedTodo'
+        type: array
+      page_id:
+        type: integer
+      path:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  models.SearchTodoResult:
+    properties:
+      description:
+        type: string
+      links:
+        items:
+          $ref: '#/definitions/models.TodoLink'
+        type: array
+      path:
+        type: string
+      priority:
+        $ref: '#/definitions/models.TodoPriority'
+      status:
+        $ref: '#/definitions/models.TodoStatus'
+      title:
+        type: string
+      todo_id:
+        type: integer
     type: object
   models.ServiceHealth:
     properties:
@@ -2002,6 +2101,40 @@ paths:
       summary: Request password reset
       tags:
       - Passwords
+  /search:
+    get:
+      description: Searches the authenticated user's active To-Dos and Pages, including
+        linked Pages and URLs.
+      parameters:
+      - description: Search term (2-100 characters)
+        in: query
+        name: q
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.GlobalSearchResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Search To-Dos and Pages
+      tags:
+      - Search
   /session:
     get:
       description: Returns the user and role associated with the HttpOnly session
@@ -2306,6 +2439,128 @@ paths:
       summary: Update a to-do
       tags:
       - To-Do
+  /trash/pages:
+    get:
+      parameters:
+      - description: Page size (1-100; default 50)
+        in: query
+        name: limit
+        type: integer
+      - description: Number of items to skip
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.DeletedPageList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List deleted Pages
+      tags:
+      - Trash
+  /trash/pages/{page_id}/restore:
+    post:
+      parameters:
+      - description: Page ID
+        in: path
+        name: page_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Restore a deleted Page
+      tags:
+      - Trash
+  /trash/todos:
+    get:
+      parameters:
+      - description: Page size (1-100; default 50)
+        in: query
+        name: limit
+        type: integer
+      - description: Number of items to skip
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.DeletedTodoList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List deleted To-Dos
+      tags:
+      - Trash
+  /trash/todos/{todo_id}/restore:
+    post:
+      parameters:
+      - description: To-Do ID
+        in: path
+        name: todo_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Restore a deleted To-Do
+      tags:
+      - Trash
   /user:
     get:
       description: Returns all user accounts and their profile information.

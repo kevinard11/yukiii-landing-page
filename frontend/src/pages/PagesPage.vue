@@ -1,7 +1,7 @@
 <script setup>
 // onMounted memuat daftar dokumen dan task yang dapat ditautkan ke halaman.
-import { computed, nextTick, onMounted, reactive, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 import { listTodos } from "../services/todoService.js";
 import {
@@ -16,6 +16,7 @@ import {
 } from "../services/pageService.js";
 
 const router = useRouter();
+const route = useRoute();
 const pages = ref([]);
 const todoOptions = ref([]);
 const selectedPageID = ref(null);
@@ -34,6 +35,17 @@ const todoRelationSearch = ref("");
 const editingPageID = ref(null);
 const detailRequestVersion = ref(0);
 const nextBlockKey = ref(1);
+
+// Isi filter lokal dan siapkan ID halaman yang dipilih dari hasil pencarian global.
+watch(() => route.query.q, (value) => { searchText.value = typeof value === "string" ? value : ""; }, { immediate: true });
+
+// Pilih ulang dokumen saat hasil pencarian membuka Pages yang lain tanpa mengganti route utama.
+watch(() => route.query.pageId, (value) => {
+  const requestedPageID = Number(value);
+  if (requestedPageID > 0 && pages.value.some((page) => page.page_id === requestedPageID)) {
+    void selectPage(requestedPageID);
+  }
+});
 
 // Form represents a versioned block document that the backend validates before saving.
 const form = reactive({ title: "", todoIDs: [], blocks: [] });
@@ -428,7 +440,8 @@ async function removeImage(image) {
 
 // onMounted memuat dokumen dan task referensi secara paralel.
 onMounted(() => {
-  loadPages();
+  const requestedPageID = Number(route.query.pageId) || null;
+  loadPages(requestedPageID);
   loadTodoOptions();
 });
 </script>

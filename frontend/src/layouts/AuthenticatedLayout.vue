@@ -2,6 +2,8 @@
 // Sidebar menyimpan state terbuka atau ringkas untuk tampilan menu setelah login.
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
+import GlobalSearch from "../components/GlobalSearch.vue";
+import NotificationBell from "../components/NotificationBell.vue";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 import { logoutSession } from "../services/authService.js";
 
@@ -15,10 +17,14 @@ const isAdmin = computed(() => authSession.user?.role?.role_name === "admin");
 const menuItems = computed(() => {
   const items = [
     { label: "Home", route: "/dashboard", icon: "⌂" },
+  ];
+  if (isAdmin.value) items.push({ label: "Healthcheck", route: "/dashboard/healthcheck", icon: "◉" });
+  items.push(
     { label: "To-Do", route: "/dashboard/todo", icon: "✓" },
     { label: "Pages", route: "/dashboard/pages", icon: "▤" },
+    { label: "Trash", route: "/dashboard/trash", icon: "♲" },
     { label: "Album", route: "/dashboard/album", icon: "▧" },
-  ];
+  );
   if (isAdmin.value) items.push({ label: "Settings", route: "/dashboard/settings", icon: "⚙" });
   return items;
 });
@@ -93,6 +99,11 @@ async function logout() {
     </aside>
 
     <div class="authenticated-main">
+      <header class="authenticated-topbar">
+        <GlobalSearch />
+        <span class="authenticated-topbar-user">Masuk sebagai <strong>{{ authSession.user?.username || "User" }}</strong></span>
+        <NotificationBell />
+      </header>
       <RouterView />
       <footer class="authenticated-footer">
         <div class="authenticated-footer-main">
