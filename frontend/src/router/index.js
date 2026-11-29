@@ -8,11 +8,36 @@ import FeaturesPage from "../pages/FeaturesPage.vue";
 
 // Daftar route memisahkan setiap halaman supaya navigasi tidak bergantung pada anchor satu halaman.
 const routes = [
-  { path: "/", name: "home", component: HomePage, meta: { title: "KevInside — Ruang untuk hal penting" } },
-  { path: "/profile", name: "profile", component: ProfilePage, meta: { title: "Profile — KevInside" } },
-  { path: "/projects", name: "projects", component: ProjectsPage, meta: { title: "Project — KevInside" } },
-  { path: "/portfolio", name: "portfolio", component: PortfolioPage, meta: { title: "Portofolio — KevInside" } },
-  { path: "/features", name: "features", component: FeaturesPage, meta: { title: "Feature — KevInside" } },
+  {
+    path: "/",
+    name: "home",
+    component: HomePage,
+    meta: { title: "KevInside — Ruang Kevin" },
+  },
+  {
+    path: "/profile",
+    name: "profile",
+    component: ProfilePage,
+    meta: { title: "Profile — KevInside" },
+  },
+  {
+    path: "/projects",
+    name: "projects",
+    component: ProjectsPage,
+    meta: { title: "Project — KevInside" },
+  },
+  {
+    path: "/portfolio",
+    name: "portfolio",
+    component: PortfolioPage,
+    meta: { title: "Portofolio — KevInside" },
+  },
+  {
+    path: "/features",
+    name: "features",
+    component: FeaturesPage,
+    meta: { title: "Feature — KevInside" },
+  },
   { path: "/:pathMatch(.*)*", redirect: { name: "home" } },
 ];
 

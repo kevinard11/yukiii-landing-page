@@ -8,7 +8,7 @@ import BrandMark from "./BrandMark.vue";
     <div class="content-width footer-main">
       <div class="footer-brand-column">
         <BrandMark footer brand-name="Yukiii" />
-        <p>Ruang untuk merencanakan, mencatat, dan menyimpan hal yang berarti.</p>
+        <p>Ruang mengembangkan ide</p>
       </div>
       <div class="footer-column">
         <span class="footer-heading">ABOUT</span>
@@ -25,7 +25,7 @@ import BrandMark from "./BrandMark.vue";
       </div>
       <div class="footer-note">
         <span class="footer-sparkle">✳</span>
-        <p>Dirancang untuk membantu Anda memberi ruang pada hal-hal yang penting.</p>
+        <p>Dirancang untuk membantu memberi ruang pada hal-hal yang penting.</p>
       </div>
     </div>
     <div class="content-width footer-bottom">
