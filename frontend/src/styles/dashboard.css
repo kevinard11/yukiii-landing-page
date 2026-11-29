@@ -1,5 +1,6 @@
 /* Dashboard awal menampilkan identitas user dan hasil healthcheck service. */
 .dashboard-page { min-height: 65vh; padding-bottom: 90px; background: #f8f9fc; }
+.dashboard-page-empty { min-height: 100vh; padding: 0; }
 .dashboard-welcome { position: relative; display: flex; min-height: 305px; align-items: center; justify-content: space-between; overflow: hidden; padding: 52px clamp(28px, 6vw, 78px); background: linear-gradient(112deg, #f0f2fc, #e4ebfa 58%, #dfe8f5); }
 .dashboard-welcome > div:first-child { position: relative; z-index: 1; max-width: 610px; }
 .dashboard-eyebrow { display: flex; align-items: center; gap: 9px; margin: 0 0 13px; color: #7180b9; font-size: 9px; font-weight: 740; letter-spacing: .16em; }
@@ -22,6 +23,7 @@
 .health-card { display: flex; min-height: 145px; align-items: flex-start; gap: 15px; padding: 21px; border: 1px solid #e5e9f1; border-radius: 4px; background: #fff; box-shadow: 0 5px 15px rgba(33,52,91,.035); }
 .health-card-icon { display: grid; width: 43px; height: 43px; flex: 0 0 auto; place-items: center; border-radius: 10px; font-size: 14px; font-weight: 750; }
 .frontend-health-icon { background: #e9edff; color: #536ad0; }.backend-health-icon { background: #e7f4ee; color: #3f8a65; font-size: 13px; }
+.minio-health-icon { background: #fff0e8; color: #bf633a; font-size: 12px; }.wazuh-health-icon { background: #f1eafa; color: #7950a8; }
 .health-card-content { min-width: 0; flex: 1; }
 .health-card-label { margin: 0 0 6px; color: #8b96a9; font-size: 8px; font-weight: 740; letter-spacing: .14em; }
 .health-card-content h3 { margin: 0; color: #283750; font-size: 17px; font-weight: 650; letter-spacing: -.025em; }
@@ -30,12 +32,6 @@
 .health-status-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .health-status-pill.is-online { background: #edf8f1; color: #388158; }.health-status-pill.is-offline { background: #fff0ef; color: #b24f49; }.health-status-pill.is-checking { background: #fff7e8; color: #a2772e; }
 .health-check-time { margin: 11px 0 0; color: #939daf; font-size: 9px; text-align: right; }
-.dashboard-next-step { display: flex; align-items: center; gap: 18px; margin-top: 55px; padding: 24px; border: 1px solid #e5e9f1; background: #fff; }
-.next-step-mark { display: grid; width: 45px; height: 45px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #f0edfc; color: #8471c5; font-size: 18px; }
-.dashboard-next-step .dashboard-eyebrow { margin-bottom: 6px; }
-.dashboard-next-step h2 { margin: 0; color: #2b3951; font-size: 18px; font-weight: 630; letter-spacing: -.03em; }
-.dashboard-next-step p:last-child { margin: 7px 0 0; color: #748198; font-size: 10px; line-height: 1.7; }
-
 @media (max-width: 760px) {
   .dashboard-welcome { min-height: 285px; padding: 38px 25px; }
   .dashboard-welcome-art { position: absolute; right: -74px; bottom: -28px; width: 180px; height: 170px; opacity: .38; }
@@ -45,5 +41,4 @@
   .health-card-grid { grid-template-columns: 1fr; }
   .health-card { min-height: 125px; padding: 17px; }
   .health-status-pill { margin-left: 0; }
-  .dashboard-next-step { align-items: flex-start; margin-top: 38px; padding: 18px; }
 }

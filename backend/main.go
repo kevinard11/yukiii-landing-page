@@ -11,6 +11,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -66,6 +67,16 @@ func main() {
 	}
 
 	userRepository := repository.NewUserRepository(dbPool)
+	serviceHealth := business.NewServiceHealthService(map[string]business.HealthCheckFunc{
+		"minio": func(ctx context.Context) error {
+			if albumObjectStore == nil {
+				return errors.New("MinIO client belum tersedia")
+			}
+			return albumObjectStore.CheckBucket(ctx)
+		},
+		"wazuh": business.TCPHealthCheck(wazuhHealthcheckAddress()),
+	})
+	serviceHealthHandler := api.NewServiceHealthHandler(serviceHealth)
 	userService := business.NewUserService(userRepository)
 	userHandler := api.NewUserHandler(userService)
 	loginSecurityRepository := repository.NewLoginSecurityRepository(dbPool)
@@ -130,6 +141,8 @@ func main() {
 	apiMux := http.NewServeMux()
 
 	apiMux.HandleFunc("GET /api/health", api.Health)
+	apiMux.HandleFunc("GET /api/health/minio", serviceHealthHandler.MinIO)
+	apiMux.HandleFunc("GET /api/health/wazuh", serviceHealthHandler.Wazuh)
 	apiMux.HandleFunc("GET /user", userHandler.GetAllUser)
 	apiMux.HandleFunc("POST /albums", albumHandler.CreateAlbum)
 	apiMux.HandleFunc("GET /albums", albumHandler.GetAlbums)
@@ -193,6 +206,15 @@ func main() {
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+}
+
+// wazuhHealthcheckAddress memakai alamat yang sama dengan probe health sink Wazuh.
+func wazuhHealthcheckAddress() string {
+	address := strings.TrimSpace(os.Getenv("WAZUH_HEALTHCHECK_ADDRESS"))
+	if address == "" {
+		return "wazuh-syslog:55000"
+	}
+	return address
 }
 
 // wazuhLogSink Menggabungkan log lokal dengan sink Wazuh yang meneruskan log secara asynchronous.

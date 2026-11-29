@@ -59,6 +59,8 @@ clean:
 JWT_SECRET ?= kevinside-local-dev-jwt-secret-change-before-production
 MINIO_BUCKET ?= kevinside
 MINIO_USE_SSL ?= false
+# Backend lokal mengakses port probe Wazuh yang dipublikasikan ke host.
+WAZUH_LOCAL_HEALTHCHECK_ADDRESS ?= 127.0.0.1:55000
 export MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY MINIO_BUCKET MINIO_USE_SSL
 
 # Menjalankan service development lokal tanpa container aplikasi.
@@ -139,7 +141,7 @@ dev-app-logs:
 # Membangun lalu menjalankan backend lokal di background.
 backend-start:
 	@if [ -f .env ]; then set -a; . ./.env; set +a; fi; \
-	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED=false ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
+	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED=false WAZUH_HEALTHCHECK_ADDRESS="$(WAZUH_LOCAL_HEALTHCHECK_ADDRESS)" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
 
 # Menghentikan backend lokal milik project ini.
 backend-stop:

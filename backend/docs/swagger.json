@@ -778,6 +778,80 @@
                 }
             }
         },
+        "/api/health/minio": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Checks configured MinIO connectivity and bucket access. Admin only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Health check MinIO",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.ServiceHealth"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/health/wazuh": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Checks TCP connectivity to the configured Wazuh probe address. Admin only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Health check Wazuh",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.ServiceHealth"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/login": {
             "post": {
                 "description": "Authenticate with exactly one of identifier, username, or email. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.",
@@ -3059,6 +3133,27 @@
                 },
                 "role_name": {
                     "type": "string"
+                }
+            }
+        },
+        "models.ServiceHealth": {
+            "type": "object",
+            "properties": {
+                "checked_at": {
+                    "type": "string",
+                    "example": "2026-11-29T12:00:00Z"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Service berjalan"
+                },
+                "service": {
+                    "type": "string",
+                    "example": "minio"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ok"
                 }
             }
         },
