@@ -15,7 +15,7 @@ import { nextSteps, projects } from "../data/projectsContent.js";
     />
 
     <section class="content-width project-overview" aria-label="Ringkasan project">
-      <span><b>04</b> PROJECTS</span>
+      <span><b>03</b> PROJECTS</span>
       <span><b>01</b> PROTOTYPE</span>
       <span><b>05+</b> TECHNOLOGIES</span>
       <p>Dipelajari dengan praktik. Dibangun untuk menyelesaikan masalah nyata.</p>

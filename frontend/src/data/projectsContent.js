@@ -2,18 +2,6 @@
 export const projects = [
   {
     number: "01",
-    name: "OPIMS",
-    category: "BACKEND APPLICATION",
-    title: "Backend aplikasi kebun sawit",
-    description: "Mengembangkan backend untuk aplikasi OPIMS yang digunakan pada konteks operasional kebun sawit.",
-    contribution: "Backend development",
-    technologies: ["Java", "Backend", "Application"],
-    visual: "project-opims",
-    symbol: "OP",
-    status: "Pengembangan",
-  },
-  {
-    number: "02",
     name: "Yukiii Dwi Trail",
     category: "PROTOTYPE · DIGITAL TWIN",
     title: "Digital twin simpang Dago",
@@ -25,7 +13,7 @@ export const projects = [
     status: "Prototype",
   },
   {
-    number: "03",
+    number: "02",
     name: "Yukiii Smartest",
     category: "SOURCE CODE ANALYSIS",
     title: "Pengukuran arsitektur microservice",
@@ -37,7 +25,7 @@ export const projects = [
     status: "Tool analisis",
   },
   {
-    number: "04",
+    number: "03",
     name: "Yukiii Landing Page",
     category: "PERSONAL PLATFORM",
     title: "KevInside — ruang digital personal",
