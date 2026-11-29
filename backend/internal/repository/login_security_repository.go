@@ -136,9 +136,9 @@ func (r *LoginSecurityRepository) RecordSuccessfulLogin(ctx context.Context, use
 	var lockExpiresAt *time.Time
 	var username string
 	if err := tx.QueryRow(ctx, `
-		SELECT security.is_locked, security.lock_expires_at, user.username
+		SELECT security.is_locked, security.lock_expires_at, account_user.username
 		FROM public.user_login_security security
-		JOIN public."user" user ON user.user_id = security.user_id
+		JOIN public."user" AS account_user ON account_user.user_id = security.user_id
 		WHERE security.user_id = $1 FOR UPDATE OF security
 	`, userID).Scan(&isLocked, &lockExpiresAt, &username); err != nil {
 		return fmt.Errorf("read account lock state: %w", err)

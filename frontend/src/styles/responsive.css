@@ -90,7 +90,8 @@
   .footer-brand-column { grid-column: 1 / -1; }
   .footer-brand-column > p { max-width: 310px; }
   .footer-bottom { min-height: 43px; font-size: 8px; }
-  .login-modal { padding: 32px 25px 25px; }
+  .main-nav > a.login-button { height: 39px; min-height: 39px; }
+  .signed-in-name { min-height: 36px; align-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

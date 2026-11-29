@@ -13,19 +13,3 @@
 .footer-note p { max-width: 195px; margin: 2px 0 0; color: #748097; font-size: 11px; line-height: 1.7; }
 .footer-bottom { display: flex; min-height: 47px; align-items: center; justify-content: space-between; border-top: 1px solid #e0e5ed; color: #8a95a6; font-size: 9px; }
 .footer-bottom b { padding-left: 4px; color: #697ad5; }
-
-/* Modal login menunjukkan rancangan form sebelum autentikasi frontend diimplementasikan. */
-.modal-backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 24px; background: rgba(15, 26, 48, .48); backdrop-filter: blur(6px); }
-.login-modal { position: relative; width: min(100%, 430px); padding: 37px 39px 30px; border: 1px solid rgba(255,255,255,.8); border-radius: 7px; background: white; box-shadow: 0 24px 80px rgba(16, 31, 61, .26); }
-.modal-close { position: absolute; top: 13px; right: 15px; width: 34px; height: 34px; border: 0; background: transparent; color: #65728a; cursor: pointer; font-size: 25px; }
-.modal-mark { display: grid; width: 38px; height: 38px; place-items: center; margin-bottom: 22px; border-radius: 9px; background: linear-gradient(140deg, #586fd8, #8e7bdd); color: #fff; font-size: 18px; font-weight: 750; }
-.login-modal .eyebrow { margin-bottom: 9px; color: #64739a; font-size: 9px; }
-.login-modal h2 { margin: 0; color: #1a2942; font-size: 29px; font-weight: 620; letter-spacing: -.055em; }
-.modal-description { margin: 11px 0 22px; color: #748198; font-size: 11px; line-height: 1.7; }
-.login-modal label { display: block; margin: 14px 0 7px; color: #47566f; font-size: 10px; font-weight: 650; }
-.login-modal input { width: 100%; height: 42px; padding: 0 12px; border: 1px solid #d9deea; border-radius: 3px; color: var(--ink); font-size: 12px; }
-.login-modal input::placeholder { color: #a3adbc; }
-.modal-submit { width: 100%; margin-top: 22px; }
-.modal-submit:disabled { border-color: #aab6d8; background: #aab6d8; cursor: not-allowed; }
-.modal-footnote { margin: 17px 0 0; color: #7d899d; text-align: center; font-size: 10px; }
-.modal-footnote a { color: var(--blue); font-weight: 650; }

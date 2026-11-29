@@ -1,11 +1,12 @@
 <script setup>
-// ref mengelola menu mobile, sedangkan daftar link menjadi satu sumber konfigurasi navigasi.
+// ref mengelola menu mobile; authSession membuat label header mengikuti status login.
 import { ref } from "vue";
+import { useRouter } from "vue-router";
 import BrandMark from "./BrandMark.vue";
-
-const emit = defineEmits(["login-requested"]);
+import { authSession, clearAuthSession, isAuthenticated } from "../stores/authSession.js";
 
 const menuOpen = ref(false);
+const router = useRouter();
 const navigationItems = [
   { label: "Home", route: "/" },
   { label: "Profile", route: "/profile" },
@@ -19,10 +20,12 @@ function closeMenu() {
   menuOpen.value = false;
 }
 
-// Kirim event ke App.vue supaya shell dapat menampilkan modal login bersama.
-function requestLogin() {
+// Logout menghapus token sesi di storage dan mengembalikan header ke status publik.
+function logout() {
   closeMenu();
-  emit("login-requested");
+  clearAuthSession();
+  // Kembali ke landing page publik agar user tidak tertahan di dashboard setelah logout.
+  router.push("/");
 }
 </script>
 
@@ -43,7 +46,11 @@ function requestLogin() {
         <span></span>
       </button>
 
-      <nav class="main-nav" :class="{ 'is-open': menuOpen }" aria-label="Navigasi utama">
+      <nav
+        class="main-nav"
+        :class="{ 'is-open': menuOpen }"
+        aria-label="Navigasi utama"
+      >
         <RouterLink
           v-for="item in navigationItems"
           :key="item.route"
@@ -52,9 +59,13 @@ function requestLogin() {
         >
           {{ item.label }}
         </RouterLink>
-        <button class="login-button" type="button" @click="requestLogin">
-          Login <span aria-hidden="true">↗</span>
-        </button>
+        <template v-if="!isAuthenticated">
+          <RouterLink class="login-button" to="/login" @click="closeMenu">Login <span aria-hidden="true">↗</span></RouterLink>
+        </template>
+        <template v-else>
+          <span class="signed-in-name">{{ authSession.user?.username }}</span>
+          <button class="login-button" type="button" @click="logout">Logout</button>
+        </template>
       </nav>
     </div>
   </header>

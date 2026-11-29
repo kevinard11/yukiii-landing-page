@@ -1,0 +1,37 @@
+/* Halaman auth menjaga fokus pada form tanpa mengubah desain landing page publik. */
+.auth-page { display: grid; min-height: calc(100vh - 76px - 225px); place-items: center; padding: 62px 24px 78px; background: linear-gradient(135deg, #f7f8fc, #edf1fb); }
+.auth-card { width: min(100%, 470px); padding: 39px 42px 32px; border: 1px solid rgba(255,255,255,.9); border-radius: 6px; background: rgba(255,255,255,.94); box-shadow: 0 20px 60px rgba(31, 49, 89, .1); }
+.auth-card-signup { width: min(100%, 510px); }
+.auth-brand-link { display: inline-flex; margin-bottom: 32px; }
+.auth-brand-link .brand { min-width: 0; }
+.auth-eyebrow { margin: 0 0 9px; color: #6779ca; font-size: 9px; font-weight: 740; letter-spacing: .15em; }
+.auth-card h1 { margin: 0; color: #192943; font-size: clamp(31px, 5vw, 43px); font-weight: 590; letter-spacing: -.06em; }
+.auth-description { margin: 11px 0 24px; color: #6d7a90; font-size: 12px; line-height: 1.75; }
+.auth-form { display: grid; }
+.identity-choice { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; padding: 0; border: 0; }
+.identity-choice legend { width: 100%; margin-bottom: 9px; color: #4e5d75; font-size: 10px; font-weight: 650; }
+.identity-choice label { display: flex; min-height: 35px; align-items: center; gap: 7px; padding: 0 11px; border: 1px solid #e1e5ee; border-radius: 3px; color: #78849a; cursor: pointer; font-size: 10px; }
+.identity-choice label.selected { border-color: #96a4df; background: #f3f5ff; color: #4057b7; }
+.identity-choice input { accent-color: #536bd3; }
+.auth-field-label { margin: 14px 0 7px; color: #46556e; font-size: 10px; font-weight: 650; }
+.auth-input { width: 100%; min-height: 43px; padding: 0 12px; border: 1px solid #dce1eb; border-radius: 3px; background: #fff; color: #27364f; font-size: 12px; }
+.auth-input::placeholder { color: #a1aabb; }
+.auth-input:focus { border-color: #8495db; outline: 3px solid rgba(132,149,219,.16); }
+.auth-submit { width: 100%; min-height: 46px; justify-content: space-between; margin-top: 24px; }
+.auth-submit:disabled { opacity: .68; cursor: wait; }
+.auth-switch { margin: 20px 0 0; color: #78849a; text-align: center; font-size: 10px; }
+.auth-switch a { color: #4259bd; font-weight: 700; }
+.auth-error, .auth-success { margin: 0 0 16px; padding: 11px 12px; border-radius: 3px; font-size: 11px; line-height: 1.6; }
+.auth-error { border: 1px solid #f1cfce; background: #fff6f5; color: #a5413d; }
+.auth-success { border: 1px solid #cce5d7; background: #f2fbf6; color: #35724d; }
+.password-guidance { margin: 7px 0 1px; color: #8b96a8; font-size: 9px; line-height: 1.5; }
+.password-guidance-valid { color: #39805a; }
+
+@media (max-width: 540px) {
+  .auth-page { min-height: calc(100vh - 70px); padding: 35px 16px; }
+  .auth-card { padding: 28px 23px 25px; }
+  .auth-brand-link { margin-bottom: 25px; }
+}
+
+/* Print bukan target halaman login/signup; sembunyikan konten auth pada hasil cetak CV. */
+@media print { .auth-page { display: none; } }
