@@ -1,6 +1,6 @@
 <script setup>
 // onMounted memuat daftar dokumen dan task yang dapat ditautkan ke halaman.
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 import { listTodos } from "../services/todoService.js";
@@ -24,7 +24,6 @@ const imageURLs = ref({});
 const loadingPages = ref(true);
 const loadingDetail = ref(false);
 const saving = ref(false);
-const uploadingImage = ref(false);
 const deletingImageID = ref(null);
 const searchText = ref("");
 const errorMessage = ref("");
@@ -33,12 +32,16 @@ const editorOpen = ref(false);
 const libraryCollapsed = ref(false);
 const todoRelationSearch = ref("");
 const editingPageID = ref(null);
-const imageAltText = ref("");
 const detailRequestVersion = ref(0);
 const nextBlockKey = ref(1);
 
 // Form represents a versioned block document that the backend validates before saving.
 const form = reactive({ title: "", todoIDs: [], blocks: [] });
+// Batas editor disamakan dengan validasi Pages API agar payload tidak ditolak saat disimpan.
+const MAX_PAGE_BLOCKS = 500;
+const MAX_LIST_ITEMS = 500;
+const MAX_TABLE_ROWS = 100;
+const MAX_TABLE_COLUMNS = 30;
 
 const filteredPages = computed(() => {
   const query = searchText.value.trim().toLocaleLowerCase("id-ID");
@@ -168,17 +171,28 @@ function formatDate(value) {
   return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
-// makeEditorBlock menormalisasi bentuk blok API ke field form yang mudah diedit.
+// makeEditorBlock menormalisasi payload API menjadi data editor yang tetap berbentuk array.
 function makeEditorBlock(block = { type: "paragraph", data: { text: "" } }) {
   const data = block.data || {};
+  const listItems = Array.isArray(data.items) && data.items.length ? [...data.items] : [""];
+  const rows = Array.isArray(data.rows) && data.rows.length
+    ? data.rows.map((row) => [...row])
+    : [["Kolom 1", "Kolom 2"], ["", ""]];
+  const columnCount = Math.max(1, ...rows.map((row) => row.length));
+
+  // Samakan jumlah kolom setiap baris supaya tabel dapat diedit seperti grid sungguhan.
+  for (const row of rows) {
+    while (row.length < columnCount) row.push("");
+  }
+
   return {
     key: nextBlockKey.value++,
     type: block.type,
     text: data.text || "",
     level: data.level || 2,
     variant: data.variant || "info",
-    itemsText: Array.isArray(data.items) ? data.items.join("\n") : "",
-    rowsText: Array.isArray(data.rows) ? data.rows.map((row) => row.join(" | ")).join("\n") : "",
+    items: listItems,
+    rows,
     imageID: data.image_id || null,
     altText: data.alt_text || "",
     pendingFile: null,
@@ -198,10 +212,69 @@ function openEditor(page = null) {
 
 // addBlock menambahkan tipe blok yang dipilih pengguna ke posisi akhir dokumen.
 function addBlock(type) {
+  if (form.blocks.length >= MAX_PAGE_BLOCKS) return;
   const block = makeEditorBlock({ type, data: {} });
   if (type === "heading") block.level = 2;
   if (type === "callout") block.variant = "info";
   form.blocks.push(block);
+}
+
+// insertListItem menambah item berikutnya dengan Enter dan langsung memindahkan fokus ke item baru.
+async function insertListItem(block, index, event) {
+  if (block.items.length >= MAX_LIST_ITEMS) return;
+  block.items.splice(index + 1, 0, "");
+  await nextTick();
+  event.target.closest(".pages-editable-list")?.querySelector(`[data-list-index="${index + 1}"]`)?.focus();
+}
+
+// removeListItem menghapus baris daftar tanpa membiarkan editor kehilangan input terakhirnya.
+function removeListItem(block, index) {
+  if (block.items.length === 1) {
+    block.items[0] = "";
+    return;
+  }
+  block.items.splice(index, 1);
+}
+
+// addTableRow membuat baris kosong dengan jumlah kolom yang sama dengan header tabel.
+function addTableRow(block) {
+  if (block.rows.length >= MAX_TABLE_ROWS) return false;
+  block.rows.push(Array(block.rows[0]?.length || 1).fill(""));
+  return true;
+}
+
+// addTableColumn menambahkan sel kosong di setiap baris agar bentuk grid tetap konsisten.
+function addTableColumn(block) {
+  if ((block.rows[0]?.length || 0) >= MAX_TABLE_COLUMNS) return;
+  block.rows.forEach((row) => row.push(""));
+}
+
+// removeTableRow menghapus baris isi terakhir dan menjaga baris header tetap ada.
+function removeTableRow(block) {
+  if (block.rows.length > 2) block.rows.pop();
+}
+
+// removeTableColumn menghapus kolom terakhir tanpa membuat tabel kehilangan seluruh kolom.
+function removeTableColumn(block) {
+  if ((block.rows[0]?.length || 0) > 1) block.rows.forEach((row) => row.pop());
+}
+
+// focusNextTableCell memindahkan Enter ke sel berikutnya dan menambah baris bila di sel terakhir.
+async function focusNextTableCell(block, rowIndex, columnIndex, event) {
+  let nextRow = rowIndex;
+  let nextColumn = columnIndex + 1;
+  const columnCount = block.rows[0]?.length || 1;
+
+  if (nextColumn >= columnCount) {
+    nextColumn = 0;
+    nextRow += 1;
+  }
+  if (nextRow >= block.rows.length && !addTableRow(block)) return;
+
+  await nextTick();
+  event.target.closest(".pages-table-editor")
+    ?.querySelector(`[data-table-cell="${nextRow}-${nextColumn}"]`)
+    ?.focus();
 }
 
 // selectImageForBlock keeps the selected file in the editor until the page has an API ID.
@@ -251,17 +324,12 @@ function serializeBlocks() {
       case "ordered_list":
         return {
           type: block.type,
-          data: { items: block.itemsText.split("\n").map((item) => item.trim()).filter(Boolean) },
+          data: { items: block.items.map((item) => item.trim()).filter(Boolean) },
         };
       case "table":
         return {
           type: "table",
-          data: {
-            rows: block.rowsText
-              .split("\n")
-              .filter((row) => row.trim())
-              .map((row) => row.split("|").map((cell) => cell.trim())),
-          },
+          data: { rows: block.rows.map((row) => row.map((cell) => cell.trim())) },
         };
       case "image":
         // File baru diunggah setelah halaman tersimpan dan hanya ID-nya masuk ke JSON API.
@@ -337,47 +405,20 @@ async function removeSelectedPage() {
   }
 }
 
-// uploadImage membatasi ukuran file di browser lalu menambahkan blok image setelah upload berhasil.
-async function uploadImage(event) {
-  const file = event.target.files?.[0];
-  event.target.value = "";
-  if (!file || !selectedPage.value) return;
-  if (file.size > 1_000_000) {
-    errorMessage.value = "Ukuran gambar maksimal 1 MB.";
-    return;
-  }
-
-  uploadingImage.value = true;
-  errorMessage.value = "";
-  successMessage.value = "";
-  try {
-    const pageID = selectedPage.value.page_id;
-    const uploaded = await uploadPageImage(pageID, file, imageAltText.value.trim());
-    const content = JSON.parse(JSON.stringify(selectedPage.value.content));
-    content.blocks.push({
-      type: "image",
-      data: { image_id: uploaded.image_id, alt_text: uploaded.alt_text },
-    });
-    await updatePage(pageID, { content });
-    imageAltText.value = "";
-    successMessage.value = "Gambar berhasil diunggah.";
-    await loadPages(pageID);
-  } catch (error) {
-    await handleRequestError(error);
-  } finally {
-    uploadingImage.value = false;
-  }
-}
-
-// removeImage meminta API membersihkan object, metadata, dan blok gambarnya secara bersamaan.
+// removeImage menghapus gambar tersimpan melalui API lalu menghapus bloknya dari editor yang terbuka.
 async function removeImage(image) {
-  if (!window.confirm(`Hapus gambar “${image.original_filename}” dari halaman ini?`)) return;
+  const imageName = image.original_filename || `ID ${image.image_id}`;
+  if (!window.confirm(`Hapus gambar “${imageName}” dari halaman ini?`)) return;
   deletingImageID.value = image.image_id;
   errorMessage.value = "";
   try {
-    await deletePageImage(selectedPage.value.page_id, image.image_id);
+    const pageID = editingPageID.value || selectedPage.value?.page_id;
+    if (!pageID) return;
+    await deletePageImage(pageID, image.image_id);
+    const blockIndex = form.blocks.findIndex((block) => block.imageID === image.image_id);
+    if (blockIndex >= 0) form.blocks.splice(blockIndex, 1);
     successMessage.value = "Gambar berhasil dihapus.";
-    await loadPages(selectedPage.value.page_id);
+    await loadPages(pageID);
   } catch (error) {
     await handleRequestError(error);
   } finally {
@@ -468,22 +509,6 @@ onMounted(() => {
           </template>
         </div>
 
-        <section class="page-images-panel" aria-labelledby="page-images-title">
-          <header><div><p class="pages-eyebrow">MEDIA</p><h3 id="page-images-title">Gambar halaman</h3></div></header>
-          <div v-if="selectedPage.images?.length" class="page-image-list">
-            <div v-for="image in selectedPage.images" :key="image.image_id" class="page-image-row">
-              <img v-if="imageURLs[image.image_id]" :src="imageURLs[image.image_id]" :alt="image.alt_text || image.original_filename" />
-              <div v-else class="page-image-thumb-placeholder">▧</div>
-              <div class="page-image-copy"><strong>{{ image.original_filename }}</strong><small>{{ (image.size_bytes / 1000).toFixed(0) }} KB · {{ image.content_type }}</small></div>
-              <button class="pages-delete-button" type="button" :disabled="deletingImageID === image.image_id" @click="removeImage(image)">{{ deletingImageID === image.image_id ? "Menghapus…" : "Hapus" }}</button>
-            </div>
-          </div>
-          <form class="page-image-upload" @submit.prevent>
-            <label class="page-image-alt"><span>Teks alternatif</span><input v-model="imageAltText" maxlength="500" placeholder="Jelaskan isi gambar" /></label>
-            <label class="page-image-file"><input type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.svg,image/jpeg,image/png,image/gif,image/webp,image/svg+xml" :disabled="uploadingImage" @change="uploadImage" /><span>{{ uploadingImage ? "Mengunggah…" : "＋ Unggah gambar" }}</span></label>
-            <small>JPG, PNG, GIF, WebP, atau SVG. Maksimal 1 MB per gambar.</small>
-          </form>
-        </section>
       </article>
     </section>
 
@@ -515,18 +540,57 @@ onMounted(() => {
               <div v-if="block.type === 'heading'" class="pages-block-input"><select v-model="block.level" aria-label="Level heading"><option :value="1">Heading 1</option><option :value="2">Heading 2</option><option :value="3">Heading 3</option></select><input v-model="block.text" placeholder="Judul bagian" /></div>
               <textarea v-else-if="['paragraph', 'quote', 'callout'].includes(block.type)" v-model="block.text" rows="3" :placeholder="block.type === 'quote' ? 'Tulis kutipan' : block.type === 'callout' ? 'Tulis catatan penting' : 'Tulis isi paragraf'"></textarea>
               <label v-if="block.type === 'callout'" class="pages-callout-variant"><span>Gaya catatan</span><select v-model="block.variant"><option value="info">Informasi</option><option value="warning">Peringatan</option><option value="success">Berhasil</option></select></label>
-              <textarea v-else-if="['bullet_list', 'ordered_list'].includes(block.type)" v-model="block.itemsText" rows="4" placeholder="Satu item per baris"></textarea>
-              <textarea v-else-if="block.type === 'table'" v-model="block.rowsText" rows="4" placeholder="Kolom 1 | Kolom 2&#10;Isi 1 | Isi 2"></textarea>
+              <div v-else-if="['bullet_list', 'ordered_list'].includes(block.type)" class="pages-editable-list-wrap">
+                <component :is="block.type === 'ordered_list' ? 'ol' : 'ul'" class="pages-editable-list">
+                  <li v-for="(item, itemIndex) in block.items" :key="itemIndex">
+                    <div class="pages-editable-list-row">
+                      <input
+                        v-model="block.items[itemIndex]"
+                        :data-list-index="itemIndex"
+                        :aria-label="`Item ${itemIndex + 1}`"
+                        placeholder="Tulis item daftar"
+                        @keydown.enter.prevent="insertListItem(block, itemIndex, $event)"
+                      />
+                      <button type="button" :aria-label="`Hapus item ${itemIndex + 1}`" @click="removeListItem(block, itemIndex)">×</button>
+                    </div>
+                  </li>
+                </component>
+                <button class="pages-inline-add-button" type="button" :disabled="block.items.length >= MAX_LIST_ITEMS" @click="block.items.push('')">＋ Tambah item</button>
+              </div>
+              <div v-else-if="block.type === 'table'" class="pages-table-editor">
+                <table class="pages-editable-table">
+                  <tbody>
+                    <tr v-for="(row, rowIndex) in block.rows" :key="rowIndex">
+                      <template v-for="(cell, cellIndex) in row" :key="cellIndex">
+                        <th v-if="rowIndex === 0">
+                          <input v-model="block.rows[rowIndex][cellIndex]" :data-table-cell="`${rowIndex}-${cellIndex}`" :aria-label="`Judul kolom ${cellIndex + 1}`" placeholder="Nama kolom" @keydown.enter.prevent="focusNextTableCell(block, rowIndex, cellIndex, $event)" />
+                        </th>
+                        <td v-else>
+                          <input v-model="block.rows[rowIndex][cellIndex]" :data-table-cell="`${rowIndex}-${cellIndex}`" :aria-label="`Baris ${rowIndex}, kolom ${cellIndex + 1}`" placeholder="Isi sel" @keydown.enter.prevent="focusNextTableCell(block, rowIndex, cellIndex, $event)" />
+                        </td>
+                      </template>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="pages-table-actions">
+                  <button class="pages-inline-add-button" type="button" :disabled="block.rows.length >= MAX_TABLE_ROWS" @click="addTableRow(block)">＋ Baris</button>
+                  <button class="pages-inline-add-button" type="button" :disabled="block.rows[0].length >= MAX_TABLE_COLUMNS" @click="addTableColumn(block)">＋ Kolom</button>
+                  <button class="pages-inline-add-button" type="button" :disabled="block.rows.length <= 2" @click="removeTableRow(block)">− Baris terakhir</button>
+                  <button class="pages-inline-add-button" type="button" :disabled="block.rows[0].length <= 1" @click="removeTableColumn(block)">− Kolom terakhir</button>
+                </div>
+                <small class="pages-editor-hint">Tekan Enter untuk berpindah sel; dari sel terakhir, baris baru akan dibuat.</small>
+              </div>
               <div v-else-if="block.type === 'image'" class="pages-image-block-summary">
                 <template v-if="block.pendingFile"><strong>{{ block.pendingFile.name }}</strong><small> · {{ (block.pendingFile.size / 1000).toFixed(0) }} KB · diunggah saat halaman disimpan</small></template>
-                <span v-else>Gambar ID {{ block.imageID }} sudah terhubung. Untuk menghapus gambar tersimpan, gunakan daftar media di halaman.</span>
+                <span v-else>Gambar tersimpan (ID {{ block.imageID }}).</span>
                 <label v-if="!block.imageID || block.pendingFile" class="pages-image-file"><input type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.svg,image/jpeg,image/png,image/gif,image/webp,image/svg+xml" @change="selectImageForBlock(block, $event)" /><span>{{ block.pendingFile ? 'Ganti gambar' : '＋ Pilih gambar' }}</span></label>
                 <input v-model="block.altText" maxlength="500" aria-label="Teks alternatif gambar" placeholder="Teks alternatif gambar" />
+                <button v-if="block.imageID && !block.pendingFile" class="pages-delete-button" type="button" :disabled="deletingImageID === block.imageID" @click="removeImage({ image_id: block.imageID })">{{ deletingImageID === block.imageID ? "Menghapus…" : "Hapus gambar" }}</button>
               </div>
               <div v-else-if="block.type === 'divider'" class="pages-divider-preview"><span></span>Pemisah bagian<span></span></div>
             </article>
 
-            <div class="pages-add-block-row"><span>Tambah blok</span><button v-for="option in blockTypeOptions" :key="option.value" type="button" @click="addBlock(option.value)">＋ {{ option.label }}</button><button type="button" @click="addBlock('image')">＋ Gambar</button></div>
+            <div class="pages-add-block-row"><span>Tambah blok</span><button v-for="option in blockTypeOptions" :key="option.value" type="button" :disabled="form.blocks.length >= MAX_PAGE_BLOCKS" @click="addBlock(option.value)">＋ {{ option.label }}</button><button type="button" :disabled="form.blocks.length >= MAX_PAGE_BLOCKS" @click="addBlock('image')">＋ Gambar</button></div>
           </section>
           </section>
 
