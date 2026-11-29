@@ -12,13 +12,16 @@ import (
 	"example.com/starter/backend/internal/models"
 )
 
+// notificationService menetapkan operasi business yang digunakan handler HTTP.
 type notificationService interface {
 	List(ctx context.Context, userID int64, unreadOnly bool, limit, offset int) (models.NotificationList, error)
 	MarkRead(ctx context.Context, userID, notificationID int64) error
 }
 
+// NotificationHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type NotificationHandler struct{ notifications notificationService }
 
+// NewNotificationHandler membuat notification handler dan menyiapkan dependency yang dibutuhkan.
 func NewNotificationHandler(notifications notificationService) *NotificationHandler {
 	return &NotificationHandler{notifications: notifications}
 }
@@ -36,6 +39,7 @@ func NewNotificationHandler(notifications notificationService) *NotificationHand
 // @Failure 400 {object} ErrorResponse
 // @Failure 401 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// ListNotifications Mengambil notifikasi milik user sesuai filter status baca.
 // @Router /notifications [get]
 func (h *NotificationHandler) ListNotifications(w http.ResponseWriter, r *http.Request) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
@@ -73,7 +77,9 @@ func (h *NotificationHandler) ListNotifications(w http.ResponseWriter, r *http.R
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "limit harus 1-100 dan offset minimal 0"})
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	result, err := h.notifications.List(ctx, principal.UserID, unreadOnly, limit, offset)
 	if err != nil {
@@ -96,6 +102,7 @@ func (h *NotificationHandler) ListNotifications(w http.ResponseWriter, r *http.R
 // @Failure 401 {object} ErrorResponse
 // @Failure 404 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// MarkNotificationRead Menandai notifikasi milik user sebagai sudah dibaca.
 // @Router /notifications/{notification_id}/read [patch]
 func (h *NotificationHandler) MarkNotificationRead(w http.ResponseWriter, r *http.Request) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
@@ -108,7 +115,9 @@ func (h *NotificationHandler) MarkNotificationRead(w http.ResponseWriter, r *htt
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "notification_id harus berupa bilangan bulat positif"})
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := h.notifications.MarkRead(ctx, principal.UserID, notificationID); err != nil {
 		if errors.Is(err, models.ErrNotificationNotFound) {

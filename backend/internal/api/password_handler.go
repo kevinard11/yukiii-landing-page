@@ -13,16 +13,19 @@ import (
 	"example.com/starter/backend/internal/models"
 )
 
+// passwordService menetapkan operasi business yang digunakan handler HTTP.
 type passwordService interface {
 	ChangePassword(ctx context.Context, userID int64, currentPassword, newPassword string) error
 	RequestPasswordReset(ctx context.Context, email string) error
 	ResetPassword(ctx context.Context, token, newPassword string) error
 }
 
+// PasswordHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type PasswordHandler struct {
 	passwords passwordService
 }
 
+// NewPasswordHandler membuat password handler dan menyiapkan dependency yang dibutuhkan.
 func NewPasswordHandler(passwords passwordService) *PasswordHandler {
 	return &PasswordHandler{passwords: passwords}
 }
@@ -38,6 +41,7 @@ func NewPasswordHandler(passwords passwordService) *PasswordHandler {
 // @Failure 400 {object} ErrorResponse
 // @Failure 401 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// ChangePassword Memeriksa password saat ini sebelum menyimpan hash password baru.
 // @Router /password/change [patch]
 func (h *PasswordHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
@@ -53,7 +57,9 @@ func (h *PasswordHandler) ChangePassword(w http.ResponseWriter, r *http.Request)
 	if !decodeJSONRequest(w, r, &request) {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := h.passwords.ChangePassword(ctx, principal.UserID, request.CurrentPassword, request.NewPassword); err != nil {
 		switch {
@@ -93,7 +99,9 @@ func (h *PasswordHandler) RequestReset(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONRequest(w, r, &request) {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := h.passwords.RequestPasswordReset(ctx, request.Email); err != nil {
 		log.Printf("Gagal memproses permintaan reset password: %v", err)
@@ -121,7 +129,9 @@ func (h *PasswordHandler) ConfirmReset(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONRequest(w, r, &request) {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := h.passwords.ResetPassword(ctx, request.Token, request.NewPassword); err != nil {
 		switch {
@@ -142,14 +152,18 @@ func (h *PasswordHandler) ConfirmReset(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"message": "Password berhasil direset"})
 }
 
+// decodeJSONRequest mendekode jsonrequest pada lapisan HTTP API.
 func decodeJSONRequest(w http.ResponseWriter, r *http.Request, destination any) bool {
+	// Batasi ukuran body request agar payload besar tidak menghabiskan resource server.
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
+	// Tolak field JSON yang tidak dikenal agar kesalahan nama field mudah diketahui.
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(destination); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body JSON tidak valid"})
 		return false
 	}
+	// Pastikan tidak ada nilai JSON kedua setelah object utama; Decode harus berakhir dengan EOF.
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body harus berisi satu objek JSON"})
 		return false

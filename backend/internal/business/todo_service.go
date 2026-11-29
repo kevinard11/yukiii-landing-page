@@ -19,11 +19,14 @@ var (
 	ErrTodoDepthExceeded   = models.ErrTodoDepthExceeded
 )
 
+// TodoCompletionConflictError menyimpan state yang dibutuhkan fitur task penyelesaian konflik error.
 type TodoCompletionConflictError struct {
 	OpenSubtaskCount int64
 }
 
+// Error mengembalikan pesan error.
 func (e *TodoCompletionConflictError) Error() string        { return ErrTodoHasOpenSubtasks.Error() }
+// Is membandingkan error ini dengan sentinel error TodoCompletionConflict.
 func (e *TodoCompletionConflictError) Is(target error) bool { return target == ErrTodoHasOpenSubtasks }
 
 const (
@@ -34,6 +37,7 @@ const (
 	maxTodoPageSize          = 100
 )
 
+// CreateTodoInput menampung data input untuk operasi create task input.
 type CreateTodoInput struct {
 	ParentTodoID *int64
 	Title        string
@@ -46,6 +50,7 @@ type CreateTodoInput struct {
 	Links        []models.TodoLinkInput
 }
 
+// UpdateTodoInput menampung data input untuk operasi update task input.
 type UpdateTodoInput struct {
 	Title         *string
 	Description   *string
@@ -62,6 +67,7 @@ type UpdateTodoInput struct {
 	Links         []models.TodoLinkInput
 }
 
+// todoRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
 type todoRepository interface {
 	CreateTodo(ctx context.Context, todo models.Todo, position *int64, links []models.TodoLinkInput) (models.Todo, error)
 	ListTodos(ctx context.Context, userID int64, filter models.TodoListFilter) ([]models.Todo, int64, error)
@@ -71,14 +77,17 @@ type todoRepository interface {
 	DeleteTodo(ctx context.Context, userID, todoID int64) error
 }
 
+// TodoService menjalankan use case dan aturan bisnis fitur task.
 type TodoService struct {
 	todos todoRepository
 }
 
+// NewTodoService membuat todo service dan menyiapkan dependency yang dibutuhkan.
 func NewTodoService(todos todoRepository) *TodoService {
 	return &TodoService{todos: todos}
 }
 
+// CreateTodo Memvalidasi input dan aturan hierarki task, lalu menyimpan task beserta tautannya.
 func (s *TodoService) CreateTodo(ctx context.Context, userID int64, input CreateTodoInput) (models.Todo, error) {
 	input.Title = strings.TrimSpace(input.Title)
 	input.Description = strings.TrimSpace(input.Description)
@@ -132,6 +141,7 @@ func (s *TodoService) CreateTodo(ctx context.Context, userID int64, input Create
 	return created, nil
 }
 
+// ListTodos Mengambil task milik user berdasarkan filter dan pagination.
 func (s *TodoService) ListTodos(ctx context.Context, userID int64, filter models.TodoListFilter) (models.TodoListResponse, error) {
 	if userID <= 0 || (filter.Status != nil && !validTodoStatus(*filter.Status)) || (filter.Priority != nil && !validTodoPriority(*filter.Priority)) || (filter.ParentTodoID != nil && *filter.ParentTodoID <= 0) || filter.Offset < 0 || utf8.RuneCountInString(filter.Search) > maxTodoSearchLength {
 		return models.TodoListResponse{}, ErrInvalidTodoInput
@@ -156,6 +166,7 @@ func (s *TodoService) ListTodos(ctx context.Context, userID int64, filter models
 	return models.TodoListResponse{Items: items, Total: total, Limit: filter.Limit, Offset: filter.Offset}, nil
 }
 
+// GetTodoDetail Menyusun detail task, subtask, dan progres penyelesaiannya.
 func (s *TodoService) GetTodoDetail(ctx context.Context, userID, todoID int64) (models.TodoDetail, error) {
 	if userID <= 0 || todoID <= 0 {
 		return models.TodoDetail{}, ErrInvalidTodoInput
@@ -171,6 +182,7 @@ func (s *TodoService) GetTodoDetail(ctx context.Context, userID, todoID int64) (
 	return buildTodoDetail(todo, descendants), nil
 }
 
+// buildTodoDetail menyusun task detail sesuai aturan bisnis aplikasi.
 func buildTodoDetail(todo models.Todo, descendants []models.TodoDescendant) models.TodoDetail {
 	children := make(map[int64][]models.Todo, len(descendants))
 	for _, descendant := range descendants {
@@ -181,6 +193,7 @@ func buildTodoDetail(todo models.Todo, descendants []models.TodoDescendant) mode
 	return buildTodoNode(todo, children)
 }
 
+// buildTodoNode menyusun task node sesuai aturan bisnis aplikasi.
 func buildTodoNode(todo models.Todo, children map[int64][]models.Todo) models.TodoDetail {
 	detail := models.TodoDetail{Todo: todo, Subtasks: []models.TodoDetail{}}
 	for _, childTodo := range children[todo.TodoID] {
@@ -191,6 +204,7 @@ func buildTodoNode(todo models.Todo, children map[int64][]models.Todo) models.To
 	return detail
 }
 
+// computeTodoProgress menghitung task progres sesuai aturan bisnis aplikasi.
 func computeTodoProgress(detail *models.TodoDetail) {
 	detail.SubtaskCount = len(detail.Subtasks)
 	detail.CompletedSubtaskCount = 0
@@ -213,6 +227,7 @@ func computeTodoProgress(detail *models.TodoDetail) {
 	}
 }
 
+// UpdateTodo Memvalidasi perubahan dan tautan task, lalu menyimpan pembaruan.
 func (s *TodoService) UpdateTodo(ctx context.Context, userID, todoID int64, input UpdateTodoInput) (models.Todo, error) {
 	if userID <= 0 || todoID <= 0 {
 		return models.Todo{}, ErrInvalidTodoInput
@@ -294,6 +309,7 @@ func (s *TodoService) UpdateTodo(ctx context.Context, userID, todoID int64, inpu
 	return updated, nil
 }
 
+// normalizeTodoLinks Memvalidasi dan menormalkan tautan halaman atau URL publik pada task.
 func normalizeTodoLinks(links []models.TodoLinkInput) ([]models.TodoLinkInput, error) {
 	if len(links) > 50 {
 		return nil, ErrInvalidTodoInput
@@ -337,6 +353,7 @@ func normalizeTodoLinks(links []models.TodoLinkInput) ([]models.TodoLinkInput, e
 	return result, nil
 }
 
+// DeleteTodo menghapus task sesuai aturan bisnis aplikasi.
 func (s *TodoService) DeleteTodo(ctx context.Context, userID, todoID int64) error {
 	if userID <= 0 || todoID <= 0 {
 		return ErrInvalidTodoInput
@@ -347,6 +364,7 @@ func (s *TodoService) DeleteTodo(ctx context.Context, userID, todoID int64) erro
 	return nil
 }
 
+// validTodoStatus Memastikan status task termasuk nilai workflow yang didukung.
 func validTodoStatus(status models.TodoStatus) bool {
 	switch status {
 	case models.TodoStatusTodo, models.TodoStatusInProgress, models.TodoStatusBlocked, models.TodoStatusDone:
@@ -356,6 +374,7 @@ func validTodoStatus(status models.TodoStatus) bool {
 	}
 }
 
+// validTodoPriority Memastikan prioritas task termasuk nilai yang didukung.
 func validTodoPriority(priority models.TodoPriority) bool {
 	switch priority {
 	case models.TodoPriorityLow, models.TodoPriorityMedium, models.TodoPriorityHigh, models.TodoPriorityUrgent:
@@ -365,6 +384,7 @@ func validTodoPriority(priority models.TodoPriority) bool {
 	}
 }
 
+// validTodoDates Memastikan tanggal mulai dan jatuh tempo task konsisten.
 func validTodoDates(startAt, dueAt *time.Time) bool {
 	return startAt == nil || dueAt == nil || !dueAt.Before(*startAt)
 }

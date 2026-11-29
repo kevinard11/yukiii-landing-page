@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// NewPostgresPool menyiapkan koneksi dan konfigurasi database.
 func NewPostgresPool(ctx context.Context) (*pgxpool.Pool, error) {
 	host := envOrDefault("DB_HOST", "localhost")
 	port := envOrDefault("DB_PORT", "5432")
@@ -35,6 +36,7 @@ func NewPostgresPool(ctx context.Context) (*pgxpool.Pool, error) {
 	}
 
 	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := pool.Ping(pingCtx); err != nil {
 		pool.Close()
@@ -44,6 +46,7 @@ func NewPostgresPool(ctx context.Context) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
+// envOrDefault menyiapkan koneksi dan konfigurasi database.
 func envOrDefault(key, fallback string) string {
 	if value := os.Getenv(key); value != "" {
 		return value

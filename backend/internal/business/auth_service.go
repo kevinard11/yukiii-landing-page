@@ -17,16 +17,19 @@ var (
 	ErrAccountLocked      = models.ErrAccountLocked
 )
 
+// authUserRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
 type authUserRepository interface {
 	GetCredentialsByLogin(ctx context.Context, identifier string) (models.UserCredentials, error)
 }
 
+// authSecurityRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
 type authSecurityRepository interface {
 	GetAccountLoginState(ctx context.Context, userID int64) (models.AccountLoginState, error)
 	RecordLoginFailure(ctx context.Context, userID int64, username string) (models.LoginFailureOutcome, error)
 	RecordSuccessfulLogin(ctx context.Context, userID int64) error
 }
 
+// AuthService menjalankan use case dan aturan bisnis fitur auth.
 type AuthService struct {
 	users     authUserRepository
 	security  authSecurityRepository
@@ -34,6 +37,7 @@ type AuthService struct {
 	tokenTTL  time.Duration
 }
 
+// NewAuthService membuat auth service dan menyiapkan dependency yang dibutuhkan.
 func NewAuthService(users authUserRepository, security authSecurityRepository, jwtSecret string) *AuthService {
 	return &AuthService{
 		users:     users,
@@ -43,6 +47,7 @@ func NewAuthService(users authUserRepository, security authSecurityRepository, j
 	}
 }
 
+// Login Memeriksa lock dan kredensial, mencatat hasil login, lalu menerbitkan JWT.
 func (s *AuthService) Login(ctx context.Context, identifier, password string) (models.User, string, error) {
 	credentials, err := s.users.GetCredentialsByLogin(ctx, identifier)
 	if errors.Is(err, models.ErrUserNotFound) {

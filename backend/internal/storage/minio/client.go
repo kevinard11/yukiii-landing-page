@@ -14,7 +14,7 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
-// Client implements the application's object storage port using MinIO's Go SDK.
+// Client mengimplementasikan object storage aplikasi menggunakan SDK MinIO.
 type Client struct {
 	client *miniosdk.Client
 	bucket string
@@ -22,6 +22,7 @@ type Client struct {
 
 var _ storage.ObjectStore = (*Client)(nil)
 
+// New membuat komponen dan menyiapkan dependency yang dibutuhkan.
 func New(config Config) (*Client, error) {
 	if strings.TrimSpace(config.Endpoint) == "" {
 		return nil, fmt.Errorf("endpoint MinIO tidak boleh kosong")
@@ -41,6 +42,7 @@ func New(config Config) (*Client, error) {
 	return &Client{client: sdkClient, bucket: config.Bucket}, nil
 }
 
+// Bucket mengembalikan nama bucket konfigurasi.
 func (c *Client) Bucket() string {
 	return c.bucket
 }
@@ -74,6 +76,7 @@ func (c *Client) CreatePrefix(ctx context.Context, prefix string) error {
 	return nil
 }
 
+// Put Mengunggah object dan mengembalikan metadata object dari MinIO.
 func (c *Client) Put(ctx context.Context, objectKey, contentType string, size int64, body io.Reader) (storage.ObjectInfo, error) {
 	if strings.TrimSpace(objectKey) == "" {
 		return storage.ObjectInfo{}, fmt.Errorf("object key tidak boleh kosong")
@@ -98,6 +101,7 @@ func (c *Client) Put(ctx context.Context, objectKey, contentType string, size in
 	return storage.ObjectInfo{ObjectKey: info.Key, ETag: info.ETag, Size: info.Size}, nil
 }
 
+// Remove Menghapus satu object dari MinIO.
 func (c *Client) Remove(ctx context.Context, objectKey string) error {
 	if strings.TrimSpace(objectKey) == "" {
 		return fmt.Errorf("object key tidak boleh kosong")
@@ -126,6 +130,7 @@ func (c *Client) RemovePrefix(ctx context.Context, prefix string) error {
 	return nil
 }
 
+// PresignGet Membuat URL bertanda tangan untuk mengakses object sementara.
 func (c *Client) PresignGet(ctx context.Context, objectKey string, expiry time.Duration) (*url.URL, error) {
 	if strings.TrimSpace(objectKey) == "" {
 		return nil, fmt.Errorf("object key tidak boleh kosong")

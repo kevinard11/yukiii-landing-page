@@ -46,6 +46,7 @@ var safeSVGAttributes = map[string]bool{
 	"dominant-baseline": true,
 }
 
+// validatePhotoFile Memeriksa ekstensi, MIME type, ukuran, dan isi file foto.
 func validatePhotoFile(filename string, data []byte) (string, string, error) {
 	extension := strings.ToLower(path.Ext(filename))
 	contentType, ok := supportedPhotoExtensions[extension]
@@ -162,6 +163,7 @@ func validateSafeSVG(data []byte) error {
 	return nil
 }
 
+// safeSVGDimension Memastikan dimensi SVG berada dalam batas yang aman.
 func safeSVGDimension(value string) bool {
 	units := []struct {
 		suffix string
@@ -187,6 +189,7 @@ func safeSVGDimension(value string) bool {
 	return err == nil && dimension > 0 && dimension*factor <= 8192
 }
 
+// containsUnsafeSVGValue Mendeteksi nilai SVG yang dapat memuat konten berbahaya.
 func containsUnsafeSVGValue(value string) bool {
 	lower := strings.ToLower(value)
 	for _, marker := range []string{"javascript:", "data:", "http:", "https:", "file:", "url(", "expression", "@import"} {

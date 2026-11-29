@@ -13,6 +13,7 @@ import (
 	"example.com/starter/backend/internal/models"
 )
 
+// userService menetapkan operasi business yang digunakan handler HTTP.
 type userService interface {
 	GetAllUser(ctx context.Context) ([]models.User, error)
 	GetUserByIdentifier(ctx context.Context, identifier string) (models.User, error)
@@ -20,10 +21,12 @@ type userService interface {
 	UpdateUser(ctx context.Context, userID int64, input business.UpdateUserInput) (models.User, error)
 }
 
+// UserHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type UserHandler struct {
 	users userService
 }
 
+// NewUserHandler membuat user handler dan menyiapkan dependency yang dibutuhkan.
 func NewUserHandler(users userService) *UserHandler {
 	return &UserHandler{users: users}
 }
@@ -37,9 +40,12 @@ func NewUserHandler(users userService) *UserHandler {
 // @Success 200 {array} models.User
 // @Failure 401 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// GetAllUser Mengambil daftar user beserta data profil dan role.
 // @Router /user [get]
 func (h *UserHandler) GetAllUser(w http.ResponseWriter, r *http.Request) {
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 
 	users, err := h.users.GetAllUser(ctx)
@@ -64,7 +70,9 @@ func (h *UserHandler) GetAllUser(w http.ResponseWriter, r *http.Request) {
 // @Failure 500 {object} ErrorResponse
 // @Router /user/{identifier} [get]
 func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 
 	user, err := h.users.GetUserByIdentifier(ctx, r.PathValue("identifier"))
@@ -116,9 +124,12 @@ func (h *UserHandler) CreateUserAsAdmin(w http.ResponseWriter, r *http.Request) 
 	h.createUser(w, r, "")
 }
 
+// createUser Membuat user dan profil melalui business service lalu menulis response.
 func (h *UserHandler) createUser(w http.ResponseWriter, r *http.Request, forcedRole string) {
+	// Batasi ukuran body request agar payload besar tidak menghabiskan resource server.
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
+	// Tolak field JSON yang tidak dikenal agar kesalahan nama field mudah diketahui.
 	decoder.DisallowUnknownFields()
 
 	var request struct {
@@ -132,6 +143,7 @@ func (h *UserHandler) createUser(w http.ResponseWriter, r *http.Request, forcedR
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body JSON tidak valid"})
 		return
 	}
+	// Pastikan tidak ada nilai JSON kedua setelah object utama; Decode harus berakhir dengan EOF.
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body harus berisi satu objek JSON"})
 		return
@@ -148,7 +160,9 @@ func (h *UserHandler) createUser(w http.ResponseWriter, r *http.Request, forcedR
 			role = "user"
 		}
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 
 	user, err := h.users.CreateUser(ctx, business.CreateUserInput{
@@ -182,7 +196,9 @@ func (h *UserHandler) createUser(w http.ResponseWriter, r *http.Request, forcedR
 // @Failure 500 {object} ErrorResponse
 // @Router /user/{identifier} [patch]
 func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 
 	user, err := h.users.GetUserByIdentifier(ctx, r.PathValue("identifier"))
@@ -196,8 +212,10 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Batasi ukuran body request agar payload besar tidak menghabiskan resource server.
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
+	// Tolak field JSON yang tidak dikenal agar kesalahan nama field mudah diketahui.
 	decoder.DisallowUnknownFields()
 	var request struct {
 		Username        *string `json:"username"`
@@ -209,6 +227,7 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body JSON tidak valid"})
 		return
 	}
+	// Pastikan tidak ada nilai JSON kedua setelah object utama; Decode harus berakhir dengan EOF.
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body harus berisi satu objek JSON"})
 		return
@@ -228,6 +247,7 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, updated)
 }
 
+// writeUserServiceError menulis user service error pada lapisan HTTP API.
 func writeUserServiceError(w http.ResponseWriter, message string, err error) {
 	switch {
 	case errors.Is(err, models.ErrUserNotFound):
@@ -248,6 +268,7 @@ func writeUserServiceError(w http.ResponseWriter, message string, err error) {
 	}
 }
 
+// writeJSON menulis json pada lapisan HTTP API.
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)

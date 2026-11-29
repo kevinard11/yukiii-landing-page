@@ -12,6 +12,7 @@ pid_file="$project_root/$pid_file_relative"
 failed=0
 found=0
 
+# Memastikan PID yang akan dihentikan benar-benar milik service di folder project ini.
 process_belongs_to_service() {
   pid=$1
 
@@ -28,6 +29,7 @@ process_belongs_to_service() {
   esac
 }
 
+# Memeriksa apakah suatu proses masih hidup tanpa mengirim sinyal penghentian.
 process_exists() {
   pid=$1
   if command -v lsof >/dev/null 2>&1; then
@@ -37,6 +39,7 @@ process_exists() {
   fi
 }
 
+# Menghentikan PID hanya setelah identitas prosesnya lolos pemeriksaan keamanan.
 stop_pid() {
   pid=$1
   source=$2

@@ -46,6 +46,7 @@ func Register(mux *http.ServeMux) {
 	))
 }
 
+// enabled menyiapkan dokumentasi API untuk Swagger.
 func enabled() bool {
 	if value := strings.TrimSpace(os.Getenv("SWAGGER_ENABLED")); value != "" {
 		return strings.EqualFold(strings.TrimSpace(value), "true") || strings.TrimSpace(value) == "1"

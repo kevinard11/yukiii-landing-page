@@ -15,6 +15,7 @@ import (
 	"example.com/starter/backend/internal/models"
 )
 
+// todoService menetapkan operasi business yang digunakan handler HTTP.
 type todoService interface {
 	CreateTodo(ctx context.Context, userID int64, input business.CreateTodoInput) (models.Todo, error)
 	ListTodos(ctx context.Context, userID int64, filter models.TodoListFilter) (models.TodoListResponse, error)
@@ -23,10 +24,12 @@ type todoService interface {
 	DeleteTodo(ctx context.Context, userID, todoID int64) error
 }
 
+// TodoHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type TodoHandler struct {
 	todos todoService
 }
 
+// NewTodoHandler membuat todo handler dan menyiapkan dependency yang dibutuhkan.
 func NewTodoHandler(todos todoService) *TodoHandler {
 	return &TodoHandler{todos: todos}
 }
@@ -44,6 +47,7 @@ func NewTodoHandler(todos todoService) *TodoHandler {
 // @Failure 401 {object} ErrorResponse
 // @Failure 404 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// CreateTodo Memvalidasi input dan aturan hierarki task, lalu menyimpan task beserta tautannya.
 // @Router /todos [post]
 func (h *TodoHandler) CreateTodo(w http.ResponseWriter, r *http.Request) {
 	principal, ok := todoPrincipal(w, r)
@@ -54,7 +58,9 @@ func (h *TodoHandler) CreateTodo(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONBody(w, r, &request) {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	todo, err := h.todos.CreateTodo(ctx, principal.UserID, business.CreateTodoInput{
 		ParentTodoID: request.ParentTodoID,
@@ -109,6 +115,7 @@ func (h *TodoHandler) CreateTodo(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} ErrorResponse
 // @Failure 401 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// ListTodos Mengambil task milik user berdasarkan filter dan pagination.
 // @Router /todos [get]
 func (h *TodoHandler) ListTodos(w http.ResponseWriter, r *http.Request) {
 	principal, ok := todoPrincipal(w, r)
@@ -120,7 +127,9 @@ func (h *TodoHandler) ListTodos(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: err.Error()})
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	result, err := h.todos.ListTodos(ctx, principal.UserID, filter)
 	if err != nil {
@@ -153,7 +162,9 @@ func (h *TodoHandler) GetTodo(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	detail, err := h.todos.GetTodoDetail(ctx, principal.UserID, todoID)
 	if err != nil {
@@ -183,6 +194,7 @@ func (h *TodoHandler) GetTodo(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {object} ErrorResponse
 // @Failure 409 {object} models.TodoCompletionConflict
 // @Failure 500 {object} ErrorResponse
+// UpdateTodo Memvalidasi perubahan dan tautan task, lalu menyimpan pembaruan.
 // @Router /todos/{todo_id} [patch]
 func (h *TodoHandler) UpdateTodo(w http.ResponseWriter, r *http.Request) {
 	principal, todoID, ok := todoRequestIdentity(w, r)
@@ -193,7 +205,9 @@ func (h *TodoHandler) UpdateTodo(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONBody(w, r, &request) {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	todo, err := h.todos.UpdateTodo(ctx, principal.UserID, todoID, business.UpdateTodoInput{
 		Title: request.Title, Description: request.Description, Status: request.Status,
@@ -236,6 +250,7 @@ func (h *TodoHandler) UpdateTodo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, todo)
 }
 
+// pageTodoLinks Mengubah parameter links opsional menjadi daftar relasi yang dapat diproses.
 func pageTodoLinks(links *[]models.TodoLinkInput) []models.TodoLinkInput {
 	if links == nil {
 		return nil
@@ -261,7 +276,9 @@ func (h *TodoHandler) DeleteTodo(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := h.todos.DeleteTodo(ctx, principal.UserID, todoID); err != nil {
 		if errors.Is(err, business.ErrInvalidTodoInput) {
@@ -279,6 +296,7 @@ func (h *TodoHandler) DeleteTodo(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// todoPrincipal Mengambil principal yang telah disimpan middleware autentikasi.
 func todoPrincipal(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, bool) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
 	if !ok || principal.UserID <= 0 {
@@ -288,6 +306,7 @@ func todoPrincipal(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal
 	return principal, true
 }
 
+// todoRequestIdentity Memvalidasi principal dan ID task dari parameter route.
 func todoRequestIdentity(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, int64, bool) {
 	principal, ok := todoPrincipal(w, r)
 	if !ok {
@@ -301,14 +320,18 @@ func todoRequestIdentity(w http.ResponseWriter, r *http.Request) (models.AuthPri
 	return principal, todoID, true
 }
 
+// decodeJSONBody mendekode jsonbody pada lapisan HTTP API.
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, target any) bool {
+	// Batasi ukuran body request agar payload besar tidak menghabiskan resource server.
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
+	// Tolak field JSON yang tidak dikenal agar kesalahan nama field mudah diketahui.
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Body JSON tidak valid"})
 		return false
 	}
+	// Pastikan tidak ada nilai JSON kedua setelah object utama; Decode harus berakhir dengan EOF.
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Body harus berisi satu objek JSON"})
 		return false
@@ -316,6 +339,7 @@ func decodeJSONBody(w http.ResponseWriter, r *http.Request, target any) bool {
 	return true
 }
 
+// parseTodoFilter mengurai todo filter pada lapisan HTTP API.
 func parseTodoFilter(r *http.Request) (models.TodoListFilter, error) {
 	query := r.URL.Query()
 	filter := models.TodoListFilter{Search: strings.TrimSpace(query.Get("q")), Limit: 50}

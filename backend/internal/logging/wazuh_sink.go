@@ -44,6 +44,7 @@ type WazuhSink struct {
 	done   chan struct{}
 }
 
+// NewWazuhSink membuat wazuh sink dan menyiapkan dependency yang dibutuhkan.
 func NewWazuhSink(config WazuhSinkConfig) (*WazuhSink, error) {
 	if _, _, err := net.SplitHostPort(config.SyslogAddress); err != nil {
 		return nil, fmt.Errorf("alamat syslog Wazuh tidak valid: %w", err)
@@ -73,6 +74,7 @@ func NewWazuhSink(config WazuhSinkConfig) (*WazuhSink, error) {
 	if err := recoverQueueTail(config.QueuePath); err != nil {
 		return nil, fmt.Errorf("pulihkan antrean syslog Wazuh: %w", err)
 	}
+	// Context ini memberi sinyal penghentian khusus untuk goroutine forwarding log.
 	ctx, cancel := context.WithCancel(context.Background())
 	sink := &WazuhSink{
 		syslogAddress: config.SyslogAddress,
@@ -84,10 +86,12 @@ func NewWazuhSink(config WazuhSinkConfig) (*WazuhSink, error) {
 		cancel:        cancel,
 		done:          make(chan struct{}),
 	}
+	// Goroutine ini mengirim log di background sehingga request API tidak menunggu Wazuh.
 	go sink.forwardLoop()
 	return sink, nil
 }
 
+// recoverQueueTail memulihkan queue tail untuk pencatatan dan pengiriman log.
 func recoverQueueTail(queuePath string) error {
 	content, err := os.ReadFile(queuePath)
 	if err != nil {
@@ -150,9 +154,12 @@ func (s *WazuhSink) Close() {
 	<-s.done
 }
 
+// forwardLoop meneruskan loop untuk pencatatan dan pengiriman log.
 func (s *WazuhSink) forwardLoop() {
+	// Tutup channel done agar pemanggil Close mengetahui goroutine ini sudah selesai.
 	defer close(s.done)
 	ticker := time.NewTicker(s.retryInterval)
+	// Hentikan ticker saat goroutine selesai agar timer tidak terus berjalan.
 	defer ticker.Stop()
 	for {
 		select {
@@ -164,6 +171,7 @@ func (s *WazuhSink) forwardLoop() {
 	}
 }
 
+// flushPending mengirim pending untuk pencatatan dan pengiriman log.
 func (s *WazuhSink) flushPending() {
 	probe, err := net.DialTimeout("tcp", s.probeAddress, wazuhProbeTimeout)
 	if err != nil {
@@ -182,6 +190,7 @@ func (s *WazuhSink) flushPending() {
 	if err != nil {
 		return
 	}
+	// Tutup koneksi UDP setelah proses pengiriman log selesai.
 	defer connection.Close()
 
 	var sentBytes int
@@ -197,11 +206,13 @@ func (s *WazuhSink) flushPending() {
 	}
 }
 
+// queuedLine mendefinisikan komponen pencatatan aktivitas dan pengiriman log.
 type queuedLine struct {
 	line string
 	end  int
 }
 
+// bytesLines Memecah isi file queue menjadi log lengkap yang siap dikirim.
 func bytesLines(content []byte) []queuedLine {
 	lines := make([]queuedLine, 0)
 	start := 0
@@ -215,6 +226,7 @@ func bytesLines(content []byte) []queuedLine {
 	return lines
 }
 
+// removeSentPrefix Menghapus bagian queue yang sudah berhasil diteruskan ke Wazuh.
 func (s *WazuhSink) removeSentPrefix(sentBytes int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

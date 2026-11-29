@@ -11,19 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// PageRepository membaca dan mengubah data halaman di PostgreSQL.
 type PageRepository struct {
 	db *pgxpool.Pool
 }
 
+// NewPageRepository membuat page repository dan menyiapkan dependency yang dibutuhkan.
 func NewPageRepository(db *pgxpool.Pool) *PageRepository {
 	return &PageRepository{db: db}
 }
 
+// CreatePage Memvalidasi data halaman dan relasi task sebelum menyimpannya.
 func (r *PageRepository) CreatePage(ctx context.Context, userID int64, title string, content []byte, todoIDs []int64) (models.Page, error) {
+	// Mulai transaksi agar perubahan terkait dapat di-commit bersama atau di-rollback bersama.
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return models.Page{}, fmt.Errorf("begin create page: %w", err)
 	}
+	// Rollback membersihkan transaksi bila fungsi keluar sebelum commit; setelah commit tidak ada perubahan lagi.
 	defer tx.Rollback(ctx)
 
 	page, err := scanPage(tx.QueryRow(ctx, `
@@ -37,12 +42,14 @@ func (r *PageRepository) CreatePage(ctx context.Context, userID int64, title str
 	if err := replacePageTodoLinks(ctx, tx, userID, page.PageID, todoIDs); err != nil {
 		return models.Page{}, err
 	}
+	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {
 		return models.Page{}, fmt.Errorf("commit create page: %w", err)
 	}
 	return page, nil
 }
 
+// GetPagesByUserID mengambil halaman milik user di PostgreSQL.
 func (r *PageRepository) GetPagesByUserID(ctx context.Context, userID int64, limit, offset int) ([]models.Page, int, error) {
 	var total int
 	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.pages WHERE user_id = $1`, userID).Scan(&total); err != nil {
@@ -58,6 +65,7 @@ func (r *PageRepository) GetPagesByUserID(ctx context.Context, userID int64, lim
 	if err != nil {
 		return nil, 0, fmt.Errorf("query pages for user: %w", err)
 	}
+	// Tutup hasil query agar cursor dan koneksi database dapat digunakan kembali.
 	defer rows.Close()
 
 	pages := make([]models.Page, 0)
@@ -74,6 +82,7 @@ func (r *PageRepository) GetPagesByUserID(ctx context.Context, userID int64, lim
 	return pages, total, nil
 }
 
+// GetPageByIDAndUserID Mengambil halaman berdasarkan ID dan memastikan halaman dimiliki user peminta.
 func (r *PageRepository) GetPageByIDAndUserID(ctx context.Context, userID, pageID int64) (models.Page, error) {
 	page, err := scanPage(r.db.QueryRow(ctx, `
 		SELECT page_id, user_id, title, content, created_at, updated_at
@@ -89,11 +98,14 @@ func (r *PageRepository) GetPageByIDAndUserID(ctx context.Context, userID, pageI
 	return page, nil
 }
 
+// UpdatePage Memvalidasi perubahan halaman dan relasi task sebelum menyimpan pembaruan.
 func (r *PageRepository) UpdatePage(ctx context.Context, userID, pageID int64, title *string, content []byte, updateContent bool, todoIDs []int64, updateTodoIDs bool) (models.Page, error) {
+	// Mulai transaksi agar perubahan terkait dapat di-commit bersama atau di-rollback bersama.
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return models.Page{}, fmt.Errorf("begin update page: %w", err)
 	}
+	// Rollback membersihkan transaksi bila fungsi keluar sebelum commit; setelah commit tidak ada perubahan lagi.
 	defer tx.Rollback(ctx)
 	var contentValue any
 	if updateContent {
@@ -117,12 +129,14 @@ func (r *PageRepository) UpdatePage(ctx context.Context, userID, pageID int64, t
 			return models.Page{}, err
 		}
 	}
+	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {
 		return models.Page{}, fmt.Errorf("commit update page: %w", err)
 	}
 	return page, nil
 }
 
+// GetPageTodosByPageIDs Mengambil task yang terhubung ke halaman milik user.
 func (r *PageRepository) GetPageTodosByPageIDs(ctx context.Context, userID int64, pageIDs []int64) (map[int64][]models.LinkedTodo, error) {
 	result := make(map[int64][]models.LinkedTodo, len(pageIDs))
 	if len(pageIDs) == 0 {
@@ -138,6 +152,7 @@ func (r *PageRepository) GetPageTodosByPageIDs(ctx context.Context, userID int64
 	if err != nil {
 		return nil, fmt.Errorf("query linked todos for pages: %w", err)
 	}
+	// Tutup hasil query agar cursor dan koneksi database dapat digunakan kembali.
 	defer rows.Close()
 	for rows.Next() {
 		var pageID int64
@@ -154,6 +169,7 @@ func (r *PageRepository) GetPageTodosByPageIDs(ctx context.Context, userID int64
 	return result, nil
 }
 
+// replacePageTodoLinks Mengganti relasi halaman ke task di dalam transaksi database.
 func replacePageTodoLinks(ctx context.Context, tx pgx.Tx, userID, pageID int64, todoIDs []int64) error {
 	if _, err := tx.Exec(ctx, `DELETE FROM public.todo_links WHERE user_id=$1 AND page_id=$2`, userID, pageID); err != nil {
 		return fmt.Errorf("replace page task links: delete old links: %w", err)
@@ -176,6 +192,7 @@ func replacePageTodoLinks(ctx context.Context, tx pgx.Tx, userID, pageID int64, 
 	return nil
 }
 
+// DeletePage menghapus halaman di PostgreSQL.
 func (r *PageRepository) DeletePage(ctx context.Context, userID, pageID int64) error {
 	result, err := r.db.Exec(ctx, `DELETE FROM public.pages WHERE page_id = $1 AND user_id = $2`, pageID, userID)
 	if err != nil {
@@ -187,6 +204,7 @@ func (r *PageRepository) DeletePage(ctx context.Context, userID, pageID int64) e
 	return nil
 }
 
+// GetPageImages Mengambil metadata gambar yang tersimpan pada halaman.
 func (r *PageRepository) GetPageImages(ctx context.Context, userID, pageID int64) ([]models.PageImage, error) {
 	rows, err := r.db.Query(ctx, `
 		SELECT i.image_id, i.page_id, i.object_key, i.original_filename,
@@ -199,6 +217,7 @@ func (r *PageRepository) GetPageImages(ctx context.Context, userID, pageID int64
 	if err != nil {
 		return nil, fmt.Errorf("query page images: %w", err)
 	}
+	// Tutup hasil query agar cursor dan koneksi database dapat digunakan kembali.
 	defer rows.Close()
 
 	images := make([]models.PageImage, 0)
@@ -215,6 +234,7 @@ func (r *PageRepository) GetPageImages(ctx context.Context, userID, pageID int64
 	return images, nil
 }
 
+// CreatePageImage Menyimpan metadata gambar halaman ke PostgreSQL.
 func (r *PageRepository) CreatePageImage(ctx context.Context, image models.PageImage) (models.PageImage, error) {
 	err := r.db.QueryRow(ctx, `
 		INSERT INTO public.page_images (page_id, object_key, original_filename, content_type, size_bytes, alt_text)
@@ -230,6 +250,7 @@ func (r *PageRepository) CreatePageImage(ctx context.Context, image models.PageI
 	return image, nil
 }
 
+// GetPageImage Mengambil metadata gambar halaman untuk user pemiliknya.
 func (r *PageRepository) GetPageImage(ctx context.Context, userID, pageID, imageID int64) (models.PageImage, error) {
 	image, err := scanPageImage(r.db.QueryRow(ctx, `
 		SELECT i.image_id, i.page_id, i.object_key, i.original_filename,
@@ -247,6 +268,7 @@ func (r *PageRepository) GetPageImage(ctx context.Context, userID, pageID, image
 	return image, nil
 }
 
+// PageImageBelongsToPage Memeriksa kepemilikan gambar, halaman, dan user pada relasi database.
 func (r *PageRepository) PageImageBelongsToPage(ctx context.Context, userID, pageID, imageID int64) (bool, error) {
 	var exists bool
 	err := r.db.QueryRow(ctx, `
@@ -262,11 +284,14 @@ func (r *PageRepository) PageImageBelongsToPage(ctx context.Context, userID, pag
 	return exists, nil
 }
 
+// DeletePageImage menghapus halaman gambar di PostgreSQL.
 func (r *PageRepository) DeletePageImage(ctx context.Context, userID, pageID, imageID int64) error {
+	// Mulai transaksi agar perubahan terkait dapat di-commit bersama atau di-rollback bersama.
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin delete page image: %w", err)
 	}
+	// Rollback membersihkan transaksi bila fungsi keluar sebelum commit; setelah commit tidak ada perubahan lagi.
 	defer tx.Rollback(ctx)
 
 	var content []byte
@@ -314,16 +339,19 @@ func (r *PageRepository) DeletePageImage(ctx context.Context, userID, pageID, im
 	if _, err := tx.Exec(ctx, `DELETE FROM public.page_images WHERE page_id=$1 AND image_id=$2`, pageID, imageID); err != nil {
 		return fmt.Errorf("delete page image metadata: %w", err)
 	}
+	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit page image deletion: %w", err)
 	}
 	return nil
 }
 
+// rowScanner menyimpan state yang dibutuhkan fitur row scanner.
 type rowScanner interface {
 	Scan(dest ...any) error
 }
 
+// scanPage Memetakan satu baris query ke model halaman.
 func scanPage(row rowScanner) (models.Page, error) {
 	var page models.Page
 	var content []byte
@@ -340,6 +368,7 @@ func scanPage(row rowScanner) (models.Page, error) {
 	return page, nil
 }
 
+// scanPageImage Memetakan satu baris query ke model metadata gambar.
 func scanPageImage(row rowScanner) (models.PageImage, error) {
 	var image models.PageImage
 	err := row.Scan(&image.ImageID, &image.PageID, &image.ObjectKey, &image.OriginalFilename,

@@ -20,6 +20,7 @@ type MemoryBuffer struct {
 	count    int
 }
 
+// NewMemoryBuffer membuat memory buffer dan menyiapkan dependency yang dibutuhkan.
 func NewMemoryBuffer(capacity int) *MemoryBuffer {
 	if capacity < 1 {
 		capacity = 50
@@ -27,6 +28,7 @@ func NewMemoryBuffer(capacity int) *MemoryBuffer {
 	return &MemoryBuffer{entries: make([]string, capacity), capacity: capacity}
 }
 
+// WriteLog menulis log untuk pencatatan dan pengiriman log.
 func (b *MemoryBuffer) WriteLog(_ context.Context, line string) error {
 	b.mu.Lock()
 	b.entries[b.next] = line
@@ -54,14 +56,17 @@ func (b *MemoryBuffer) Recent() []string {
 	return lines
 }
 
+// multiSink mendefinisikan komponen pencatatan aktivitas dan pengiriman log.
 type multiSink struct {
 	sinks []LogSink
 }
 
+// newMultiSink Membuat satu sink yang meneruskan log ke beberapa tujuan.
 func newMultiSink(sinks ...LogSink) LogSink {
 	return multiSink{sinks: sinks}
 }
 
+// WriteLog menulis log untuk pencatatan dan pengiriman log.
 func (m multiSink) WriteLog(ctx context.Context, line string) error {
 	var firstErr error
 	for _, sink := range m.sinks {

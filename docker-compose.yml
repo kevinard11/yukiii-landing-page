@@ -1,4 +1,5 @@
 services:
+  # API Go, koneksi PostgreSQL, object storage opsional, dan pengiriman log.
   backend:
     build:
       context: ./backend
@@ -43,6 +44,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Aplikasi Vue/Vite yang meneruskan request API ke service backend.
   frontend:
     build:
       context: ./frontend
@@ -58,6 +60,7 @@ services:
       - backend
     restart: unless-stopped
 
+  # Database aplikasi; folder database dipasang untuk menjalankan skrip bootstrap.
   postgres:
     image: postgres:18-alpine
     container_name: kevinside-postgres
@@ -78,6 +81,7 @@ services:
       retries: 10
       start_period: 10s
 
+  # GUI database yang hanya dijalankan pada profile development.
   pgadmin:
     image: dpage/pgadmin4:9.19
     container_name: kevinside-pgadmin

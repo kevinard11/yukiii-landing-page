@@ -1,3 +1,4 @@
+# Menyiapkan dependency Vue/Vite lalu menjalankan server development di container.
 FROM node:22-alpine
 
 WORKDIR /app

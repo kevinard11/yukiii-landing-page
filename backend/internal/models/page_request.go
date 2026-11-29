@@ -8,6 +8,7 @@ type CreatePageRequest struct {
 }
 
 // UpdatePageRequest contains fields that can be changed independently.
+// Pointer fields let PATCH distinguish an omitted field (leave unchanged) from an empty value.
 type UpdatePageRequest struct {
 	Title   *string       `json:"title,omitempty" example:"Rencana Proyek 2027"`
 	Content *PageDocument `json:"content,omitempty"`

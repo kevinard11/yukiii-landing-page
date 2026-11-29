@@ -11,6 +11,7 @@ var (
 	ErrNotificationNotFound = errors.New("notifikasi tidak ditemukan")
 )
 
+// LoginSecurityPolicy merepresentasikan data login security kebijakan.
 type LoginSecurityPolicy struct {
 	MaxFailedAttempts    int       `json:"max_failed_attempts" example:"3"`
 	FailureWindowMinutes int       `json:"failure_window_minutes" example:"1"`
@@ -19,6 +20,7 @@ type LoginSecurityPolicy struct {
 	UpdatedAt            time.Time `json:"updated_at"`
 }
 
+// AccountLoginState merepresentasikan data akun login status.
 type AccountLoginState struct {
 	FailedAttempts  int
 	WindowStartedAt *time.Time
@@ -27,12 +29,14 @@ type AccountLoginState struct {
 	LockExpiresAt   *time.Time
 }
 
+// LoginFailureOutcome merepresentasikan data login failure outcome.
 type LoginFailureOutcome struct {
 	State                AccountLoginState
 	MaxFailedAttempts    int
 	FailureWindowMinutes int
 }
 
+// LockedAccount merepresentasikan data terkunci akun.
 type LockedAccount struct {
 	UserID         int64     `json:"user_id" example:"2"`
 	Username       string    `json:"username" example:"ainaya"`
@@ -42,6 +46,7 @@ type LockedAccount struct {
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
+// Notification merepresentasikan data notifikasi.
 type Notification struct {
 	NotificationID  int64      `json:"notification_id" example:"1"`
 	RecipientUserID int64      `json:"recipient_user_id" example:"2"`
@@ -57,6 +62,7 @@ type Notification struct {
 	ReadAt          *time.Time `json:"read_at,omitempty"`
 }
 
+// NotificationList merepresentasikan data notifikasi list.
 type NotificationList struct {
 	Items  []Notification `json:"items"`
 	Total  int64          `json:"total" example:"5"`

@@ -8,12 +8,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// NotificationRepository membaca dan mengubah data notifikasi di PostgreSQL.
 type NotificationRepository struct{ db *pgxpool.Pool }
 
+// NewNotificationRepository membuat notification repository dan menyiapkan dependency yang dibutuhkan.
 func NewNotificationRepository(db *pgxpool.Pool) *NotificationRepository {
 	return &NotificationRepository{db: db}
 }
 
+// List menjalankan list di PostgreSQL.
 func (r *NotificationRepository) List(ctx context.Context, userID int64, unreadOnly bool, limit, offset int) (models.NotificationList, error) {
 	var total int64
 	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.notifications WHERE recipient_user_id = $1 AND (NOT $2 OR read_at IS NULL)`, userID, unreadOnly).Scan(&total); err != nil {
@@ -30,6 +33,7 @@ func (r *NotificationRepository) List(ctx context.Context, userID int64, unreadO
 	if err != nil {
 		return models.NotificationList{}, fmt.Errorf("query notifications: %w", err)
 	}
+	// Tutup hasil query agar cursor dan koneksi database dapat digunakan kembali.
 	defer rows.Close()
 	items := make([]models.Notification, 0)
 	for rows.Next() {
@@ -47,6 +51,7 @@ func (r *NotificationRepository) List(ctx context.Context, userID int64, unreadO
 	return models.NotificationList{Items: items, Total: total, Limit: limit, Offset: offset}, nil
 }
 
+// MarkRead menjalankan mark read di PostgreSQL.
 func (r *NotificationRepository) MarkRead(ctx context.Context, userID, notificationID int64) error {
 	result, err := r.db.Exec(ctx, `
 		UPDATE public.notifications

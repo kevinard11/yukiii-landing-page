@@ -15,14 +15,17 @@ import (
 	"example.com/starter/backend/internal/models"
 )
 
+// authService menetapkan operasi business yang digunakan handler HTTP.
 type authService interface {
 	Login(ctx context.Context, username, password string) (models.User, string, error)
 }
 
+// AuthHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type AuthHandler struct {
 	auth authService
 }
 
+// NewAuthHandler membuat auth handler dan menyiapkan dependency yang dibutuhkan.
 func NewAuthHandler(auth authService) *AuthHandler {
 	return &AuthHandler{auth: auth}
 }
@@ -39,10 +42,13 @@ func NewAuthHandler(auth authService) *AuthHandler {
 // @Failure 401 {object} ErrorResponse
 // @Failure 423 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// Login Memeriksa lock dan kredensial, mencatat hasil login, lalu menerbitkan JWT.
 // @Router /login [post]
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
+	// Batasi ukuran body agar request login tidak dapat mengirim payload tak terbatas.
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
+	// Tolak properti yang tidak dikenal agar salah nama field tidak diam-diam diabaikan.
 	decoder.DisallowUnknownFields()
 
 	var request struct {
@@ -55,10 +61,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body JSON tidak valid"})
 		return
 	}
+	// Decode kedua harus mencapai EOF; selain satu object JSON, body dianggap tidak valid.
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body harus berisi satu objek JSON"})
 		return
 	}
+	// Hitung field identitas yang terisi supaya request hanya memakai satu format login.
 	identifiers := 0
 	for _, value := range []string{request.Identifier, request.Username, request.Email} {
 		if strings.TrimSpace(value) != "" {
@@ -73,6 +81,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		identifier = strings.TrimSpace(request.Email)
 	}
 	if identifier != "" {
+		// Catat identifier sebelum autentikasi agar log login gagal tetap menyebut user yang dicoba.
 		logging.SetLoginIdentifier(r.Context(), identifier)
 	}
 	if identifiers != 1 || request.Password == "" {
@@ -80,14 +89,18 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Turunkan context dari request dan batasi proses login maksimal lima detik.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// cancel membebaskan timer dan resource context, baik login sukses maupun gagal.
 	defer cancel()
 
 	user, token, err := h.auth.Login(ctx, identifier, request.Password)
+	// errors.Is tetap mengenali sentinel error walau business layer membungkus error tersebut.
 	if errors.Is(err, business.ErrAccountLocked) {
 		writeJSON(w, http.StatusLocked, map[string]string{"error": "Akun terkunci setelah terlalu banyak kegagalan login; hubungi admin untuk membuka kunci"})
 		return
 	}
+	// Kredensial salah adalah 401, sedangkan akun yang dikunci memakai status 423 di atas.
 	if errors.Is(err, business.ErrInvalidCredentials) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "email/username atau password salah"})
 		return
@@ -99,6 +112,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logging.SetUsername(r.Context(), user.Username)
+	// Kembalikan profil user dan JWT agar frontend mengetahui identitas sesi login.
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user":  user,
 		"token": token,

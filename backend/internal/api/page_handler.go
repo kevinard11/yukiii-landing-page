@@ -16,6 +16,7 @@ import (
 	"example.com/starter/backend/internal/models"
 )
 
+// pageService menetapkan operasi business yang digunakan handler HTTP.
 type pageService interface {
 	CreatePage(context.Context, int64, models.CreatePageRequest) (models.Page, error)
 	ListPages(context.Context, int64, business.PageListFilter) (models.PageListResponse, error)
@@ -27,10 +28,12 @@ type pageService interface {
 	DeletePageImage(context.Context, int64, int64, int64) error
 }
 
+// PageHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type PageHandler struct {
 	pages pageService
 }
 
+// NewPageHandler membuat page handler dan menyiapkan dependency yang dibutuhkan.
 func NewPageHandler(pages pageService) *PageHandler {
 	return &PageHandler{pages: pages}
 }
@@ -49,6 +52,7 @@ func NewPageHandler(pages pageService) *PageHandler {
 // @Failure 404 {object} ErrorResponse
 // @Failure 413 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// CreatePage Memvalidasi data halaman dan relasi task sebelum menyimpannya.
 // @Router /pages [post]
 func (h *PageHandler) CreatePage(w http.ResponseWriter, r *http.Request) {
 	principal, ok := pagePrincipal(w, r)
@@ -59,7 +63,9 @@ func (h *PageHandler) CreatePage(w http.ResponseWriter, r *http.Request) {
 	if !decodePageJSONBody(w, r, &request) {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	page, err := h.pages.CreatePage(ctx, principal.UserID, request)
 	if err != nil {
@@ -90,6 +96,7 @@ func (h *PageHandler) CreatePage(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} ErrorResponse
 // @Failure 401 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// ListPages Mengambil halaman milik user berdasarkan filter dan pagination.
 // @Router /pages [get]
 func (h *PageHandler) ListPages(w http.ResponseWriter, r *http.Request) {
 	principal, ok := pagePrincipal(w, r)
@@ -101,7 +108,9 @@ func (h *PageHandler) ListPages(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: err.Error()})
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	result, err := h.pages.ListPages(ctx, principal.UserID, filter)
 	if err != nil {
@@ -134,7 +143,9 @@ func (h *PageHandler) GetPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	page, err := h.pages.GetPage(ctx, principal.UserID, pageID)
 	if err != nil {
@@ -164,6 +175,7 @@ func (h *PageHandler) GetPage(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {object} ErrorResponse
 // @Failure 413 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// UpdatePage Memvalidasi perubahan halaman dan relasi task sebelum menyimpan pembaruan.
 // @Router /pages/{page_id} [patch]
 func (h *PageHandler) UpdatePage(w http.ResponseWriter, r *http.Request) {
 	principal, pageID, _, ok := pageRequestIdentity(w, r, false)
@@ -174,7 +186,9 @@ func (h *PageHandler) UpdatePage(w http.ResponseWriter, r *http.Request) {
 	if !decodePageJSONBody(w, r, &request) {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	page, err := h.pages.UpdatePage(ctx, principal.UserID, pageID, request)
 	if err != nil {
@@ -216,7 +230,9 @@ func (h *PageHandler) DeletePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := h.pages.DeletePage(ctx, principal.UserID, pageID); err != nil {
 		if errors.Is(err, business.ErrPageNotFound) {
@@ -259,12 +275,14 @@ func (h *PageHandler) UploadPageImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	const multipartOverheadLimit = 256 << 10
+	// Batasi ukuran body request agar payload besar tidak menghabiskan resource server.
 	r.Body = http.MaxBytesReader(w, r.Body, config.MaxPageImageSizeBytes+multipartOverheadLimit)
 	if err := r.ParseMultipartForm(config.MaxPageImageSizeBytes); err != nil {
 		writeMultipartError(w, err)
 		return
 	}
 	if r.MultipartForm != nil {
+		// Bersihkan file sementara yang dibuat parser multipart setelah request selesai.
 		defer r.MultipartForm.RemoveAll()
 	}
 	file, header, err := r.FormFile("file")
@@ -272,6 +290,7 @@ func (h *PageHandler) UploadPageImage(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Field file wajib diisi"})
 		return
 	}
+	// Tutup file sementara upload setelah pembacaan atau pengiriman selesai.
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, config.MaxPageImageSizeBytes+1))
 	if err != nil {
@@ -286,7 +305,9 @@ func (h *PageHandler) UploadPageImage(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusRequestEntityTooLarge, ErrorResponse{Error: "Ukuran gambar maksimal 1 MB (1.000.000 byte)"})
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	image, err := h.pages.UploadPageImage(ctx, principal.UserID, pageID, header.Filename, r.FormValue("alt_text"), data)
 	if err != nil {
@@ -324,13 +345,16 @@ func (h *PageHandler) UploadPageImage(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Failure 503 {object} ErrorResponse
+// GetPageImage Mengambil metadata gambar halaman untuk user pemiliknya.
 // @Router /pages/{page_id}/images/{image_id} [get]
 func (h *PageHandler) GetPageImage(w http.ResponseWriter, r *http.Request) {
 	principal, pageID, imageID, ok := pageRequestIdentity(w, r, true)
 	if !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	image, err := h.pages.GetPageImage(ctx, principal.UserID, pageID, imageID)
 	if err != nil {
@@ -370,7 +394,9 @@ func (h *PageHandler) DeletePageImage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := h.pages.DeletePageImage(ctx, principal.UserID, pageID, imageID); err != nil {
 		if errors.Is(err, business.ErrPageImageNotFound) {
@@ -389,6 +415,7 @@ func (h *PageHandler) DeletePageImage(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// pagePrincipal Mengambil principal yang telah disimpan middleware autentikasi.
 func pagePrincipal(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, bool) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
 	if !ok || principal.UserID <= 0 {
@@ -398,6 +425,7 @@ func pagePrincipal(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal
 	return principal, true
 }
 
+// pageRequestIdentity Memvalidasi principal serta ID halaman dan gambar dari route.
 func pageRequestIdentity(w http.ResponseWriter, r *http.Request, requireImageID bool) (models.AuthPrincipal, int64, int64, bool) {
 	principal, ok := pagePrincipal(w, r)
 	if !ok {
@@ -419,9 +447,12 @@ func pageRequestIdentity(w http.ResponseWriter, r *http.Request, requireImageID 
 	return principal, pageID, imageID, true
 }
 
+// decodePageJSONBody mendekode page jsonbody pada lapisan HTTP API.
 func decodePageJSONBody(w http.ResponseWriter, r *http.Request, target any) bool {
+	// Batasi ukuran body request agar payload besar tidak menghabiskan resource server.
 	r.Body = http.MaxBytesReader(w, r.Body, maxPageJSONRequestSize)
 	decoder := json.NewDecoder(r.Body)
+	// Tolak field JSON yang tidak dikenal agar kesalahan nama field mudah diketahui.
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		var maxBytesErr *http.MaxBytesError
@@ -432,6 +463,7 @@ func decodePageJSONBody(w http.ResponseWriter, r *http.Request, target any) bool
 		}
 		return false
 	}
+	// Pastikan tidak ada nilai JSON kedua setelah object utama; Decode harus berakhir dengan EOF.
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		var maxBytesErr *http.MaxBytesError
 		if errors.As(err, &maxBytesErr) {
@@ -444,6 +476,7 @@ func decodePageJSONBody(w http.ResponseWriter, r *http.Request, target any) bool
 	return true
 }
 
+// parsePageListFilter mengurai page list filter pada lapisan HTTP API.
 func parsePageListFilter(r *http.Request) (business.PageListFilter, error) {
 	filter := business.PageListFilter{Limit: 50}
 	if value := strings.TrimSpace(r.URL.Query().Get("limit")); value != "" {
@@ -463,6 +496,7 @@ func parsePageListFilter(r *http.Request) (business.PageListFilter, error) {
 	return filter, nil
 }
 
+// writeMultipartError menulis multipart error pada lapisan HTTP API.
 func writeMultipartError(w http.ResponseWriter, err error) {
 	var maxBytesErr *http.MaxBytesError
 	if errors.As(err, &maxBytesErr) {

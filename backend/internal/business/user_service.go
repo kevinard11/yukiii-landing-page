@@ -14,6 +14,7 @@ import (
 
 var ErrInvalidUserInput = errors.New("data user tidak valid")
 
+// CreateUserInput menampung data input untuk operasi create user input.
 type CreateUserInput struct {
 	Username string
 	Email    string
@@ -21,6 +22,7 @@ type CreateUserInput struct {
 	Profile  models.Profile
 }
 
+// UpdateUserInput menampung data input untuk operasi update user input.
 type UpdateUserInput struct {
 	Username        *string
 	Email           *string
@@ -29,6 +31,7 @@ type UpdateUserInput struct {
 	AdminOverride   bool
 }
 
+// userRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
 type userRepository interface {
 	GetAllUser(ctx context.Context) ([]models.User, error)
 	GetUserByID(ctx context.Context, userID int64) (models.User, error)
@@ -38,18 +41,22 @@ type userRepository interface {
 	UpdateUser(ctx context.Context, userID int64, username, email, passwordHash *string) (models.User, error)
 }
 
+// UserService menjalankan use case dan aturan bisnis fitur user.
 type UserService struct {
 	users userRepository
 }
 
+// NewUserService membuat user service dan menyiapkan dependency yang dibutuhkan.
 func NewUserService(users userRepository) *UserService {
 	return &UserService{users: users}
 }
 
+// GetAllUser Mengambil daftar user beserta data profil dan role.
 func (s *UserService) GetAllUser(ctx context.Context) ([]models.User, error) {
 	return s.users.GetAllUser(ctx)
 }
 
+// GetUserByIdentifier Mengambil user berdasarkan username atau email.
 func (s *UserService) GetUserByIdentifier(ctx context.Context, identifier string) (models.User, error) {
 	if userID, err := strconv.ParseInt(identifier, 10, 64); err == nil {
 		if userID <= 0 {
@@ -60,6 +67,7 @@ func (s *UserService) GetUserByIdentifier(ctx context.Context, identifier string
 	return s.users.GetUserByUsername(ctx, identifier)
 }
 
+// CreateUser membuat user sesuai aturan bisnis aplikasi.
 func (s *UserService) CreateUser(ctx context.Context, input CreateUserInput, role string) (models.User, error) {
 	input.Username = strings.TrimSpace(input.Username)
 	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
@@ -83,6 +91,7 @@ func (s *UserService) CreateUser(ctx context.Context, input CreateUserInput, rol
 	return s.users.CreateUser(ctx, input.Username, input.Email, string(passwordHash), role, input.Profile)
 }
 
+// UpdateUser memperbarui user sesuai aturan bisnis aplikasi.
 func (s *UserService) UpdateUser(ctx context.Context, userID int64, input UpdateUserInput) (models.User, error) {
 	var username, email, passwordHash *string
 	if input.Username != nil {
@@ -128,6 +137,7 @@ func (s *UserService) UpdateUser(ctx context.Context, userID int64, input Update
 	return s.users.UpdateUser(ctx, userID, username, email, passwordHash)
 }
 
+// validEmail Memeriksa format dasar alamat email.
 func validEmail(value string) bool {
 	parsed, err := mail.ParseAddress(value)
 	return err == nil && parsed.Address == value && strings.Contains(value, ".")

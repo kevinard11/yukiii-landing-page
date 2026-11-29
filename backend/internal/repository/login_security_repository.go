@@ -11,14 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// LoginSecurityRepository membaca dan mengubah data login security di PostgreSQL.
 type LoginSecurityRepository struct {
 	db *pgxpool.Pool
 }
 
+// NewLoginSecurityRepository membuat login security repository dan menyiapkan dependency yang dibutuhkan.
 func NewLoginSecurityRepository(db *pgxpool.Pool) *LoginSecurityRepository {
 	return &LoginSecurityRepository{db: db}
 }
 
+// GetAccountLoginState Mengambil jumlah gagal login dan status lock akun.
 func (r *LoginSecurityRepository) GetAccountLoginState(ctx context.Context, userID int64) (models.AccountLoginState, error) {
 	state, err := scanAccountLoginState(r.db.QueryRow(ctx, `
 		SELECT failed_attempts, window_started_at, is_locked, locked_at, lock_expires_at
@@ -34,11 +37,14 @@ func (r *LoginSecurityRepository) GetAccountLoginState(ctx context.Context, user
 	return state, nil
 }
 
+// RecordLoginFailure Mencatat login gagal dan menerapkan lock saat batas percobaan tercapai.
 func (r *LoginSecurityRepository) RecordLoginFailure(ctx context.Context, userID int64, username string) (models.LoginFailureOutcome, error) {
+	// Mulai transaksi agar perubahan terkait dapat di-commit bersama atau di-rollback bersama.
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return models.LoginFailureOutcome{}, fmt.Errorf("begin failed login transaction: %w", err)
 	}
+	// Rollback membersihkan transaksi bila fungsi keluar sebelum commit; setelah commit tidak ada perubahan lagi.
 	defer tx.Rollback(ctx)
 
 	var policy models.LoginSecurityPolicy
@@ -62,6 +68,7 @@ func (r *LoginSecurityRepository) RecordLoginFailure(ctx context.Context, userID
 		return models.LoginFailureOutcome{}, fmt.Errorf("lock account login state: %w", err)
 	}
 	if state.IsLocked {
+		// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 		if err := tx.Commit(ctx); err != nil {
 			return models.LoginFailureOutcome{}, fmt.Errorf("commit locked login state: %w", err)
 		}
@@ -103,17 +110,21 @@ func (r *LoginSecurityRepository) RecordLoginFailure(ctx context.Context, userID
 			return models.LoginFailureOutcome{}, fmt.Errorf("create account lock notification: %w", err)
 		}
 	}
+	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {
 		return models.LoginFailureOutcome{}, fmt.Errorf("commit failed login state: %w", err)
 	}
 	return models.LoginFailureOutcome{State: state, MaxFailedAttempts: policy.MaxFailedAttempts, FailureWindowMinutes: policy.FailureWindowMinutes}, nil
 }
 
+// RecordSuccessfulLogin Menghapus hitungan gagal login setelah autentikasi berhasil.
 func (r *LoginSecurityRepository) RecordSuccessfulLogin(ctx context.Context, userID int64) error {
+	// Mulai transaksi agar perubahan terkait dapat di-commit bersama atau di-rollback bersama.
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin successful login transaction: %w", err)
 	}
+	// Rollback membersihkan transaksi bila fungsi keluar sebelum commit; setelah commit tidak ada perubahan lagi.
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO public.user_login_security (user_id)
@@ -151,12 +162,14 @@ func (r *LoginSecurityRepository) RecordSuccessfulLogin(ctx context.Context, use
 			return fmt.Errorf("create automatic account unlock notification: %w", err)
 		}
 	}
+	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit successful login state: %w", err)
 	}
 	return nil
 }
 
+// GetLoginSecurityPolicy Mengambil aturan batas gagal login dan durasi lock.
 func (r *LoginSecurityRepository) GetLoginSecurityPolicy(ctx context.Context) (models.LoginSecurityPolicy, error) {
 	var policy models.LoginSecurityPolicy
 	err := r.db.QueryRow(ctx, `
@@ -169,6 +182,7 @@ func (r *LoginSecurityRepository) GetLoginSecurityPolicy(ctx context.Context) (m
 	return policy, nil
 }
 
+// UpdateLoginSecurityPolicy Menyimpan perubahan aturan keamanan login.
 func (r *LoginSecurityRepository) UpdateLoginSecurityPolicy(ctx context.Context, policy models.LoginSecurityPolicy) (models.LoginSecurityPolicy, error) {
 	var updated models.LoginSecurityPolicy
 	err := r.db.QueryRow(ctx, `
@@ -187,6 +201,7 @@ func (r *LoginSecurityRepository) UpdateLoginSecurityPolicy(ctx context.Context,
 	return updated, nil
 }
 
+// ListLockedAccounts Mengambil daftar akun yang sedang terkunci.
 func (r *LoginSecurityRepository) ListLockedAccounts(ctx context.Context) ([]models.LockedAccount, error) {
 	rows, err := r.db.Query(ctx, `
 		SELECT u.user_id, u.username, state.failed_attempts, state.locked_at, state.lock_expires_at, state.updated_at
@@ -198,6 +213,7 @@ func (r *LoginSecurityRepository) ListLockedAccounts(ctx context.Context) ([]mod
 	if err != nil {
 		return nil, fmt.Errorf("query locked accounts: %w", err)
 	}
+	// Tutup hasil query agar cursor dan koneksi database dapat digunakan kembali.
 	defer rows.Close()
 
 	accounts := make([]models.LockedAccount, 0)
@@ -214,11 +230,14 @@ func (r *LoginSecurityRepository) ListLockedAccounts(ctx context.Context) ([]mod
 	return accounts, nil
 }
 
+// UnlockAccount Membuka lock akun dan mencatat admin yang melakukannya.
 func (r *LoginSecurityRepository) UnlockAccount(ctx context.Context, userID, adminID int64, adminUsername string) error {
+	// Mulai transaksi agar perubahan terkait dapat di-commit bersama atau di-rollback bersama.
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin unlock account transaction: %w", err)
 	}
+	// Rollback membersihkan transaksi bila fungsi keluar sebelum commit; setelah commit tidak ada perubahan lagi.
 	defer tx.Rollback(ctx)
 
 	var username string
@@ -256,12 +275,14 @@ func (r *LoginSecurityRepository) UnlockAccount(ctx context.Context, userID, adm
 	if err := insertSecurityNotifications(ctx, tx, userID, &adminID, "account_unlocked", "Akun dibuka oleh admin", message); err != nil {
 		return fmt.Errorf("create account unlock notification: %w", err)
 	}
+	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit account unlock: %w", err)
 	}
 	return nil
 }
 
+// insertSecurityNotifications Membuat notifikasi keamanan bagi penerima terkait.
 func insertSecurityNotifications(ctx context.Context, tx pgx.Tx, userID int64, actorUserID *int64, eventType, title, message string) error {
 	const insert = `
 		INSERT INTO public.notifications
@@ -282,10 +303,12 @@ func insertSecurityNotifications(ctx context.Context, tx pgx.Tx, userID int64, a
 	return err
 }
 
+// loginStateScanner menyimpan state yang dibutuhkan fitur login status scanner.
 type loginStateScanner interface {
 	Scan(dest ...any) error
 }
 
+// scanAccountLoginState Memetakan hasil query ke model status keamanan login.
 func scanAccountLoginState(row loginStateScanner) (models.AccountLoginState, error) {
 	var state models.AccountLoginState
 	err := row.Scan(&state.FailedAttempts, &state.WindowStartedAt, &state.IsLocked, &state.LockedAt, &state.LockExpiresAt)

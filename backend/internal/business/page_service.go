@@ -32,11 +32,13 @@ const (
 	maxPageListLimit   = 100
 )
 
+// PageListFilter menyimpan state yang dibutuhkan fitur halaman list filter.
 type PageListFilter struct {
 	Limit  int
 	Offset int
 }
 
+// pageRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
 type pageRepository interface {
 	CreatePage(context.Context, int64, string, []byte, []int64) (models.Page, error)
 	GetPagesByUserID(context.Context, int64, int, int) ([]models.Page, int, error)
@@ -51,6 +53,7 @@ type pageRepository interface {
 	DeletePageImage(context.Context, int64, int64, int64) error
 }
 
+// pageObjectStore menyimpan state yang dibutuhkan fitur halaman object store.
 type pageObjectStore interface {
 	Put(context.Context, string, string, int64, io.Reader) (storage.ObjectInfo, error)
 	Remove(context.Context, string) error
@@ -58,15 +61,18 @@ type pageObjectStore interface {
 	PresignGet(context.Context, string, time.Duration) (*url.URL, error)
 }
 
+// PageService menjalankan use case dan aturan bisnis fitur halaman.
 type PageService struct {
 	pages   pageRepository
 	storage pageObjectStore
 }
 
+// NewPageService membuat page service dan menyiapkan dependency yang dibutuhkan.
 func NewPageService(pages pageRepository, objectStore pageObjectStore) *PageService {
 	return &PageService{pages: pages, storage: objectStore}
 }
 
+// CreatePage Memvalidasi data halaman dan relasi task sebelum menyimpannya.
 func (s *PageService) CreatePage(ctx context.Context, userID int64, input models.CreatePageRequest) (models.Page, error) {
 	input.Title = strings.TrimSpace(input.Title)
 	if userID <= 0 || !validPageTitle(input.Title) || !validLinkedTodoIDs(input.TodoIDs) {
@@ -88,6 +94,7 @@ func (s *PageService) CreatePage(ctx context.Context, userID int64, input models
 	return page, nil
 }
 
+// ListPages Mengambil halaman milik user berdasarkan filter dan pagination.
 func (s *PageService) ListPages(ctx context.Context, userID int64, filter PageListFilter) (models.PageListResponse, error) {
 	if userID <= 0 || filter.Limit < 1 || filter.Limit > maxPageListLimit || filter.Offset < 0 {
 		return models.PageListResponse{}, ErrInvalidPageInput
@@ -113,6 +120,7 @@ func (s *PageService) ListPages(ctx context.Context, userID int64, filter PageLi
 	return models.PageListResponse{Items: pages, Total: total, Limit: filter.Limit, Offset: filter.Offset}, nil
 }
 
+// GetPage mengambil halaman sesuai aturan bisnis aplikasi.
 func (s *PageService) GetPage(ctx context.Context, userID, pageID int64) (models.PageDetail, error) {
 	if userID <= 0 || pageID <= 0 {
 		return models.PageDetail{}, ErrInvalidPageInput
@@ -136,6 +144,7 @@ func (s *PageService) GetPage(ctx context.Context, userID, pageID int64) (models
 	return models.PageDetail{Page: page, Images: images}, nil
 }
 
+// UpdatePage Memvalidasi perubahan halaman dan relasi task sebelum menyimpan pembaruan.
 func (s *PageService) UpdatePage(ctx context.Context, userID, pageID int64, input models.UpdatePageRequest) (models.Page, error) {
 	if userID <= 0 || pageID <= 0 || (input.Title == nil && input.Content == nil && input.TodoIDs == nil) {
 		return models.Page{}, ErrInvalidPageInput
@@ -190,6 +199,7 @@ func (s *PageService) UpdatePage(ctx context.Context, userID, pageID int64, inpu
 	return page, nil
 }
 
+// validLinkedTodoIDs Memastikan ID task yang ditautkan valid dan tidak berulang.
 func validLinkedTodoIDs(todoIDs []int64) bool {
 	if len(todoIDs) > 50 {
 		return false
@@ -207,6 +217,7 @@ func validLinkedTodoIDs(todoIDs []int64) bool {
 	return true
 }
 
+// emptyLinkedTodos Membuat daftar relasi task kosong untuk response tanpa task tertaut.
 func emptyLinkedTodos(todos []models.LinkedTodo) []models.LinkedTodo {
 	if todos == nil {
 		return []models.LinkedTodo{}
@@ -214,6 +225,7 @@ func emptyLinkedTodos(todos []models.LinkedTodo) []models.LinkedTodo {
 	return todos
 }
 
+// DeletePage menghapus halaman sesuai aturan bisnis aplikasi.
 func (s *PageService) DeletePage(ctx context.Context, userID, pageID int64) error {
 	if userID <= 0 || pageID <= 0 {
 		return ErrInvalidPageInput
@@ -239,6 +251,7 @@ func (s *PageService) DeletePage(ctx context.Context, userID, pageID int64) erro
 	return nil
 }
 
+// UploadPageImage mengunggah halaman gambar sesuai aturan bisnis aplikasi.
 func (s *PageService) UploadPageImage(ctx context.Context, userID, pageID int64, filename, altText string, data []byte) (models.PageImage, error) {
 	filename = cleanOriginalFilename(filename)
 	altText = strings.TrimSpace(altText)
@@ -271,6 +284,7 @@ func (s *PageService) UploadPageImage(ctx context.Context, userID, pageID int64,
 	created, err := s.pages.CreatePageImage(ctx, image)
 	if err != nil {
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 		defer cancel()
 		cleanupErr := s.storage.Remove(cleanupCtx, info.ObjectKey)
 		if cleanupErr != nil {
@@ -281,6 +295,7 @@ func (s *PageService) UploadPageImage(ctx context.Context, userID, pageID int64,
 	return created, nil
 }
 
+// GetPageImage Mengambil metadata gambar halaman untuk user pemiliknya.
 func (s *PageService) GetPageImage(ctx context.Context, userID, pageID, imageID int64) (models.PageImageAccess, error) {
 	if userID <= 0 || pageID <= 0 || imageID <= 0 {
 		return models.PageImageAccess{}, ErrInvalidPageInput
@@ -300,6 +315,7 @@ func (s *PageService) GetPageImage(ctx context.Context, userID, pageID, imageID 
 	return models.PageImageAccess{PageImage: image, AccessURL: accessURL.String(), URLExpiresAt: time.Now().Add(urlLifetime)}, nil
 }
 
+// DeletePageImage menghapus halaman gambar sesuai aturan bisnis aplikasi.
 func (s *PageService) DeletePageImage(ctx context.Context, userID, pageID, imageID int64) error {
 	if userID <= 0 || pageID <= 0 || imageID <= 0 {
 		return ErrInvalidPageInput
@@ -320,10 +336,12 @@ func (s *PageService) DeletePageImage(ctx context.Context, userID, pageID, image
 	return nil
 }
 
+// validPageTitle Memastikan judul halaman terisi dan tidak melewati batas panjang.
 func validPageTitle(title string) bool {
 	return title != "" && utf8.RuneCountInString(title) <= maxPageTitleLength
 }
 
+// marshalPageDocument Memvalidasi blok editor lalu mengubah dokumen halaman menjadi JSON.
 func marshalPageDocument(document models.PageDocument) ([]byte, []int64, error) {
 	if document.Version != 1 || document.Blocks == nil || len(document.Blocks) > 500 {
 		return nil, nil, ErrInvalidPageInput
@@ -354,6 +372,7 @@ func marshalPageDocument(document models.PageDocument) ([]byte, []int64, error) 
 	return content, imageIDs, nil
 }
 
+// validPageBlock Memvalidasi jenis blok halaman dan bentuk data JSON-nya.
 func validPageBlock(blockType string, data map[string]json.RawMessage) bool {
 	stringField := func(name string, required bool) bool {
 		raw, ok := data[name]
@@ -405,11 +424,13 @@ func validPageBlock(blockType string, data map[string]json.RawMessage) bool {
 	}
 }
 
+// rawObject Memastikan isi JSON merupakan object.
 func rawObject(fields map[string]json.RawMessage) []byte {
 	encoded, _ := json.Marshal(fields)
 	return encoded
 }
 
+// pageObjectPrefix Membentuk prefix object MinIO untuk gambar milik sebuah halaman.
 func pageObjectPrefix(pageID int64) string {
 	return fmt.Sprintf("pages/%d/", pageID)
 }

@@ -21,11 +21,13 @@ type CreateTodoRequest struct {
 }
 
 // OptionalTime distinguishes an omitted PATCH field from an explicit null.
+// Set is true when JSON contains this key; Value is nil when the key is explicitly null.
 type OptionalTime struct {
 	Set   bool
 	Value *time.Time
 }
 
+// UnmarshalJSON membaca representasi JSON menjadi nilai model yang sesuai.
 func (v *OptionalTime) UnmarshalJSON(data []byte) error {
 	v.Set = true
 	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
@@ -41,11 +43,13 @@ func (v *OptionalTime) UnmarshalJSON(data []byte) error {
 }
 
 // OptionalInt64 distinguishes an omitted parent from null (move to top level).
+// Set is true when JSON contains this key; Value is nil when the key is explicitly null.
 type OptionalInt64 struct {
 	Set   bool
 	Value *int64
 }
 
+// UnmarshalJSON membaca representasi JSON menjadi nilai model yang sesuai.
 func (v *OptionalInt64) UnmarshalJSON(data []byte) error {
 	v.Set = true
 	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
@@ -61,6 +65,8 @@ func (v *OptionalInt64) UnmarshalJSON(data []byte) error {
 }
 
 // UpdateTodoRequest applies only the fields included in the request.
+// Pointer fields preserve the difference between an omitted field and its zero value.
+// OptionalTime and OptionalInt64 also preserve the difference between omission and JSON null.
 type UpdateTodoRequest struct {
 	Title        *string          `json:"title,omitempty" example:"Implementasikan endpoint todo"`
 	Description  *string          `json:"description,omitempty" example:"Tambahkan validasi dan dokumentasi"`

@@ -8,6 +8,7 @@ import (
 	"strings"
 )
 
+// parseTrustedProxies mengurai trusted proxies untuk pencatatan dan pengiriman log.
 func parseTrustedProxies(value string) ([]netip.Prefix, error) {
 	prefixes := make([]netip.Prefix, 0)
 	for _, item := range strings.Split(value, ",") {
@@ -32,6 +33,7 @@ func parseTrustedProxies(value string) ([]netip.Prefix, error) {
 	return prefixes, nil
 }
 
+// resolveClientIP menentukan client ip untuk pencatatan dan pengiriman log.
 func resolveClientIP(remoteAddress string, headers map[string][]string, trusted []netip.Prefix) string {
 	remoteIP, ok := parseAddress(remoteAddress)
 	if !ok {
@@ -65,6 +67,7 @@ func resolveClientIP(remoteAddress string, headers map[string][]string, trusted 
 	return remoteIP.String()
 }
 
+// parseAddress mengurai address untuk pencatatan dan pengiriman log.
 func parseAddress(value string) (netip.Addr, bool) {
 	value = strings.TrimSpace(value)
 	if host, _, err := net.SplitHostPort(value); err == nil {
@@ -77,6 +80,7 @@ func parseAddress(value string) (netip.Addr, bool) {
 	return address.Unmap(), true
 }
 
+// isTrustedProxy memeriksa trusted proxy untuk pencatatan dan pengiriman log.
 func isTrustedProxy(address netip.Addr, proxies []netip.Prefix) bool {
 	for _, proxy := range proxies {
 		if proxy.Contains(address) {
@@ -86,6 +90,7 @@ func isTrustedProxy(address netip.Addr, proxies []netip.Prefix) bool {
 	return false
 }
 
+// firstHeader Mengambil nilai pertama dari header request yang tersedia.
 func firstHeader(headers map[string][]string, name string) string {
 	for key, values := range headers {
 		if strings.EqualFold(key, name) && len(values) > 0 {
@@ -95,6 +100,7 @@ func firstHeader(headers map[string][]string, name string) string {
 	return ""
 }
 
+// safeRequestPath Membersihkan path request sebelum dimasukkan ke pesan log.
 func safeRequestPath(path string) string {
 	if path == "" {
 		return "/"

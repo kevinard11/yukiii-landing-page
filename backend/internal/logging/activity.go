@@ -7,6 +7,7 @@ import (
 	"strings"
 )
 
+// requestMessage Menyusun kalimat log aktivitas berisi IP, user, aksi, method, path, status, dan durasi.
 func requestMessage(actor, sourceIP string, request *http.Request, status int, durationMS int64, panicOccurred bool) string {
 	if actor == "" {
 		actor = "user"
@@ -33,6 +34,7 @@ func requestMessage(actor, sourceIP string, request *http.Request, status int, d
 		sourceIP, actor, action, verb, strconv.Quote(path), result, status, durationMS)
 }
 
+// describeActivity Menerjemahkan method dan path menjadi deskripsi aktivitas yang mudah dibaca.
 func describeActivity(method, path string) string {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	first := ""
@@ -122,6 +124,7 @@ func describeActivity(method, path string) string {
 	}
 }
 
+// safeActor Membersihkan username atau identifier agar aman dicetak sebagai aktor log.
 func safeActor(username string) string {
 	var builder strings.Builder
 	for _, character := range username {
@@ -139,6 +142,7 @@ func safeActor(username string) string {
 	return builder.String()
 }
 
+// syslogSeverity Memilih tingkat severity syslog berdasarkan status HTTP atau panic.
 func syslogSeverity(status int, panicOccurred bool) int {
 	if panicOccurred || status >= http.StatusInternalServerError {
 		return 3 // error

@@ -1,3 +1,4 @@
+// Mengatur server Vite dan meneruskan request API ke backend saat development.
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 

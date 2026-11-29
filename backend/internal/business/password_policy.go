@@ -9,6 +9,7 @@ import (
 var ErrWeakPassword = errors.New("password tidak memenuhi syarat keamanan")
 var ErrPasswordTooLong = errors.New("password melewati batas bcrypt 72 byte")
 
+// ValidatePassword Memeriksa panjang password serta syarat huruf besar, kecil, angka, dan simbol.
 func ValidatePassword(password string) error {
 	if len(password) > 72 {
 		return ErrPasswordTooLong

@@ -18,6 +18,7 @@ import (
 
 var ErrPasswordResetMailDelivery = errors.New("gagal mengirim email reset password")
 
+// passwordRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
 type passwordRepository interface {
 	GetCredentialsByID(ctx context.Context, userID int64) (models.UserCredentials, error)
 	GetUserByEmail(ctx context.Context, email string) (models.User, error)
@@ -27,10 +28,12 @@ type passwordRepository interface {
 	UpdatePasswordHash(ctx context.Context, userID int64, passwordHash string) error
 }
 
+// passwordResetMailer menyimpan state yang dibutuhkan fitur password reset mailer.
 type passwordResetMailer interface {
 	SendPasswordReset(to, resetURL string) error
 }
 
+// PasswordService menjalankan use case dan aturan bisnis fitur password.
 type PasswordService struct {
 	users    passwordRepository
 	mailer   passwordResetMailer
@@ -38,6 +41,7 @@ type PasswordService struct {
 	tokenTTL time.Duration
 }
 
+// NewPasswordService membuat password service dan menyiapkan dependency yang dibutuhkan.
 func NewPasswordService(users passwordRepository, mailer passwordResetMailer, resetURL string) *PasswordService {
 	return &PasswordService{
 		users:    users,
@@ -47,6 +51,7 @@ func NewPasswordService(users passwordRepository, mailer passwordResetMailer, re
 	}
 }
 
+// ChangePassword Memeriksa password saat ini sebelum menyimpan hash password baru.
 func (s *PasswordService) ChangePassword(ctx context.Context, userID int64, currentPassword, newPassword string) error {
 	if userID <= 0 || currentPassword == "" {
 		return ErrInvalidUserInput
@@ -68,6 +73,7 @@ func (s *PasswordService) ChangePassword(ctx context.Context, userID int64, curr
 	return s.users.UpdatePasswordHash(ctx, userID, string(hash))
 }
 
+// RequestPasswordReset Membuat token reset sekali pakai dan mengirim URL reset ke email.
 func (s *PasswordService) RequestPasswordReset(ctx context.Context, email string) error {
 	user, err := s.users.GetUserByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
 	if errors.Is(err, models.ErrUserNotFound) {
@@ -105,6 +111,7 @@ func (s *PasswordService) RequestPasswordReset(ctx context.Context, email string
 	return nil
 }
 
+// ResetPassword Memvalidasi token reset lalu mengganti password secara atomik.
 func (s *PasswordService) ResetPassword(ctx context.Context, token, newPassword string) error {
 	if token == "" {
 		return ErrInvalidUserInput
@@ -119,6 +126,7 @@ func (s *PasswordService) ResetPassword(ctx context.Context, token, newPassword 
 	return s.users.ConsumePasswordResetToken(ctx, hashResetToken(token), string(hash))
 }
 
+// hashResetToken menjalankan hash reset token sesuai aturan bisnis aplikasi.
 func hashResetToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])

@@ -11,19 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// TodoRepository membaca dan mengubah data task di PostgreSQL.
 type TodoRepository struct {
 	db *pgxpool.Pool
 }
 
+// NewTodoRepository membuat todo repository dan menyiapkan dependency yang dibutuhkan.
 func NewTodoRepository(db *pgxpool.Pool) *TodoRepository {
 	return &TodoRepository{db: db}
 }
 
+// CreateTodo Memvalidasi input dan aturan hierarki task, lalu menyimpan task beserta tautannya.
 func (r *TodoRepository) CreateTodo(ctx context.Context, todo models.Todo, position *int64, links []models.TodoLinkInput) (models.Todo, error) {
+	// Mulai transaksi agar perubahan terkait dapat di-commit bersama atau di-rollback bersama.
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return models.Todo{}, fmt.Errorf("begin create todo: %w", err)
 	}
+	// Rollback membersihkan transaksi bila fungsi keluar sebelum commit; setelah commit tidak ada perubahan lagi.
 	defer tx.Rollback(ctx)
 	if err := lockTodoUser(ctx, tx, todo.UserID); err != nil {
 		return models.Todo{}, err
@@ -81,12 +86,14 @@ func (r *TodoRepository) CreateTodo(ctx context.Context, todo models.Todo, posit
 		return models.Todo{}, err
 	}
 	created.Links = linkMap[created.TodoID]
+	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {
 		return models.Todo{}, fmt.Errorf("commit create todo: %w", err)
 	}
 	return created, nil
 }
 
+// ListTodos Mengambil task milik user berdasarkan filter dan pagination.
 func (r *TodoRepository) ListTodos(ctx context.Context, userID int64, filter models.TodoListFilter) ([]models.Todo, int64, error) {
 	var status, priority any
 	if filter.Status != nil {
@@ -128,6 +135,7 @@ func (r *TodoRepository) ListTodos(ctx context.Context, userID int64, filter mod
 	if err != nil {
 		return nil, 0, fmt.Errorf("query todos: %w", err)
 	}
+	// Tutup hasil query agar cursor dan koneksi database dapat digunakan kembali.
 	defer rows.Close()
 
 	todos := make([]models.Todo, 0)
@@ -156,6 +164,7 @@ func (r *TodoRepository) ListTodos(ctx context.Context, userID int64, filter mod
 	return todos, total, nil
 }
 
+// GetTodoByID Mengambil task berdasarkan ID yang dimiliki user.
 func (r *TodoRepository) GetTodoByID(ctx context.Context, userID, todoID int64) (models.Todo, error) {
 	todo, err := scanTodo(r.db.QueryRow(ctx, `
 		SELECT todo_id, user_id, parent_todo_id, title, description, status,
@@ -177,6 +186,7 @@ func (r *TodoRepository) GetTodoByID(ctx context.Context, userID, todoID int64) 
 	return todo, nil
 }
 
+// GetTodoDescendants Mengambil seluruh turunan task untuk menyusun struktur hierarki.
 func (r *TodoRepository) GetTodoDescendants(ctx context.Context, userID, todoID int64) ([]models.TodoDescendant, error) {
 	rows, err := r.db.Query(ctx, `
 		WITH RECURSIVE descendants AS (
@@ -201,6 +211,7 @@ func (r *TodoRepository) GetTodoDescendants(ctx context.Context, userID, todoID 
 	if err != nil {
 		return nil, fmt.Errorf("query subtasks: %w", err)
 	}
+	// Tutup hasil query agar cursor dan koneksi database dapat digunakan kembali.
 	defer rows.Close()
 
 	subtasks := make([]models.TodoDescendant, 0)
@@ -235,11 +246,14 @@ func (r *TodoRepository) GetTodoDescendants(ctx context.Context, userID, todoID 
 	return subtasks, nil
 }
 
+// UpdateTodo Memvalidasi perubahan dan tautan task, lalu menyimpan pembaruan.
 func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, changes models.TodoChanges) (models.Todo, int64, error) {
+	// Mulai transaksi agar perubahan terkait dapat di-commit bersama atau di-rollback bersama.
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return models.Todo{}, 0, fmt.Errorf("begin update todo: %w", err)
 	}
+	// Rollback membersihkan transaksi bila fungsi keluar sebelum commit; setelah commit tidak ada perubahan lagi.
 	defer tx.Rollback(ctx)
 	if err := lockTodoUser(ctx, tx, userID); err != nil {
 		return models.Todo{}, 0, err
@@ -377,16 +391,19 @@ func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, c
 		return models.Todo{}, 0, err
 	}
 	todo.Links = linkMap[todoID]
+	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {
 		return models.Todo{}, 0, fmt.Errorf("commit update todo: %w", err)
 	}
 	return todo, 0, nil
 }
 
+// todoLinkQueryer menyimpan state yang dibutuhkan fitur task tautan queryer.
 type todoLinkQueryer interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }
 
+// replaceTodoLinks Mengganti relasi tautan task di dalam transaksi database.
 func replaceTodoLinks(ctx context.Context, tx pgx.Tx, userID, todoID int64, links []models.TodoLinkInput) error {
 	if _, err := tx.Exec(ctx, `DELETE FROM public.todo_links WHERE user_id=$1 AND todo_id=$2`, userID, todoID); err != nil {
 		return fmt.Errorf("replace todo links: delete old links: %w", err)
@@ -423,6 +440,7 @@ func replaceTodoLinks(ctx context.Context, tx pgx.Tx, userID, todoID int64, link
 	return nil
 }
 
+// getTodoLinks Mengambil tautan halaman dan URL yang terhubung ke kumpulan task.
 func getTodoLinks(ctx context.Context, queryer todoLinkQueryer, userID int64, todoIDs []int64) (map[int64][]models.TodoLink, error) {
 	linksByTodo := make(map[int64][]models.TodoLink, len(todoIDs))
 	if len(todoIDs) == 0 {
@@ -443,6 +461,7 @@ func getTodoLinks(ctx context.Context, queryer todoLinkQueryer, userID int64, to
 	if err != nil {
 		return nil, fmt.Errorf("query todo links: %w", err)
 	}
+	// Tutup hasil query agar cursor dan koneksi database dapat digunakan kembali.
 	defer rows.Close()
 	for rows.Next() {
 		var todoID int64
@@ -463,11 +482,14 @@ func getTodoLinks(ctx context.Context, queryer todoLinkQueryer, userID int64, to
 	return linksByTodo, nil
 }
 
+// DeleteTodo menghapus task di PostgreSQL.
 func (r *TodoRepository) DeleteTodo(ctx context.Context, userID, todoID int64) error {
+	// Mulai transaksi agar perubahan terkait dapat di-commit bersama atau di-rollback bersama.
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin delete todo: %w", err)
 	}
+	// Rollback membersihkan transaksi bila fungsi keluar sebelum commit; setelah commit tidak ada perubahan lagi.
 	defer tx.Rollback(ctx)
 	if err := lockTodoUser(ctx, tx, userID); err != nil {
 		return err
@@ -482,16 +504,19 @@ func (r *TodoRepository) DeleteTodo(ctx context.Context, userID, todoID int64) e
 	if result.RowsAffected() == 0 {
 		return fmt.Errorf("%w: id %d", models.ErrTodoNotFound, todoID)
 	}
+	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit delete todo: %w", err)
 	}
 	return nil
 }
 
+// todoRowScanner menyimpan state yang dibutuhkan fitur task row scanner.
 type todoRowScanner interface {
 	Scan(dest ...any) error
 }
 
+// scanTodo Memetakan satu baris query ke model task.
 func scanTodo(row todoRowScanner) (models.Todo, error) {
 	todo := models.Todo{Links: []models.TodoLink{}}
 	var status, priority string
@@ -505,6 +530,7 @@ func scanTodo(row todoRowScanner) (models.Todo, error) {
 	return todo, err
 }
 
+// todoStatusValue Mengubah status task opsional menjadi parameter untuk query SQL.
 func todoStatusValue(status *models.TodoStatus) any {
 	if status == nil {
 		return nil
@@ -512,6 +538,7 @@ func todoStatusValue(status *models.TodoStatus) any {
 	return string(*status)
 }
 
+// todoPriorityValue Mengubah prioritas task opsional menjadi parameter untuk query SQL.
 func todoPriorityValue(priority *models.TodoPriority) any {
 	if priority == nil {
 		return nil
@@ -519,6 +546,7 @@ func todoPriorityValue(priority *models.TodoPriority) any {
 	return string(*priority)
 }
 
+// lockTodoUser Mengunci row user agar perubahan posisi task tetap konsisten.
 func lockTodoUser(ctx context.Context, tx pgx.Tx, userID int64) error {
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, fmt.Sprintf("kevinside.todos:%d", userID)); err != nil {
 		return fmt.Errorf("lock todo hierarchy for user %d: %w", userID, err)
@@ -526,6 +554,7 @@ func lockTodoUser(ctx context.Context, tx pgx.Tx, userID int64) error {
 	return nil
 }
 
+// sameTodoID Membandingkan dua ID task, termasuk ketika salah satunya kosong.
 func sameTodoID(first, second *int64) bool {
 	if first == nil || second == nil {
 		return first == nil && second == nil

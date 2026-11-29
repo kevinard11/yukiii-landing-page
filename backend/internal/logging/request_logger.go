@@ -14,6 +14,7 @@ import (
 
 const defaultBufferSize = 50
 
+// Config mendefinisikan komponen pencatatan aktivitas dan pengiriman log.
 type Config struct {
 	ApplicationName string
 	Hostname        string
@@ -21,6 +22,7 @@ type Config struct {
 	BufferSize      int
 }
 
+// RequestLogger mendefinisikan komponen pencatatan aktivitas dan pengiriman log.
 type RequestLogger struct {
 	application string
 	hostname    string
@@ -30,6 +32,7 @@ type RequestLogger struct {
 	sink        LogSink
 }
 
+// NewRequestLogger membuat request logger dan menyiapkan dependency yang dibutuhkan.
 func NewRequestLogger(config Config, output io.Writer, additionalSinks ...LogSink) (*RequestLogger, error) {
 	trusted, err := parseTrustedProxies(config.TrustedProxies)
 	if err != nil {
@@ -64,10 +67,12 @@ func NewRequestLogger(config Config, output io.Writer, additionalSinks ...LogSin
 	}, nil
 }
 
+// RecentLogs mengambil log terakhir.
 func (l *RequestLogger) RecentLogs() []string {
 	return l.buffer.Recent()
 }
 
+// Middleware menjalankan middleware untuk pencatatan dan pengiriman log.
 func (l *RequestLogger) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isSwaggerAssetRequest(r.URL.Path) {
@@ -107,6 +112,7 @@ func (l *RequestLogger) Middleware(next http.Handler) http.Handler {
 	})
 }
 
+// isSwaggerAssetRequest memeriksa swagger asset request untuk pencatatan dan pengiriman log.
 func isSwaggerAssetRequest(requestPath string) bool {
 	if requestPath == "/swagger/index.html" {
 		return false
@@ -114,16 +120,19 @@ func isSwaggerAssetRequest(requestPath string) bool {
 	return requestPath == "/swagger" || strings.HasPrefix(requestPath, "/swagger/") || strings.HasPrefix(requestPath, "/swagger-")
 }
 
+// clientIP Menentukan IP client dengan memperhatikan proxy yang dipercaya.
 func (l *RequestLogger) clientIP(request *http.Request) string {
 	return resolveClientIP(request.RemoteAddr, request.Header, l.trusted)
 }
 
+// formatSyslog Membentuk header dan isi pesan menggunakan format RFC5424.
 func (l *RequestLogger) formatSyslog(timestamp time.Time, severity int, message string) string {
 	priority := 16*8 + severity // local0 facility
 	return fmt.Sprintf("<%d>1 %s %s %s %s HTTP - %s", priority,
 		timestamp.Format(time.RFC3339Nano), l.hostname, l.application, l.processID, message)
 }
 
+// safeSyslogToken Membersihkan nilai header supaya tidak merusak format syslog.
 func safeSyslogToken(value string) string {
 	value = strings.Map(func(character rune) rune {
 		if character <= 0x20 || character > 0x7e {
@@ -137,11 +146,13 @@ func safeSyslogToken(value string) string {
 	return value
 }
 
+// statusWriter mendefinisikan komponen pencatatan aktivitas dan pengiriman log.
 type statusWriter struct {
 	http.ResponseWriter
 	status int
 }
 
+// WriteHeader menulis header untuk pencatatan dan pengiriman log.
 func (w *statusWriter) WriteHeader(status int) {
 	if w.status == 0 {
 		w.status = status
@@ -149,6 +160,7 @@ func (w *statusWriter) WriteHeader(status int) {
 	w.ResponseWriter.WriteHeader(status)
 }
 
+// Write menjalankan write untuk pencatatan dan pengiriman log.
 func (w *statusWriter) Write(content []byte) (int, error) {
 	if w.status == 0 {
 		w.WriteHeader(http.StatusOK)
@@ -156,6 +168,7 @@ func (w *statusWriter) Write(content []byte) (int, error) {
 	return w.ResponseWriter.Write(content)
 }
 
+// Unwrap menyediakan response writer asli.
 func (w *statusWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }

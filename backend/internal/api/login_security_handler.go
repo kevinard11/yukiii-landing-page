@@ -14,6 +14,7 @@ import (
 	"example.com/starter/backend/internal/models"
 )
 
+// loginSecurityService menetapkan operasi business yang digunakan handler HTTP.
 type loginSecurityService interface {
 	GetPolicy(ctx context.Context) (models.LoginSecurityPolicy, error)
 	UpdatePolicy(ctx context.Context, input business.UpdateLoginSecurityPolicyInput) (models.LoginSecurityPolicy, error)
@@ -21,10 +22,12 @@ type loginSecurityService interface {
 	UnlockAccount(ctx context.Context, userID int64, admin models.AuthPrincipal) error
 }
 
+// LoginSecurityHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type LoginSecurityHandler struct {
 	security loginSecurityService
 }
 
+// NewLoginSecurityHandler membuat login security handler dan menyiapkan dependency yang dibutuhkan.
 func NewLoginSecurityHandler(security loginSecurityService) *LoginSecurityHandler {
 	return &LoginSecurityHandler{security: security}
 }
@@ -44,7 +47,9 @@ func (h *LoginSecurityHandler) GetPolicy(w http.ResponseWriter, r *http.Request)
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	policy, err := h.security.GetPolicy(ctx)
 	if err != nil {
@@ -77,7 +82,9 @@ func (h *LoginSecurityHandler) UpdatePolicy(w http.ResponseWriter, r *http.Reque
 	if !decodeLoginSecurityBody(w, r, &request) {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	policy, err := h.security.UpdatePolicy(ctx, business.UpdateLoginSecurityPolicyInput{
 		MaxFailedAttempts:    request.MaxFailedAttempts,
@@ -106,12 +113,15 @@ func (h *LoginSecurityHandler) UpdatePolicy(w http.ResponseWriter, r *http.Reque
 // @Failure 401 {object} ErrorResponse
 // @Failure 403 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// ListLockedAccounts Mengambil daftar akun yang sedang terkunci.
 // @Router /admin/login-security/locked-users [get]
 func (h *LoginSecurityHandler) ListLockedAccounts(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	accounts, err := h.security.ListLockedAccounts(ctx)
 	if err != nil {
@@ -136,6 +146,7 @@ func (h *LoginSecurityHandler) ListLockedAccounts(w http.ResponseWriter, r *http
 // @Failure 404 {object} ErrorResponse
 // @Failure 409 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
+// UnlockAccount Membuka lock akun dan mencatat admin yang melakukannya.
 // @Router /admin/login-security/users/{user_id}/unlock [post]
 func (h *LoginSecurityHandler) UnlockAccount(w http.ResponseWriter, r *http.Request) {
 	admin, ok := requireAdmin(w, r)
@@ -147,7 +158,9 @@ func (h *LoginSecurityHandler) UnlockAccount(w http.ResponseWriter, r *http.Requ
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "user_id harus berupa bilangan bulat positif"})
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := h.security.UnlockAccount(ctx, userID, admin); err != nil {
 		switch {
@@ -164,6 +177,7 @@ func (h *LoginSecurityHandler) UnlockAccount(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, MessageResponse{Message: "Kunci akun berhasil dibuka"})
 }
 
+// requireAdmin Memastikan principal memiliki role admin sebelum mengakses operasi khusus admin.
 func requireAdmin(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, bool) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
 	if !ok {
@@ -177,14 +191,18 @@ func requireAdmin(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal,
 	return principal, true
 }
 
+// decodeLoginSecurityBody mendekode login security body pada lapisan HTTP API.
 func decodeLoginSecurityBody(w http.ResponseWriter, r *http.Request, target any) bool {
+	// Batasi ukuran body request agar payload besar tidak menghabiskan resource server.
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
+	// Tolak field JSON yang tidak dikenal agar kesalahan nama field mudah diketahui.
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Body JSON tidak valid"})
 		return false
 	}
+	// Pastikan tidak ada nilai JSON kedua setelah object utama; Decode harus berakhir dengan EOF.
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Body harus berisi satu objek JSON"})
 		return false

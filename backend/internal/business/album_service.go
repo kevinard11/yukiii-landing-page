@@ -29,16 +29,19 @@ const (
 	maxAlbumDescriptionLength = 5000
 )
 
+// AlbumInput menampung data input untuk operasi album input.
 type AlbumInput struct {
 	Title       string
 	Description string
 }
 
+// AlbumUpdateInput menampung data input untuk operasi album update input.
 type AlbumUpdateInput struct {
 	Title       *string
 	Description *string
 }
 
+// albumRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
 type albumRepository interface {
 	CreateAlbum(ctx context.Context, userID int64, title, description string) (models.Album, error)
 	GetAlbumsByUserID(ctx context.Context, userID int64) ([]models.Album, error)
@@ -51,11 +54,13 @@ type albumRepository interface {
 	DeletePhoto(ctx context.Context, userID, albumID, photoID int64) error
 }
 
+// AlbumService menjalankan use case dan aturan bisnis fitur album.
 type AlbumService struct {
 	albums  albumRepository
 	storage albumObjectStore
 }
 
+// albumObjectStore menyimpan state yang dibutuhkan fitur album object store.
 type albumObjectStore interface {
 	CreatePrefix(ctx context.Context, prefix string) error
 	Remove(ctx context.Context, objectKey string) error
@@ -64,10 +69,12 @@ type albumObjectStore interface {
 	PresignGet(ctx context.Context, objectKey string, expiry time.Duration) (*url.URL, error)
 }
 
+// NewAlbumService membuat album service dan menyiapkan dependency yang dibutuhkan.
 func NewAlbumService(albums albumRepository, storage albumObjectStore) *AlbumService {
 	return &AlbumService{albums: albums, storage: storage}
 }
 
+// CreateAlbum Memvalidasi data, membuat album, dan menyiapkan prefix penyimpanannya.
 func (s *AlbumService) CreateAlbum(ctx context.Context, userID int64, input AlbumInput) (models.Album, error) {
 	input.Title = strings.TrimSpace(input.Title)
 	input.Description = strings.TrimSpace(input.Description)
@@ -86,6 +93,7 @@ func (s *AlbumService) CreateAlbum(ctx context.Context, userID int64, input Albu
 	album.ObjectPrefix = albumObjectPrefix(album.AlbumID)
 	if err := s.storage.CreatePrefix(ctx, album.ObjectPrefix); err != nil {
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 		defer cancel()
 
 		markerCleanupErr := s.storage.Remove(cleanupCtx, album.ObjectPrefix)
@@ -98,6 +106,7 @@ func (s *AlbumService) CreateAlbum(ctx context.Context, userID int64, input Albu
 	return album, nil
 }
 
+// GetAlbumsByUserID mengambil album milik user sesuai aturan bisnis aplikasi.
 func (s *AlbumService) GetAlbumsByUserID(ctx context.Context, userID int64) ([]models.Album, error) {
 	if userID <= 0 {
 		return nil, ErrInvalidAlbumInput
@@ -115,6 +124,7 @@ func (s *AlbumService) GetAlbumsByUserID(ctx context.Context, userID int64) ([]m
 	return albums, nil
 }
 
+// GetAlbumDetail Mengambil detail album beserta metadata foto yang terdaftar.
 func (s *AlbumService) GetAlbumDetail(ctx context.Context, userID, albumID int64) (models.AlbumDetail, error) {
 	if userID <= 0 || albumID <= 0 {
 		return models.AlbumDetail{}, ErrInvalidAlbumInput
@@ -134,6 +144,7 @@ func (s *AlbumService) GetAlbumDetail(ctx context.Context, userID, albumID int64
 	return models.AlbumDetail{Album: album, Photos: photos}, nil
 }
 
+// UpdateAlbum memperbarui album sesuai aturan bisnis aplikasi.
 func (s *AlbumService) UpdateAlbum(ctx context.Context, userID, albumID int64, input AlbumUpdateInput) (models.Album, error) {
 	if userID <= 0 || albumID <= 0 || (input.Title == nil && input.Description == nil) {
 		return models.Album{}, ErrInvalidAlbumInput
@@ -160,6 +171,7 @@ func (s *AlbumService) UpdateAlbum(ctx context.Context, userID, albumID int64, i
 	return album, nil
 }
 
+// DeleteAlbum menghapus album sesuai aturan bisnis aplikasi.
 func (s *AlbumService) DeleteAlbum(ctx context.Context, userID, albumID int64) error {
 	if userID <= 0 || albumID <= 0 {
 		return ErrInvalidAlbumInput
@@ -179,6 +191,7 @@ func (s *AlbumService) DeleteAlbum(ctx context.Context, userID, albumID int64) e
 	return nil
 }
 
+// UploadPhoto Memvalidasi foto, mengunggah object, lalu menyimpan metadata foto.
 func (s *AlbumService) UploadPhoto(ctx context.Context, userID, albumID int64, filename, notes string, data []byte) (models.Photo, error) {
 	filename = cleanOriginalFilename(filename)
 	notes = strings.TrimSpace(notes)
@@ -217,6 +230,7 @@ func (s *AlbumService) UploadPhoto(ctx context.Context, userID, albumID int64, f
 	created, err := s.albums.CreatePhoto(ctx, photo)
 	if err != nil {
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 		defer cancel()
 		cleanupErr := s.storage.Remove(cleanupCtx, info.ObjectKey)
 		if cleanupErr != nil {
@@ -227,6 +241,7 @@ func (s *AlbumService) UploadPhoto(ctx context.Context, userID, albumID int64, f
 	return created, nil
 }
 
+// GetPhoto Mengambil metadata foto dan URL akses sementara dari MinIO.
 func (s *AlbumService) GetPhoto(ctx context.Context, userID, albumID, photoID int64) (models.PhotoAccess, error) {
 	if userID <= 0 || albumID <= 0 || photoID <= 0 {
 		return models.PhotoAccess{}, ErrInvalidPhotoInput
@@ -246,6 +261,7 @@ func (s *AlbumService) GetPhoto(ctx context.Context, userID, albumID, photoID in
 	return models.PhotoAccess{Photo: photo, AccessURL: accessURL.String(), URLExpiresAt: time.Now().Add(urlLifetime)}, nil
 }
 
+// DeletePhoto Menghapus metadata foto dan object terkait dari storage.
 func (s *AlbumService) DeletePhoto(ctx context.Context, userID, albumID, photoID int64) error {
 	if userID <= 0 || albumID <= 0 || photoID <= 0 {
 		return ErrInvalidPhotoInput
@@ -268,6 +284,7 @@ func (s *AlbumService) DeletePhoto(ctx context.Context, userID, albumID, photoID
 
 const maxPhotoNotesLength = 2000
 
+// cleanOriginalFilename Membersihkan nama file sebelum disimpan sebagai metadata.
 func cleanOriginalFilename(filename string) string {
 	filename = strings.ReplaceAll(filename, "\\", "/")
 	filename = path.Base(filename)
@@ -279,6 +296,7 @@ func cleanOriginalFilename(filename string) string {
 	return filename
 }
 
+// albumObjectPrefix Membentuk prefix object MinIO untuk foto milik sebuah album.
 func albumObjectPrefix(albumID int64) string {
 	return fmt.Sprintf("%d/", albumID)
 }

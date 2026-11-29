@@ -30,14 +30,17 @@ import (
 	minioStorage "example.com/starter/backend/internal/storage/minio"
 )
 
+// main merangkai konfigurasi, dependency, route, middleware, dan server HTTP backend.
 func main() {
 	startupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 
 	dbPool, err := database.NewPostgresPool(startupCtx)
 	if err != nil {
 		log.Fatalf("Gagal terhubung ke PostgreSQL: %v", err)
 	}
+	// Lepaskan seluruh koneksi database saat server berhenti.
 	defer dbPool.Close()
 
 	var albumObjectStore storage.ObjectStore
@@ -169,6 +172,7 @@ func main() {
 	apidocs.Register(rootMux)
 	wazuhSink := wazuhLogSink()
 	if closer, ok := wazuhSink.(interface{ Close() }); ok {
+		// Tutup server HTTP setelah proses shutdown selesai.
 		defer closer.Close()
 	}
 	requestLogger, err := logging.NewRequestLogger(logging.Config{
@@ -191,6 +195,7 @@ func main() {
 	}
 }
 
+// wazuhLogSink Menggabungkan log lokal dengan sink Wazuh yang meneruskan log secara asynchronous.
 func wazuhLogSink() logging.LogSink {
 	enabledValue := strings.TrimSpace(os.Getenv("WAZUH_SYSLOG_ENABLED"))
 	if enabledValue == "" {
@@ -228,6 +233,7 @@ func wazuhLogSink() logging.LogSink {
 	return sink
 }
 
+// developmentTokensEnabled Menentukan apakah token development aktif berdasarkan environment dan konfigurasi.
 func developmentTokensEnabled() (bool, error) {
 	configured := strings.TrimSpace(os.Getenv("DEV_TOKENS_ENABLED"))
 	if configured == "" {
@@ -240,6 +246,7 @@ func developmentTokensEnabled() (bool, error) {
 	return enabled, nil
 }
 
+// withCORS Menambahkan header CORS dan menjawab preflight request dari frontend.
 func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Origin") == "http://localhost:5173" {

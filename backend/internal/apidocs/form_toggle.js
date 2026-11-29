@@ -1,8 +1,10 @@
 (() => {
   const buttonClass = "kevinside-input-mode-button";
 
+  // Membaca JSON dari editor dan memastikan body berbentuk object.
   function parseBody(textarea) {
     try {
+      // JSON.parse dapat gagal sementara ketika pengguna sedang mengetik JSON yang belum lengkap.
       const value = JSON.parse(textarea.value || "{}");
       return value && typeof value === "object" && !Array.isArray(value)
         ? value
@@ -12,6 +14,7 @@
     }
   }
 
+  // Memperbarui nilai bertingkat pada object body berdasarkan nama field.
   function setPath(target, path, value) {
     const parts = path.split(".");
     let current = target;
@@ -23,6 +26,7 @@
     current[parts[parts.length - 1]] = value;
   }
 
+  // Mengubah object body bertingkat menjadi daftar field untuk mode form.
   function flatten(value, prefix = "", fields = []) {
     Object.entries(value || {}).forEach(([key, child]) => {
       const path = prefix ? `${prefix}.${key}` : key;
@@ -35,7 +39,9 @@
     return fields;
   }
 
+  // Menyinkronkan hasil edit form kembali ke editor JSON Swagger.
   function updateTextarea(textarea, value) {
+    // Setter native dan event input memberi tahu Swagger bahwa isi body telah berubah.
     const setter = Object.getOwnPropertyDescriptor(
       HTMLTextAreaElement.prototype,
       "value",
@@ -44,8 +50,10 @@
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
+  // Menambahkan pilihan JSON dan form pada editor request body Swagger.
   function addInputModes(textarea) {
     const bodyParameter = textarea.closest(".body-param");
+    // Swagger dapat merender ulang operasi; dataset mencegah toolbar dipasang dua kali.
     if (!bodyParameter || bodyParameter.dataset.kevInsideModes === "ready")
       return;
 
@@ -77,6 +85,7 @@
     bodyParameter.dataset.kevInsideModes = "ready";
 
     const showMode = (mode) => {
+      // Tampilkan hanya editor terpilih dan perbarui status tombol untuk pembaca layar.
       const isForm = mode === "form";
       const editor = textarea.closest(".body-param__text") || textarea;
       editor.hidden = isForm;
@@ -121,9 +130,11 @@
         }
 
         input.addEventListener("input", () => {
+          // Baca JSON terkini agar perubahan field ini tidak menimpa field lainnya.
           const current = parseBody(textarea) || {};
           let nextValue =
             input.type === "checkbox" ? input.checked : input.value;
+          // Pertahankan tipe number agar Swagger mengirim angka, bukan string.
           if (typeof initialValue === "number" && input.value.trim() !== "") {
             const numberValue = Number(input.value);
             nextValue = Number.isFinite(numberValue)
@@ -143,6 +154,7 @@
     formButton.addEventListener("click", () => showMode("form"));
   }
 
+  // Memasang tampilan form sekali agar kontrol tambahan mudah dibaca.
   function installStyles() {
     if (document.getElementById("kevinside-request-form-styles")) return;
     const style = document.createElement("style");

@@ -17,12 +17,14 @@ const (
 	DevelopmentAinayaToken = "ainayaaurel"
 )
 
+// AuthTokenService menjalankan use case dan aturan bisnis fitur auth token.
 type AuthTokenService struct {
 	jwtSecret                []byte
 	developmentTokensEnabled bool
 	developmentPrincipals    map[string]models.AuthPrincipal
 }
 
+// NewAuthTokenService membuat auth token service dan menyiapkan dependency yang dibutuhkan.
 func NewAuthTokenService(jwtSecret string, developmentTokensEnabled bool, developmentPrincipals map[string]models.AuthPrincipal) *AuthTokenService {
 	return &AuthTokenService{
 		jwtSecret:                []byte(jwtSecret),
@@ -31,18 +33,21 @@ func NewAuthTokenService(jwtSecret string, developmentTokensEnabled bool, develo
 	}
 }
 
+// authTokenClaims menyimpan state yang dibutuhkan fitur auth token claims.
 type authTokenClaims struct {
 	Username string    `json:"username"`
 	Role     tokenRole `json:"role"`
 	jwt.RegisteredClaims
 }
 
+// tokenRole menyimpan state yang dibutuhkan fitur token role.
 type tokenRole struct {
 	RoleID          int16  `json:"role_id"`
 	RoleName        string `json:"role_name"`
 	RoleDescription string `json:"role_description"`
 }
 
+// ValidateToken Memvalidasi JWT atau token development lalu menghasilkan principal user.
 func (s *AuthTokenService) ValidateToken(tokenString string) (models.AuthPrincipal, error) {
 	if principal, ok := s.developmentPrincipals[tokenString]; ok && s.developmentTokensEnabled {
 		if principal.UserID <= 0 || principal.Username == "" || (principal.Role.RoleName != "admin" && principal.Role.RoleName != "user") {

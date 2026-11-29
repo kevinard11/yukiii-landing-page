@@ -13,16 +13,19 @@ import (
 	"example.com/starter/backend/internal/models"
 )
 
+// photoService menetapkan operasi business yang digunakan handler HTTP.
 type photoService interface {
 	UploadPhoto(ctx context.Context, userID, albumID int64, filename, notes string, data []byte) (models.Photo, error)
 	GetPhoto(ctx context.Context, userID, albumID, photoID int64) (models.PhotoAccess, error)
 	DeletePhoto(ctx context.Context, userID, albumID, photoID int64) error
 }
 
+// PhotoHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type PhotoHandler struct {
 	photos photoService
 }
 
+// NewPhotoHandler membuat photo handler dan menyiapkan dependency yang dibutuhkan.
 func NewPhotoHandler(photos photoService) *PhotoHandler {
 	return &PhotoHandler{photos: photos}
 }
@@ -44,12 +47,14 @@ func NewPhotoHandler(photos photoService) *PhotoHandler {
 // @Failure 413 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Failure 503 {object} ErrorResponse
+// UploadPhoto Memvalidasi foto, mengunggah object, lalu menyimpan metadata foto.
 // @Router /albums/{album_id}/photos [post]
 func (h *PhotoHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	principal, albumID, _, ok := h.requestIdentity(w, r, false)
 	if !ok {
 		return
 	}
+	// Batasi ukuran body request agar payload besar tidak menghabiskan resource server.
 	r.Body = http.MaxBytesReader(w, r.Body, maxPhotoUploadSize+(1<<20))
 	if err := r.ParseMultipartForm(maxPhotoUploadSize); err != nil {
 		var maxBytesErr *http.MaxBytesError
@@ -61,6 +66,7 @@ func (h *PhotoHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.MultipartForm != nil {
+		// Bersihkan file sementara yang dibuat parser multipart setelah request selesai.
 		defer r.MultipartForm.RemoveAll()
 	}
 	file, header, err := r.FormFile("file")
@@ -68,6 +74,7 @@ func (h *PhotoHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Field file wajib diisi"})
 		return
 	}
+	// Tutup file sementara upload setelah pembacaan atau pengiriman selesai.
 	defer file.Close()
 
 	data, err := io.ReadAll(io.LimitReader(file, maxPhotoUploadSize+1))
@@ -83,7 +90,9 @@ func (h *PhotoHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusRequestEntityTooLarge, ErrorResponse{Error: "Ukuran file maksimal 10 MiB"})
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	photo, err := h.photos.UploadPhoto(ctx, principal.UserID, albumID, header.Filename, r.FormValue("notes"), data)
 	if err != nil {
@@ -121,13 +130,16 @@ func (h *PhotoHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Failure 503 {object} ErrorResponse
+// GetPhoto Mengambil metadata foto dan URL akses sementara dari MinIO.
 // @Router /albums/{album_id}/photos/{photo_id} [get]
 func (h *PhotoHandler) GetPhoto(w http.ResponseWriter, r *http.Request) {
 	principal, albumID, photoID, ok := h.requestIdentity(w, r, true)
 	if !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	photo, err := h.photos.GetPhoto(ctx, principal.UserID, albumID, photoID)
 	if err != nil {
@@ -161,13 +173,16 @@ func (h *PhotoHandler) GetPhoto(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Failure 503 {object} ErrorResponse
+// DeletePhoto Menghapus metadata foto dan object terkait dari storage.
 // @Router /albums/{album_id}/photos/{photo_id} [delete]
 func (h *PhotoHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
 	principal, albumID, photoID, ok := h.requestIdentity(w, r, true)
 	if !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := h.photos.DeletePhoto(ctx, principal.UserID, albumID, photoID); err != nil {
 		if errors.Is(err, business.ErrPhotoNotFound) {
@@ -186,6 +201,7 @@ func (h *PhotoHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// requestIdentity Memvalidasi principal dan ID album atau foto dari route.
 func (h *PhotoHandler) requestIdentity(w http.ResponseWriter, r *http.Request, requirePhotoID bool) (models.AuthPrincipal, int64, int64, bool) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
 	if !ok || principal.UserID <= 0 {

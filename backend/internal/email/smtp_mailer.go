@@ -11,6 +11,7 @@ import (
 	"strings"
 )
 
+// SMTPMailer menyimpan state yang dibutuhkan fitur smtpmailer.
 type SMTPMailer struct {
 	host     string
 	port     string
@@ -20,6 +21,7 @@ type SMTPMailer struct {
 	devMode  bool
 }
 
+// NewSMTPMailerFromEnv mengirim email aplikasi.
 func NewSMTPMailerFromEnv() *SMTPMailer {
 	port := os.Getenv("SMTP_PORT")
 	if port == "" {
@@ -35,6 +37,7 @@ func NewSMTPMailerFromEnv() *SMTPMailer {
 	}
 }
 
+// SendPasswordReset mengirim email aplikasi.
 func (m *SMTPMailer) SendPasswordReset(to, resetURL string) error {
 	if m.host == "" || m.port == "" || m.from == "" {
 		if m.devMode {

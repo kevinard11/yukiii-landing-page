@@ -14,6 +14,7 @@ import (
 	"example.com/starter/backend/internal/models"
 )
 
+// albumService menetapkan operasi business yang digunakan handler HTTP.
 type albumService interface {
 	CreateAlbum(ctx context.Context, userID int64, input business.AlbumInput) (models.Album, error)
 	GetAlbumsByUserID(ctx context.Context, userID int64) ([]models.Album, error)
@@ -22,10 +23,12 @@ type albumService interface {
 	DeleteAlbum(ctx context.Context, userID, albumID int64) error
 }
 
+// AlbumHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type AlbumHandler struct {
 	albums albumService
 }
 
+// NewAlbumHandler membuat album handler dan menyiapkan dependency yang dibutuhkan.
 func NewAlbumHandler(albums albumService) *AlbumHandler {
 	return &AlbumHandler{albums: albums}
 }
@@ -48,7 +51,9 @@ func (h *AlbumHandler) GetAlbum(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	detail, err := h.albums.GetAlbumDetail(ctx, principal.UserID, albumID)
 	if err != nil {
@@ -83,19 +88,24 @@ func (h *AlbumHandler) UpdateAlbum(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Batasi ukuran body request agar payload besar tidak menghabiskan resource server.
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
+	// Tolak field JSON yang tidak dikenal agar kesalahan nama field mudah diketahui.
 	decoder.DisallowUnknownFields()
 	var request models.UpdateAlbumRequest
 	if err := decoder.Decode(&request); err != nil {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Body JSON tidak valid"})
 		return
 	}
+	// Pastikan tidak ada nilai JSON kedua setelah object utama; Decode harus berakhir dengan EOF.
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Body harus berisi satu objek JSON"})
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	album, err := h.albums.UpdateAlbum(ctx, principal.UserID, albumID, business.AlbumUpdateInput{Title: request.Title, Description: request.Description})
 	if err != nil {
@@ -133,7 +143,9 @@ func (h *AlbumHandler) DeleteAlbum(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 	if err := h.albums.DeleteAlbum(ctx, principal.UserID, albumID); err != nil {
 		if errors.Is(err, business.ErrAlbumNotFound) {
@@ -152,6 +164,7 @@ func (h *AlbumHandler) DeleteAlbum(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// requestIdentity Memvalidasi principal dan ID album atau foto dari route.
 func (h *AlbumHandler) requestIdentity(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, int64, bool) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
 	if !ok || principal.UserID <= 0 {
@@ -179,6 +192,7 @@ func (h *AlbumHandler) requestIdentity(w http.ResponseWriter, r *http.Request) (
 // @Failure 401 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Failure 503 {object} ErrorResponse
+// CreateAlbum Memvalidasi data, membuat album, dan menyiapkan prefix penyimpanannya.
 // @Router /albums [post]
 func (h *AlbumHandler) CreateAlbum(w http.ResponseWriter, r *http.Request) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
@@ -187,20 +201,25 @@ func (h *AlbumHandler) CreateAlbum(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Batasi ukuran body request agar payload besar tidak menghabiskan resource server.
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
+	// Tolak field JSON yang tidak dikenal agar kesalahan nama field mudah diketahui.
 	decoder.DisallowUnknownFields()
 	var request models.CreateAlbumRequest
 	if err := decoder.Decode(&request); err != nil {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Body JSON tidak valid"})
 		return
 	}
+	// Pastikan tidak ada nilai JSON kedua setelah object utama; Decode harus berakhir dengan EOF.
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Body harus berisi satu objek JSON"})
 		return
 	}
 
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 
 	album, err := h.albums.CreateAlbum(ctx, principal.UserID, business.AlbumInput{
@@ -242,7 +261,9 @@ func (h *AlbumHandler) GetAlbums(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
 
 	albums, err := h.albums.GetAlbumsByUserID(ctx, principal.UserID)
