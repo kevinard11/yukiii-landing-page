@@ -46,7 +46,7 @@ func (r *AlbumRepository) GetAlbumsByUserID(ctx context.Context, userID int64) (
 	rows, err := r.db.Query(ctx, `
 		SELECT album_id, user_id, title, description, created_at, updated_at
 		FROM public.albums
-		WHERE user_id = $1
+		WHERE user_id = $1 AND is_deleted=FALSE
 		ORDER BY created_at DESC, album_id DESC
 	`, userID)
 	if err != nil {
@@ -82,7 +82,7 @@ func (r *AlbumRepository) GetAlbumByIDAndUserID(ctx context.Context, userID, alb
 	err := r.db.QueryRow(ctx, `
 		SELECT album_id, user_id, title, description, created_at, updated_at
 		FROM public.albums
-		WHERE album_id = $1 AND user_id = $2
+		WHERE album_id = $1 AND user_id = $2 AND is_deleted=FALSE
 	`, albumID, userID).Scan(
 		&album.AlbumID, &album.UserID, &album.Title, &album.Description,
 		&album.CreatedAt, &album.UpdatedAt,
@@ -99,9 +99,10 @@ func (r *AlbumRepository) GetAlbumByIDAndUserID(ctx context.Context, userID, alb
 // GetPhotosByAlbumID Mengambil metadata semua foto yang terdaftar pada album.
 func (r *AlbumRepository) GetPhotosByAlbumID(ctx context.Context, albumID int64) ([]models.Photo, error) {
 	rows, err := r.db.Query(ctx, `
-		SELECT photo_id, album_id, object_key, original_filename, content_type, size_bytes, notes, created_at, updated_at
-		FROM public.photos
-		WHERE album_id = $1
+		SELECT p.photo_id, p.album_id, p.object_key, p.original_filename, p.content_type, p.size_bytes, p.notes, p.created_at, p.updated_at
+		FROM public.photos p
+		JOIN public.albums a ON a.album_id = p.album_id
+		WHERE p.album_id = $1 AND p.is_deleted=FALSE AND a.is_deleted=FALSE
 		ORDER BY created_at DESC, photo_id DESC
 	`, albumID)
 	if err != nil {
@@ -130,7 +131,7 @@ func (r *AlbumRepository) UpdateAlbum(ctx context.Context, userID, albumID int64
 	err := r.db.QueryRow(ctx, `
 		UPDATE public.albums
 		SET title = COALESCE($3, title), description = COALESCE($4, description)
-		WHERE album_id = $1 AND user_id = $2
+		WHERE album_id = $1 AND user_id = $2 AND is_deleted=FALSE
 		RETURNING album_id, user_id, title, description, created_at, updated_at
 	`, albumID, userID, title, description).Scan(
 		&album.AlbumID, &album.UserID, &album.Title, &album.Description,
@@ -145,17 +146,25 @@ func (r *AlbumRepository) UpdateAlbum(ctx context.Context, userID, albumID int64
 	return album, nil
 }
 
-// DeleteAlbum menghapus album di PostgreSQL.
+// DeleteAlbum menandai album dan metadata fotonya sebagai terhapus di PostgreSQL.
 func (r *AlbumRepository) DeleteAlbum(ctx context.Context, userID, albumID int64) error {
-	result, err := r.db.Exec(ctx, `
-		DELETE FROM public.albums
-		WHERE album_id = $1 AND user_id = $2
-	`, albumID, userID)
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin soft delete album: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	result, err := tx.Exec(ctx, `UPDATE public.albums SET is_deleted=TRUE WHERE album_id=$1 AND user_id=$2 AND is_deleted=FALSE`, albumID, userID)
 	if err != nil {
 		return fmt.Errorf("delete album record: %w", err)
 	}
 	if result.RowsAffected() == 0 {
 		return fmt.Errorf("%w: id %d", models.ErrAlbumNotFound, albumID)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE public.photos SET is_deleted=TRUE WHERE album_id=$1 AND is_deleted=FALSE`, albumID); err != nil {
+		return fmt.Errorf("soft delete album photos: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit soft delete album: %w", err)
 	}
 	return nil
 }
@@ -183,7 +192,7 @@ func (r *AlbumRepository) GetPhotoByID(ctx context.Context, userID, albumID, pho
 		SELECT p.photo_id, p.album_id, p.object_key, p.original_filename, p.content_type, p.size_bytes, p.notes, p.created_at, p.updated_at
 		FROM public.photos p
 		JOIN public.albums a ON a.album_id = p.album_id
-		WHERE p.photo_id = $1 AND p.album_id = $2 AND a.user_id = $3
+		WHERE p.photo_id = $1 AND p.album_id = $2 AND a.user_id = $3 AND p.is_deleted=FALSE AND a.is_deleted=FALSE
 	`, photoID, albumID, userID).Scan(
 		&photo.PhotoID, &photo.AlbumID, &photo.ObjectKey, &photo.OriginalFilename,
 		&photo.ContentType, &photo.SizeBytes, &photo.Notes, &photo.CreatedAt, &photo.UpdatedAt,
@@ -197,13 +206,14 @@ func (r *AlbumRepository) GetPhotoByID(ctx context.Context, userID, albumID, pho
 	return photo, nil
 }
 
-// DeletePhoto Menghapus metadata foto dan object terkait dari storage.
+// DeletePhoto Menandai metadata foto sebagai terhapus; business layer membersihkan object storage.
 func (r *AlbumRepository) DeletePhoto(ctx context.Context, userID, albumID, photoID int64) error {
 	result, err := r.db.Exec(ctx, `
-		DELETE FROM public.photos p
+		UPDATE public.photos p SET is_deleted=TRUE
 		USING public.albums a
 		WHERE p.album_id = a.album_id
 		  AND p.photo_id = $1 AND p.album_id = $2 AND a.user_id = $3
+		  AND p.is_deleted=FALSE AND a.is_deleted=FALSE
 	`, photoID, albumID, userID)
 	if err != nil {
 		return fmt.Errorf("delete photo metadata: %w", err)

@@ -29,7 +29,8 @@ const userSelect = `
 	       COALESCE(p.hobbies, ''), COALESCE(p.phone, ''), COALESCE(p.job, '')
 	FROM public."user" AS u
 	JOIN public."role" AS r ON r.role_id = u.role_id
-	LEFT JOIN public.profile AS p ON p.user_id = u.user_id
+	LEFT JOIN public.profile AS p ON p.user_id = u.user_id AND p.is_deleted = FALSE
+	WHERE u.is_deleted = FALSE AND r.is_deleted = FALSE
 `
 
 // GetAllUser Mengambil daftar user beserta data profil dan role.
@@ -57,12 +58,12 @@ func (r *UserRepository) GetAllUser(ctx context.Context) ([]models.User, error) 
 
 // GetUserByID mengambil user berdasarkan ID di PostgreSQL.
 func (r *UserRepository) GetUserByID(ctx context.Context, userID int64) (models.User, error) {
-	return scanUser(r.db.QueryRow(ctx, userSelect+` WHERE u.user_id = $1`, userID))
+	return scanUser(r.db.QueryRow(ctx, userSelect+` AND u.user_id = $1`, userID))
 }
 
 // GetUserByUsername mengambil user by username di PostgreSQL.
 func (r *UserRepository) GetUserByUsername(ctx context.Context, username string) (models.User, error) {
-	return scanUser(r.db.QueryRow(ctx, userSelect+` WHERE u.username = $1`, username))
+	return scanUser(r.db.QueryRow(ctx, userSelect+` AND u.username = $1`, username))
 }
 
 // GetCredentialsByLogin Mengambil hash password dan status user untuk proses login.
@@ -73,7 +74,7 @@ func (r *UserRepository) GetCredentialsByLogin(ctx context.Context, identifier s
 		       u.created_at, u.updated_at, u.is_active
 		FROM public."user" AS u
 	JOIN public."role" AS r ON r.role_id = u.role_id
-		WHERE u.username = $1 OR LOWER(u.email) = $2
+		WHERE u.is_deleted = FALSE AND r.is_deleted = FALSE AND (u.username = $1 OR LOWER(u.email) = $2)
 		ORDER BY CASE WHEN LOWER(u.email) = $2 THEN 0 ELSE 1 END
 		LIMIT 1
 	`, identifier, strings.ToLower(identifier)).Scan(
@@ -105,7 +106,7 @@ func (r *UserRepository) GetCredentialsByID(ctx context.Context, userID int64) (
 		       u.created_at, u.updated_at, u.is_active
 		FROM public."user" AS u
 		JOIN public."role" AS r ON r.role_id = u.role_id
-		WHERE u.user_id = $1
+		WHERE u.user_id = $1 AND u.is_deleted = FALSE AND r.is_deleted = FALSE
 	`, userID).Scan(
 		&credentials.User.UserID,
 		&credentials.User.Username,
@@ -129,7 +130,7 @@ func (r *UserRepository) GetCredentialsByID(ctx context.Context, userID int64) (
 
 // GetUserByEmail mengambil user by email di PostgreSQL.
 func (r *UserRepository) GetUserByEmail(ctx context.Context, email string) (models.User, error) {
-	user, err := scanUser(r.db.QueryRow(ctx, userSelect+` WHERE LOWER(u.email) = $1`, strings.ToLower(email)))
+	user, err := scanUser(r.db.QueryRow(ctx, userSelect+` AND LOWER(u.email) = $1`, strings.ToLower(email)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.User{}, models.ErrUserNotFound
 	}
@@ -154,7 +155,7 @@ func (r *UserRepository) CreateUser(
 	if err := tx.QueryRow(ctx, `
 		SELECT role_id, role_name, role_description
 		FROM public."role"
-		WHERE role_name = $1
+		WHERE role_name = $1 AND is_deleted = FALSE
 	`, roleName).Scan(&role.RoleID, &role.RoleName, &role.RoleDescription); err != nil {
 		return models.User{}, fmt.Errorf("find role: %w", err)
 	}
@@ -204,7 +205,7 @@ func (r *UserRepository) UpdateUser(
 		    email = COALESCE($3, email),
 		    password_hash = COALESCE($4, password_hash),
 		    updated_at = CURRENT_TIMESTAMP
-		WHERE user_id = $1
+		WHERE user_id = $1 AND is_deleted = FALSE
 	`, userID, username, email, passwordHash)
 	if err != nil {
 		return models.User{}, mapUniqueViolation(err)
@@ -216,7 +217,7 @@ func (r *UserRepository) UpdateUser(
 func (r *UserRepository) UpdatePasswordHash(ctx context.Context, userID int64, passwordHash string) error {
 	commandTag, err := r.db.Exec(ctx, `
 		UPDATE public."user" SET password_hash = $2, updated_at = CURRENT_TIMESTAMP
-		WHERE user_id = $1
+		WHERE user_id = $1 AND is_deleted=FALSE
 	`, userID, passwordHash)
 	if err != nil {
 		return fmt.Errorf("update password: %w", err)
@@ -240,7 +241,7 @@ func (r *UserRepository) StorePasswordResetToken(ctx context.Context, userID int
 	if _, err := tx.Exec(ctx, `
 		UPDATE public.password_reset_tokens
 		SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP
-		WHERE user_id = $1 AND is_active
+		WHERE user_id = $1 AND is_active AND is_deleted = FALSE
 	`, userID); err != nil {
 		return fmt.Errorf("deactivate previous reset tokens: %w", err)
 	}
@@ -259,7 +260,7 @@ func (r *UserRepository) DeactivatePasswordResetToken(ctx context.Context, token
 	_, err := r.db.Exec(ctx, `
 		UPDATE public.password_reset_tokens
 		SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP
-		WHERE token_hash = $1 AND is_active
+		WHERE token_hash = $1 AND is_active AND is_deleted = FALSE
 	`, tokenHash)
 	if err != nil {
 		return fmt.Errorf("deactivate reset token: %w", err)
@@ -282,7 +283,7 @@ func (r *UserRepository) ConsumePasswordResetToken(ctx context.Context, tokenHas
 	err = tx.QueryRow(ctx, `
 		SELECT user_id, is_active, expires_at > CURRENT_TIMESTAMP
 		FROM public.password_reset_tokens
-		WHERE token_hash = $1
+		WHERE token_hash = $1 AND is_deleted = FALSE
 		FOR UPDATE
 	`, tokenHash).Scan(&userID, &isActive, &isUnexpired)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -298,7 +299,7 @@ func (r *UserRepository) ConsumePasswordResetToken(ctx context.Context, tokenHas
 		if _, err := tx.Exec(ctx, `
 			UPDATE public.password_reset_tokens
 			SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP
-			WHERE token_hash = $1
+			WHERE token_hash = $1 AND is_deleted=FALSE
 		`, tokenHash); err != nil {
 			return fmt.Errorf("deactivate expired reset token: %w", err)
 		}
@@ -312,14 +313,14 @@ func (r *UserRepository) ConsumePasswordResetToken(ctx context.Context, tokenHas
 	if _, err := tx.Exec(ctx, `
 		UPDATE public.password_reset_tokens
 		SET is_active = FALSE, used_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-		WHERE token_hash = $1
+		WHERE token_hash = $1 AND is_deleted=FALSE
 	`, tokenHash); err != nil {
 		return fmt.Errorf("mark reset token used: %w", err)
 	}
 
 	commandTag, err := tx.Exec(ctx, `
 		UPDATE public."user" SET password_hash = $2, updated_at = CURRENT_TIMESTAMP
-		WHERE user_id = $1
+		WHERE user_id = $1 AND is_deleted=FALSE
 	`, userID, passwordHash)
 	if err != nil {
 		return fmt.Errorf("set reset password: %w", err)

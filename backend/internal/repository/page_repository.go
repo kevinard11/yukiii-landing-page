@@ -52,13 +52,13 @@ func (r *PageRepository) CreatePage(ctx context.Context, userID int64, title str
 // GetPagesByUserID mengambil halaman milik user di PostgreSQL.
 func (r *PageRepository) GetPagesByUserID(ctx context.Context, userID int64, limit, offset int) ([]models.Page, int, error) {
 	var total int
-	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.pages WHERE user_id = $1`, userID).Scan(&total); err != nil {
+	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.pages WHERE user_id = $1 AND is_deleted=FALSE`, userID).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count pages for user: %w", err)
 	}
 	rows, err := r.db.Query(ctx, `
 		SELECT page_id, user_id, title, content, created_at, updated_at
 		FROM public.pages
-		WHERE user_id = $1
+		WHERE user_id = $1 AND is_deleted=FALSE
 		ORDER BY updated_at DESC, page_id DESC
 		LIMIT $2 OFFSET $3
 	`, userID, limit, offset)
@@ -87,7 +87,7 @@ func (r *PageRepository) GetPageByIDAndUserID(ctx context.Context, userID, pageI
 	page, err := scanPage(r.db.QueryRow(ctx, `
 		SELECT page_id, user_id, title, content, created_at, updated_at
 		FROM public.pages
-		WHERE page_id = $1 AND user_id = $2
+		WHERE page_id = $1 AND user_id = $2 AND is_deleted=FALSE
 	`, pageID, userID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.Page{}, fmt.Errorf("%w: id %d", models.ErrPageNotFound, pageID)
@@ -115,7 +115,7 @@ func (r *PageRepository) UpdatePage(ctx context.Context, userID, pageID int64, t
 		UPDATE public.pages
 		SET title = COALESCE($3, title),
 		    content = CASE WHEN $4::boolean THEN $5::jsonb ELSE content END
-		WHERE page_id = $1 AND user_id = $2
+		WHERE page_id = $1 AND user_id = $2 AND is_deleted=FALSE
 		RETURNING page_id, user_id, title, content, created_at, updated_at
 	`, pageID, userID, title, updateContent, contentValue))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -146,7 +146,9 @@ func (r *PageRepository) GetPageTodosByPageIDs(ctx context.Context, userID int64
 		SELECT l.page_id, t.todo_id, t.title
 		FROM public.todo_links l
 		JOIN public.todos t ON t.todo_id = l.todo_id AND t.user_id = l.user_id
+		JOIN public.pages p ON p.page_id = l.page_id AND p.user_id = l.user_id
 		WHERE l.user_id = $1 AND l.page_id = ANY($2::bigint[])
+		  AND l.is_deleted=FALSE AND t.is_deleted=FALSE AND p.is_deleted=FALSE
 		ORDER BY l.page_id, l.position, t.todo_id
 	`, userID, pageIDs)
 	if err != nil {
@@ -171,12 +173,12 @@ func (r *PageRepository) GetPageTodosByPageIDs(ctx context.Context, userID int64
 
 // replacePageTodoLinks Mengganti relasi halaman ke task di dalam transaksi database.
 func replacePageTodoLinks(ctx context.Context, tx pgx.Tx, userID, pageID int64, todoIDs []int64) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM public.todo_links WHERE user_id=$1 AND page_id=$2`, userID, pageID); err != nil {
-		return fmt.Errorf("replace page task links: delete old links: %w", err)
+	if _, err := tx.Exec(ctx, `UPDATE public.todo_links SET is_deleted=TRUE WHERE user_id=$1 AND page_id=$2 AND is_deleted=FALSE`, userID, pageID); err != nil {
+		return fmt.Errorf("replace page task links: soft delete old links: %w", err)
 	}
 	for position, todoID := range todoIDs {
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.todos WHERE user_id=$1 AND todo_id=$2)`, userID, todoID).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.todos WHERE user_id=$1 AND todo_id=$2 AND is_deleted=FALSE)`, userID, todoID).Scan(&exists); err != nil {
 			return fmt.Errorf("check linked todo %d: %w", todoID, err)
 		}
 		if !exists {
@@ -194,12 +196,26 @@ func replacePageTodoLinks(ctx context.Context, tx pgx.Tx, userID, pageID int64, 
 
 // DeletePage menghapus halaman di PostgreSQL.
 func (r *PageRepository) DeletePage(ctx context.Context, userID, pageID int64) error {
-	result, err := r.db.Exec(ctx, `DELETE FROM public.pages WHERE page_id = $1 AND user_id = $2`, pageID, userID)
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin soft delete page: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	result, err := tx.Exec(ctx, `UPDATE public.pages SET is_deleted=TRUE WHERE page_id = $1 AND user_id = $2 AND is_deleted=FALSE`, pageID, userID)
 	if err != nil {
 		return fmt.Errorf("delete page: %w", err)
 	}
 	if result.RowsAffected() == 0 {
 		return fmt.Errorf("%w: id %d", models.ErrPageNotFound, pageID)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE public.page_images SET is_deleted=TRUE WHERE page_id=$1 AND is_deleted=FALSE`, pageID); err != nil {
+		return fmt.Errorf("soft delete page image metadata: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE public.todo_links SET is_deleted=TRUE WHERE user_id=$1 AND page_id=$2 AND is_deleted=FALSE`, userID, pageID); err != nil {
+		return fmt.Errorf("soft delete page task links: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit soft delete page: %w", err)
 	}
 	return nil
 }
@@ -211,7 +227,7 @@ func (r *PageRepository) GetPageImages(ctx context.Context, userID, pageID int64
 		       i.content_type, i.size_bytes, i.alt_text, i.created_at, i.updated_at
 		FROM public.page_images i
 		JOIN public.pages p ON p.page_id = i.page_id
-		WHERE p.page_id = $1 AND p.user_id = $2
+		WHERE p.page_id = $1 AND p.user_id = $2 AND p.is_deleted=FALSE AND i.is_deleted=FALSE
 		ORDER BY i.created_at, i.image_id
 	`, pageID, userID)
 	if err != nil {
@@ -257,7 +273,7 @@ func (r *PageRepository) GetPageImage(ctx context.Context, userID, pageID, image
 		       i.content_type, i.size_bytes, i.alt_text, i.created_at, i.updated_at
 		FROM public.page_images i
 		JOIN public.pages p ON p.page_id = i.page_id
-		WHERE i.image_id = $1 AND i.page_id = $2 AND p.user_id = $3
+		WHERE i.image_id = $1 AND i.page_id = $2 AND p.user_id = $3 AND p.is_deleted=FALSE AND i.is_deleted=FALSE
 	`, imageID, pageID, userID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.PageImage{}, fmt.Errorf("%w: id %d", models.ErrPageImageNotFound, imageID)
@@ -275,7 +291,7 @@ func (r *PageRepository) PageImageBelongsToPage(ctx context.Context, userID, pag
 		SELECT EXISTS (
 			SELECT 1 FROM public.page_images i
 			JOIN public.pages p ON p.page_id = i.page_id
-			WHERE i.image_id = $1 AND i.page_id = $2 AND p.user_id = $3
+			WHERE i.image_id = $1 AND i.page_id = $2 AND p.user_id = $3 AND p.is_deleted=FALSE AND i.is_deleted=FALSE
 		)
 	`, imageID, pageID, userID).Scan(&exists)
 	if err != nil {
@@ -297,7 +313,7 @@ func (r *PageRepository) DeletePageImage(ctx context.Context, userID, pageID, im
 	var content []byte
 	err = tx.QueryRow(ctx, `
 		SELECT p.content FROM public.pages p
-		WHERE p.page_id = $1 AND p.user_id = $2 FOR UPDATE
+		WHERE p.page_id = $1 AND p.user_id = $2 AND p.is_deleted=FALSE FOR UPDATE
 	`, pageID, userID).Scan(&content)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("%w: id %d", models.ErrPageNotFound, pageID)
@@ -306,7 +322,7 @@ func (r *PageRepository) DeletePageImage(ctx context.Context, userID, pageID, im
 		return fmt.Errorf("lock page before image deletion: %w", err)
 	}
 	var exists bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.page_images WHERE page_id=$1 AND image_id=$2)`, pageID, imageID).Scan(&exists); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.page_images WHERE page_id=$1 AND image_id=$2 AND is_deleted=FALSE)`, pageID, imageID).Scan(&exists); err != nil {
 		return fmt.Errorf("check page image before deletion: %w", err)
 	}
 	if !exists {
@@ -336,8 +352,8 @@ func (r *PageRepository) DeletePageImage(ctx context.Context, userID, pageID, im
 	if _, err := tx.Exec(ctx, `UPDATE public.pages SET content=$1::jsonb WHERE page_id=$2`, updatedContent, pageID); err != nil {
 		return fmt.Errorf("remove page image references: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM public.page_images WHERE page_id=$1 AND image_id=$2`, pageID, imageID); err != nil {
-		return fmt.Errorf("delete page image metadata: %w", err)
+	if _, err := tx.Exec(ctx, `UPDATE public.page_images SET is_deleted=TRUE WHERE page_id=$1 AND image_id=$2 AND is_deleted=FALSE`, pageID, imageID); err != nil {
+		return fmt.Errorf("soft delete page image metadata: %w", err)
 	}
 	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {

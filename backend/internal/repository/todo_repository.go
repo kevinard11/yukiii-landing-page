@@ -35,7 +35,7 @@ func (r *TodoRepository) CreateTodo(ctx context.Context, todo models.Todo, posit
 	}
 	if todo.ParentTodoID != nil {
 		var parentIsSubtask bool
-		if err := tx.QueryRow(ctx, `SELECT parent_todo_id IS NOT NULL FROM public.todos WHERE user_id=$1 AND todo_id=$2 FOR UPDATE`, todo.UserID, *todo.ParentTodoID).Scan(&parentIsSubtask); errors.Is(err, pgx.ErrNoRows) {
+		if err := tx.QueryRow(ctx, `SELECT parent_todo_id IS NOT NULL FROM public.todos WHERE user_id=$1 AND todo_id=$2 AND is_deleted=FALSE FOR UPDATE`, todo.UserID, *todo.ParentTodoID).Scan(&parentIsSubtask); errors.Is(err, pgx.ErrNoRows) {
 			return models.Todo{}, fmt.Errorf("%w: parent id %d", models.ErrTodoNotFound, *todo.ParentTodoID)
 		} else if err != nil {
 			return models.Todo{}, fmt.Errorf("validate todo parent: %w", err)
@@ -45,14 +45,14 @@ func (r *TodoRepository) CreateTodo(ctx context.Context, todo models.Todo, posit
 		}
 		if _, err := tx.Exec(ctx, `
 			WITH RECURSIVE ancestors AS (
-				SELECT todo_id, parent_todo_id FROM public.todos WHERE user_id=$1 AND todo_id=$2
+				SELECT todo_id, parent_todo_id FROM public.todos WHERE user_id=$1 AND todo_id=$2 AND is_deleted=FALSE
 				UNION ALL
 				SELECT parent.todo_id, parent.parent_todo_id FROM public.todos parent
 				JOIN ancestors child ON parent.todo_id=child.parent_todo_id
-				WHERE parent.user_id=$1
+				WHERE parent.user_id=$1 AND parent.is_deleted=FALSE
 			)
 			UPDATE public.todos SET status='in_progress', completed_at=NULL
-			WHERE user_id=$1 AND todo_id IN (SELECT todo_id FROM ancestors) AND status='done'
+			WHERE user_id=$1 AND is_deleted=FALSE AND todo_id IN (SELECT todo_id FROM ancestors) AND status='done'
 		`, todo.UserID, *todo.ParentTodoID); err != nil {
 			return models.Todo{}, fmt.Errorf("reopen completed todo ancestors: %w", err)
 		}
@@ -67,7 +67,7 @@ func (r *TodoRepository) CreateTodo(ctx context.Context, todo models.Todo, posit
 			COALESCE($7::bigint, (
 				SELECT COALESCE(MAX(position), 0) + 1024
 				FROM public.todos
-				WHERE user_id = $1
+				WHERE user_id = $1 AND is_deleted = FALSE
 				  AND status = $5
 				  AND parent_todo_id IS NOT DISTINCT FROM $2
 			)), $8, $9, $10
@@ -104,6 +104,7 @@ func (r *TodoRepository) ListTodos(ctx context.Context, userID int64, filter mod
 	}
 	const filters = `
 		user_id = $1
+		AND is_deleted = FALSE
 		AND ($2::text IS NULL OR status = $2)
 		AND ($3::text IS NULL OR priority = $3)
 		AND ($4::bigint IS NULL OR parent_todo_id = $4)
@@ -170,7 +171,7 @@ func (r *TodoRepository) GetTodoByID(ctx context.Context, userID, todoID int64) 
 		SELECT todo_id, user_id, parent_todo_id, title, description, status,
 			priority, position, start_at, due_at, completed_at, created_at, updated_at
 		FROM public.todos
-		WHERE todo_id = $1 AND user_id = $2
+		WHERE todo_id = $1 AND user_id = $2 AND is_deleted = FALSE
 	`, todoID, userID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.Todo{}, fmt.Errorf("%w: id %d", models.ErrTodoNotFound, todoID)
@@ -194,7 +195,7 @@ func (r *TodoRepository) GetTodoDescendants(ctx context.Context, userID, todoID 
 				task.status, task.priority, task.position, task.start_at, task.due_at,
 				task.completed_at, task.created_at, task.updated_at, 1 AS depth,
 				ARRAY[task.todo_id]::bigint[] AS path
-			FROM public.todos task WHERE task.user_id=$1 AND task.parent_todo_id=$2
+			FROM public.todos task WHERE task.user_id=$1 AND task.parent_todo_id=$2 AND task.is_deleted=FALSE
 			UNION ALL
 			SELECT child.todo_id, child.user_id, child.parent_todo_id, child.title, child.description,
 				child.status, child.priority, child.position, child.start_at, child.due_at,
@@ -202,7 +203,7 @@ func (r *TodoRepository) GetTodoDescendants(ctx context.Context, userID, todoID 
 				parent.path || child.todo_id
 			FROM public.todos child JOIN descendants parent
 				ON child.user_id=$1 AND child.parent_todo_id=parent.todo_id
-			WHERE NOT child.todo_id=ANY(parent.path)
+			WHERE child.is_deleted=FALSE AND NOT child.todo_id=ANY(parent.path)
 		)
 		SELECT todo_id, user_id, parent_todo_id, title, description, status, priority,
 			position, start_at, due_at, completed_at, created_at, updated_at, depth
@@ -260,7 +261,7 @@ func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, c
 	}
 	current, err := scanTodo(tx.QueryRow(ctx, `SELECT todo_id, user_id, parent_todo_id, title, description, status,
 		priority, position, start_at, due_at, completed_at, created_at, updated_at
-		FROM public.todos WHERE user_id=$1 AND todo_id=$2 FOR UPDATE`, userID, todoID))
+		FROM public.todos WHERE user_id=$1 AND todo_id=$2 AND is_deleted=FALSE FOR UPDATE`, userID, todoID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.Todo{}, 0, fmt.Errorf("%w: id %d", models.ErrTodoNotFound, todoID)
 	}
@@ -276,7 +277,7 @@ func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, c
 			return models.Todo{}, 0, models.ErrTodoCycle
 		}
 		var parentIsSubtask bool
-		if err := tx.QueryRow(ctx, `SELECT parent_todo_id IS NOT NULL FROM public.todos WHERE user_id=$1 AND todo_id=$2 FOR UPDATE`, userID, *parentID).Scan(&parentIsSubtask); errors.Is(err, pgx.ErrNoRows) {
+		if err := tx.QueryRow(ctx, `SELECT parent_todo_id IS NOT NULL FROM public.todos WHERE user_id=$1 AND todo_id=$2 AND is_deleted=FALSE FOR UPDATE`, userID, *parentID).Scan(&parentIsSubtask); errors.Is(err, pgx.ErrNoRows) {
 			return models.Todo{}, 0, fmt.Errorf("%w: parent id %d", models.ErrTodoNotFound, *parentID)
 		} else if err != nil {
 			return models.Todo{}, 0, fmt.Errorf("validate parent todo: %w", err)
@@ -286,7 +287,7 @@ func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, c
 		}
 		if changes.ParentTodoSet && !sameTodoID(parentID, current.ParentTodoID) {
 			var hasChildren bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.todos WHERE user_id=$1 AND parent_todo_id=$2)`, userID, todoID).Scan(&hasChildren); err != nil {
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.todos WHERE user_id=$1 AND parent_todo_id=$2 AND is_deleted=FALSE)`, userID, todoID).Scan(&hasChildren); err != nil {
 				return models.Todo{}, 0, fmt.Errorf("check existing todo subtasks: %w", err)
 			}
 			if hasChildren {
@@ -295,9 +296,9 @@ func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, c
 		}
 		var cycle bool
 		if err := tx.QueryRow(ctx, `WITH RECURSIVE ancestors(todo_id,parent_todo_id,path) AS (
-			SELECT todo_id,parent_todo_id,ARRAY[todo_id]::bigint[] FROM public.todos WHERE user_id=$1 AND todo_id=$2
+			SELECT todo_id,parent_todo_id,ARRAY[todo_id]::bigint[] FROM public.todos WHERE user_id=$1 AND todo_id=$2 AND is_deleted=FALSE
 			UNION ALL SELECT p.todo_id,p.parent_todo_id,a.path || p.todo_id FROM public.todos p
-			JOIN ancestors a ON p.todo_id=a.parent_todo_id WHERE p.user_id=$1 AND NOT p.todo_id=ANY(a.path)
+			JOIN ancestors a ON p.todo_id=a.parent_todo_id WHERE p.user_id=$1 AND p.is_deleted=FALSE AND NOT p.todo_id=ANY(a.path)
 		) SELECT EXISTS(SELECT 1 FROM ancestors WHERE todo_id=$3)`, userID, *parentID, todoID).Scan(&cycle); err != nil {
 			return models.Todo{}, 0, fmt.Errorf("check todo hierarchy cycle: %w", err)
 		}
@@ -322,9 +323,9 @@ func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, c
 	if newStatus == models.TodoStatusDone {
 		var openCount int64
 		if err := tx.QueryRow(ctx, `WITH RECURSIVE descendants AS (
-			SELECT todo_id,parent_todo_id,status FROM public.todos WHERE user_id=$1 AND parent_todo_id=$2
+			SELECT todo_id,parent_todo_id,status FROM public.todos WHERE user_id=$1 AND parent_todo_id=$2 AND is_deleted=FALSE
 			UNION ALL SELECT child.todo_id,child.parent_todo_id,child.status FROM public.todos child
-			JOIN descendants parent ON child.user_id=$1 AND child.parent_todo_id=parent.todo_id
+			JOIN descendants parent ON child.user_id=$1 AND child.parent_todo_id=parent.todo_id AND child.is_deleted=FALSE
 		) SELECT COUNT(*) FROM descendants WHERE status <> 'done'`, userID, todoID).Scan(&openCount); err != nil {
 			return models.Todo{}, 0, fmt.Errorf("count open todo descendants: %w", err)
 		}
@@ -344,7 +345,7 @@ func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, c
 				THEN (
 					SELECT COALESCE(MAX(destination.position), 0) + 1024
 					FROM public.todos destination
-					WHERE destination.user_id = task.user_id
+					WHERE destination.user_id = task.user_id AND destination.is_deleted = FALSE
 					  AND destination.status = COALESCE($5, task.status)
 					  AND destination.parent_todo_id IS NOT DISTINCT FROM
 						CASE WHEN $12 THEN $13 ELSE task.parent_todo_id END
@@ -360,7 +361,7 @@ func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, c
 				THEN COALESCE(task.completed_at, CURRENT_TIMESTAMP)
 				ELSE NULL
 			END
-		WHERE task.todo_id = $2 AND task.user_id = $1
+		WHERE task.todo_id = $2 AND task.user_id = $1 AND task.is_deleted = FALSE
 		RETURNING task.todo_id, task.user_id, task.parent_todo_id,
 			task.title, task.description, task.status, task.priority,
 			task.position, task.start_at, task.due_at, task.completed_at,
@@ -375,9 +376,9 @@ func (r *TodoRepository) UpdateTodo(ctx context.Context, userID, todoID int64, c
 	}
 	if todo.Status != models.TodoStatusDone && todo.ParentTodoID != nil {
 		if _, err := tx.Exec(ctx, `WITH RECURSIVE ancestors AS (
-			SELECT todo_id,parent_todo_id FROM public.todos WHERE user_id=$1 AND todo_id=$2
-			UNION ALL SELECT p.todo_id,p.parent_todo_id FROM public.todos p JOIN ancestors a ON p.todo_id=a.parent_todo_id WHERE p.user_id=$1
-		) UPDATE public.todos SET status='in_progress',completed_at=NULL WHERE user_id=$1 AND todo_id IN (SELECT todo_id FROM ancestors) AND status='done'`, userID, *todo.ParentTodoID); err != nil {
+			SELECT todo_id,parent_todo_id FROM public.todos WHERE user_id=$1 AND todo_id=$2 AND is_deleted=FALSE
+			UNION ALL SELECT p.todo_id,p.parent_todo_id FROM public.todos p JOIN ancestors a ON p.todo_id=a.parent_todo_id WHERE p.user_id=$1 AND p.is_deleted=FALSE
+		) UPDATE public.todos SET status='in_progress',completed_at=NULL WHERE user_id=$1 AND is_deleted=FALSE AND todo_id IN (SELECT todo_id FROM ancestors) AND status='done'`, userID, *todo.ParentTodoID); err != nil {
 			return models.Todo{}, 0, fmt.Errorf("reopen todo ancestors: %w", err)
 		}
 	}
@@ -405,13 +406,13 @@ type todoLinkQueryer interface {
 
 // replaceTodoLinks Mengganti relasi tautan task di dalam transaksi database.
 func replaceTodoLinks(ctx context.Context, tx pgx.Tx, userID, todoID int64, links []models.TodoLinkInput) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM public.todo_links WHERE user_id=$1 AND todo_id=$2`, userID, todoID); err != nil {
-		return fmt.Errorf("replace todo links: delete old links: %w", err)
+	if _, err := tx.Exec(ctx, `UPDATE public.todo_links SET is_deleted=TRUE WHERE user_id=$1 AND todo_id=$2 AND is_deleted=FALSE`, userID, todoID); err != nil {
+		return fmt.Errorf("replace todo links: soft delete old links: %w", err)
 	}
 	for position, link := range links {
 		if link.PageID != nil {
 			var exists bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.pages WHERE user_id=$1 AND page_id=$2)`, userID, *link.PageID).Scan(&exists); err != nil {
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.pages WHERE user_id=$1 AND page_id=$2 AND is_deleted=FALSE)`, userID, *link.PageID).Scan(&exists); err != nil {
 				return fmt.Errorf("check referenced page %d: %w", *link.PageID, err)
 			}
 			if !exists {
@@ -455,7 +456,7 @@ func getTodoLinks(ctx context.Context, queryer todoLinkQueryer, userID int64, to
 		       l.position
 		FROM public.todo_links l
 		LEFT JOIN public.pages p ON p.page_id = l.page_id AND p.user_id = l.user_id
-		WHERE l.user_id = $1 AND l.todo_id = ANY($2::bigint[])
+		WHERE l.user_id = $1 AND l.todo_id = ANY($2::bigint[]) AND l.is_deleted=FALSE AND (l.page_id IS NULL OR p.is_deleted=FALSE)
 		ORDER BY l.todo_id, l.position, l.todo_link_id
 	`, userID, todoIDs)
 	if err != nil {
@@ -494,15 +495,30 @@ func (r *TodoRepository) DeleteTodo(ctx context.Context, userID, todoID int64) e
 	if err := lockTodoUser(ctx, tx, userID); err != nil {
 		return err
 	}
-	result, err := tx.Exec(ctx, `
-		DELETE FROM public.todos
-		WHERE todo_id = $1 AND user_id = $2
+	var exists bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.todos WHERE todo_id=$1 AND user_id=$2 AND is_deleted=FALSE)`, todoID, userID).Scan(&exists); err != nil {
+		return fmt.Errorf("check todo before soft delete: %w", err)
+	}
+	if !exists {
+		return fmt.Errorf("%w: id %d", models.ErrTodoNotFound, todoID)
+	}
+	_, err = tx.Exec(ctx, `
+		WITH RECURSIVE descendants AS (
+			SELECT todo_id FROM public.todos WHERE todo_id=$1 AND user_id=$2 AND is_deleted=FALSE
+			UNION ALL
+			SELECT child.todo_id FROM public.todos child
+			JOIN descendants parent ON child.parent_todo_id=parent.todo_id
+			WHERE child.user_id=$2 AND child.is_deleted=FALSE
+		), marked AS (
+			UPDATE public.todos SET is_deleted=TRUE
+			WHERE user_id=$2 AND todo_id IN (SELECT todo_id FROM descendants) AND is_deleted=FALSE
+			RETURNING todo_id
+		)
+		UPDATE public.todo_links SET is_deleted=TRUE
+		WHERE user_id=$2 AND todo_id IN (SELECT todo_id FROM marked) AND is_deleted=FALSE
 	`, todoID, userID)
 	if err != nil {
 		return fmt.Errorf("delete todo: %w", err)
-	}
-	if result.RowsAffected() == 0 {
-		return fmt.Errorf("%w: id %d", models.ErrTodoNotFound, todoID)
 	}
 	// Commit menerapkan seluruh perubahan transaksi sebagai satu unit.
 	if err := tx.Commit(ctx); err != nil {

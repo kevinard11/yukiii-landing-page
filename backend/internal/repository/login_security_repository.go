@@ -26,7 +26,7 @@ func (r *LoginSecurityRepository) GetAccountLoginState(ctx context.Context, user
 	state, err := scanAccountLoginState(r.db.QueryRow(ctx, `
 		SELECT failed_attempts, window_started_at, is_locked, locked_at, lock_expires_at
 		FROM public.user_login_security
-		WHERE user_id = $1
+		WHERE user_id = $1 AND is_deleted=FALSE
 	`, userID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.AccountLoginState{}, nil
@@ -50,7 +50,7 @@ func (r *LoginSecurityRepository) RecordLoginFailure(ctx context.Context, userID
 	var policy models.LoginSecurityPolicy
 	if err := tx.QueryRow(ctx, `
 		SELECT max_failed_attempts, failure_window_minutes, lock_duration_minutes
-		FROM public.login_security_policy WHERE policy_id = 1 FOR SHARE
+		FROM public.login_security_policy WHERE policy_id = 1 AND is_deleted=FALSE FOR SHARE
 	`).Scan(&policy.MaxFailedAttempts, &policy.FailureWindowMinutes, &policy.LockDurationMinutes); err != nil {
 		return models.LoginFailureOutcome{}, fmt.Errorf("read login security policy: %w", err)
 	}
@@ -62,7 +62,7 @@ func (r *LoginSecurityRepository) RecordLoginFailure(ctx context.Context, userID
 	}
 	state, err := scanAccountLoginState(tx.QueryRow(ctx, `
 		SELECT failed_attempts, window_started_at, is_locked, locked_at, lock_expires_at
-		FROM public.user_login_security WHERE user_id = $1 FOR UPDATE
+		FROM public.user_login_security WHERE user_id = $1 AND is_deleted=FALSE FOR UPDATE
 	`, userID))
 	if err != nil {
 		return models.LoginFailureOutcome{}, fmt.Errorf("lock account login state: %w", err)
@@ -100,7 +100,7 @@ func (r *LoginSecurityRepository) RecordLoginFailure(ctx context.Context, userID
 		    lock_expires_at = $7,
 		    unlocked_at = NULL,
 		    unlocked_by_user_id = NULL
-		WHERE user_id = $1
+		WHERE user_id = $1 AND is_deleted=FALSE
 	`, userID, state.FailedAttempts, state.WindowStartedAt, now, state.IsLocked, state.LockedAt, state.LockExpiresAt); err != nil {
 		return models.LoginFailureOutcome{}, fmt.Errorf("update failed login state: %w", err)
 	}
@@ -139,7 +139,7 @@ func (r *LoginSecurityRepository) RecordSuccessfulLogin(ctx context.Context, use
 		SELECT security.is_locked, security.lock_expires_at, account_user.username
 		FROM public.user_login_security security
 		JOIN public."user" AS account_user ON account_user.user_id = security.user_id
-		WHERE security.user_id = $1 FOR UPDATE OF security
+		WHERE security.user_id = $1 AND security.is_deleted=FALSE AND account_user.is_deleted=FALSE FOR UPDATE OF security
 	`, userID).Scan(&isLocked, &lockExpiresAt, &username); err != nil {
 		return fmt.Errorf("read account lock state: %w", err)
 	}
@@ -152,7 +152,7 @@ func (r *LoginSecurityRepository) RecordSuccessfulLogin(ctx context.Context, use
 		    is_locked = FALSE, locked_at = NULL, lock_expires_at = NULL,
 		    unlocked_at = CASE WHEN is_locked THEN CURRENT_TIMESTAMP ELSE unlocked_at END,
 		    unlocked_by_user_id = NULL
-		WHERE user_id = $1
+		WHERE user_id = $1 AND is_deleted=FALSE
 	`, userID); err != nil {
 		return fmt.Errorf("reset failed login state: %w", err)
 	}
@@ -174,7 +174,7 @@ func (r *LoginSecurityRepository) GetLoginSecurityPolicy(ctx context.Context) (m
 	var policy models.LoginSecurityPolicy
 	err := r.db.QueryRow(ctx, `
 		SELECT max_failed_attempts, failure_window_minutes, lock_duration_minutes, created_at, updated_at
-		FROM public.login_security_policy WHERE policy_id = 1
+		FROM public.login_security_policy WHERE policy_id = 1 AND is_deleted=FALSE
 	`).Scan(&policy.MaxFailedAttempts, &policy.FailureWindowMinutes, &policy.LockDurationMinutes, &policy.CreatedAt, &policy.UpdatedAt)
 	if err != nil {
 		return models.LoginSecurityPolicy{}, fmt.Errorf("query login security policy: %w", err)
@@ -190,7 +190,7 @@ func (r *LoginSecurityRepository) UpdateLoginSecurityPolicy(ctx context.Context,
 		SET max_failed_attempts = $1,
 		    failure_window_minutes = $2,
 		    lock_duration_minutes = $3
-		WHERE policy_id = 1
+		WHERE policy_id = 1 AND is_deleted=FALSE
 		RETURNING max_failed_attempts, failure_window_minutes, lock_duration_minutes, created_at, updated_at
 	`, policy.MaxFailedAttempts, policy.FailureWindowMinutes, policy.LockDurationMinutes).Scan(
 		&updated.MaxFailedAttempts, &updated.FailureWindowMinutes, &updated.LockDurationMinutes, &updated.CreatedAt, &updated.UpdatedAt,
@@ -207,7 +207,8 @@ func (r *LoginSecurityRepository) ListLockedAccounts(ctx context.Context) ([]mod
 		SELECT u.user_id, u.username, state.failed_attempts, state.locked_at, state.lock_expires_at, state.updated_at
 		FROM public.user_login_security state
 	JOIN public."user" u ON u.user_id = state.user_id
-	WHERE state.is_locked
+	JOIN public.role role ON role.role_id=u.role_id
+	WHERE state.is_locked AND state.is_deleted=FALSE AND u.is_deleted=FALSE AND role.is_deleted=FALSE
 	ORDER BY state.locked_at DESC, u.user_id
 	`)
 	if err != nil {
@@ -241,14 +242,14 @@ func (r *LoginSecurityRepository) UnlockAccount(ctx context.Context, userID, adm
 	defer tx.Rollback(ctx)
 
 	var username string
-	if err := tx.QueryRow(ctx, `SELECT username FROM public."user" WHERE user_id = $1`, userID).Scan(&username); errors.Is(err, pgx.ErrNoRows) {
+	if err := tx.QueryRow(ctx, `SELECT username FROM public."user" WHERE user_id = $1 AND is_deleted=FALSE`, userID).Scan(&username); errors.Is(err, pgx.ErrNoRows) {
 		return models.ErrUserNotFound
 	} else if err != nil {
 		return fmt.Errorf("load locked account: %w", err)
 	}
 	var isLocked bool
 	if err := tx.QueryRow(ctx, `
-		SELECT is_locked FROM public.user_login_security WHERE user_id = $1 FOR UPDATE
+		SELECT is_locked FROM public.user_login_security WHERE user_id = $1 AND is_deleted=FALSE FOR UPDATE
 	`, userID).Scan(&isLocked); errors.Is(err, pgx.ErrNoRows) {
 		return models.ErrAccountNotLocked
 	} else if err != nil {
@@ -267,7 +268,7 @@ func (r *LoginSecurityRepository) UnlockAccount(ctx context.Context, userID, adm
 		    lock_expires_at = NULL,
 		    unlocked_at = CURRENT_TIMESTAMP,
 		    unlocked_by_user_id = $2
-		WHERE user_id = $1
+		WHERE user_id = $1 AND is_deleted=FALSE
 	`, userID, adminID); err != nil {
 		return fmt.Errorf("unlock account: %w", err)
 	}
@@ -298,7 +299,7 @@ func insertSecurityNotifications(ctx context.Context, tx pgx.Tx, userID int64, a
 		SELECT admin.user_id, $2, $1, $3, $4, $5, 'user', $1
 		FROM public."user" admin
 		JOIN public.role role ON role.role_id = admin.role_id
-		WHERE role.role_name = 'admin' AND admin.is_active AND admin.user_id <> $1
+		WHERE role.role_name = 'admin' AND admin.is_active AND admin.is_deleted=FALSE AND role.is_deleted=FALSE AND admin.user_id <> $1
 	`, userID, actorUserID, eventType, title, message)
 	return err
 }
