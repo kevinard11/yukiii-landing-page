@@ -4,16 +4,27 @@ import vue from '@vitejs/plugin-vue'
 
 // Satu target backend dipakai untuk healthcheck, login, dan signup lewat Vite proxy.
 const backendTarget = process.env.VITE_API_PROXY_TARGET || 'http://localhost:8080'
+// Semua prefix API diteruskan agar request ber-token mencapai backend Go, termasuk CRUD To-Do.
+const backendApiPaths = [
+  '/api',
+  '/login',
+  '/signup',
+  '/todos',
+  '/pages',
+  '/albums',
+  '/user',
+  '/notifications',
+  '/admin',
+  '/password',
+  '/reset-password',
+]
 
 export default defineConfig({
   plugins: [vue()],
   server: {
     host: '0.0.0.0',
     port: 5173,
-    proxy: {
-      '/api': backendTarget,
-      '/login': backendTarget,
-      '/signup': backendTarget,
-    },
+    // Susun proxy dari daftar prefix supaya API service baru dapat ditambahkan di satu tempat.
+    proxy: Object.fromEntries(backendApiPaths.map((path) => [path, backendTarget])),
   },
 })
