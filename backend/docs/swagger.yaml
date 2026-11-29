@@ -150,6 +150,60 @@ definitions:
         example: 12
         type: integer
     type: object
+  models.AuditLog:
+    properties:
+      action:
+        example: update
+        type: string
+      actor_identifier:
+        example: kevin@example.com
+        type: string
+      actor_user_id:
+        example: 7
+        type: integer
+      actor_username:
+        example: kevin
+        type: string
+      audit_log_id:
+        example: 108
+        type: integer
+      entity_id:
+        example: 12
+        type: integer
+      entity_type:
+        example: todos
+        type: string
+      http_method:
+        example: PATCH
+        type: string
+      occurred_at:
+        type: string
+      outcome:
+        example: success
+        type: string
+      request_path:
+        example: /todos/12
+        type: string
+      response_status:
+        example: 200
+        type: integer
+      source_ip:
+        example: 127.0.0.1
+        type: string
+    type: object
+  models.AuditLogList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/models.AuditLog'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
   models.AuthPrincipal:
     properties:
       role:
@@ -1657,6 +1711,77 @@ paths:
       summary: Health check Wazuh
       tags:
       - System
+  /audit-logs:
+    get:
+      description: Shows request metadata such as actor, action, route, source IP,
+        status, and related resource. Request bodies, passwords, tokens, and cookies
+        are never included.
+      parameters:
+      - description: Filter by actor user ID
+        in: query
+        name: user_id
+        type: integer
+      - description: Filter by username or failed-login identifier
+        in: query
+        name: actor
+        type: string
+      - description: Filter by exact source IP address
+        in: query
+        name: ip
+        type: string
+      - description: 'Filter by action: login, logout, signup, read, create, update,
+          delete, restore, change_password, request_password_reset, reset_password'
+        in: query
+        name: action
+        type: string
+      - description: Filter by HTTP status code
+        in: query
+        name: status
+        type: integer
+      - description: Start time in RFC3339 format
+        in: query
+        name: from
+        type: string
+      - description: End time in RFC3339 format
+        in: query
+        name: to
+        type: string
+      - description: Page size (1-100; default 50)
+        in: query
+        name: limit
+        type: integer
+      - description: Number of records to skip
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.AuditLogList'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List audit activity (admin only)
+      tags:
+      - Audit
   /login:
     post:
       consumes:

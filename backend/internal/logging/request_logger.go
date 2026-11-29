@@ -125,6 +125,11 @@ func (l *RequestLogger) clientIP(request *http.Request) string {
 	return resolveClientIP(request.RemoteAddr, request.Header, l.trusted)
 }
 
+// ClientIP exposes the trusted-proxy-aware client IP resolver to other middleware.
+func (l *RequestLogger) ClientIP(request *http.Request) string {
+	return l.clientIP(request)
+}
+
 // formatSyslog Membentuk header dan isi pesan menggunakan format RFC5424.
 func (l *RequestLogger) formatSyslog(timestamp time.Time, severity int, message string) string {
 	priority := 16*8 + severity // local0 facility

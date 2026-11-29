@@ -16,6 +16,7 @@ import AdminSettingsPage from "../pages/AdminSettingsPage.vue";
 import UserProfilePage from "../pages/UserProfilePage.vue";
 import TrashPage from "../pages/TrashPage.vue";
 import SnippetPage from "../pages/SnippetPage.vue";
+import AuditLogPage from "../pages/AuditLogPage.vue";
 import AuthenticatedLayout from "../layouts/AuthenticatedLayout.vue";
 import { authSession, authSessionReady, isAuthenticated, restoreAuthSession } from "../stores/authSession.js";
 
@@ -66,6 +67,7 @@ const routes = [
       { path: "snippets", name: "dashboard-snippets", component: SnippetPage, meta: { title: "Snippets — KevInside" } },
       { path: "album", name: "dashboard-album", component: AlbumPage, meta: { title: "Album — KevInside" } },
       { path: "profile", name: "dashboard-profile", component: UserProfilePage, meta: { title: "Profil saya — KevInside" } },
+      { path: "audit-logs", name: "dashboard-audit-logs", component: AuditLogPage, meta: { title: "Audit Log — KevInside", requiresAdmin: true } },
       { path: "settings", name: "dashboard-settings", component: AdminSettingsPage, meta: { title: "Settings — KevInside", requiresAdmin: true } },
     ],
   },

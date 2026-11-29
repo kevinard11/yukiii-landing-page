@@ -21,6 +21,7 @@ import (
 
 	"example.com/starter/backend/internal/api"
 	"example.com/starter/backend/internal/apidocs"
+	"example.com/starter/backend/internal/audit"
 	"example.com/starter/backend/internal/business"
 	"example.com/starter/backend/internal/database"
 	"example.com/starter/backend/internal/email"
@@ -107,6 +108,10 @@ func main() {
 	snippetRepository := repository.NewSnippetRepository(dbPool)
 	snippetService := business.NewSnippetService(snippetRepository)
 	snippetHandler := api.NewSnippetHandler(snippetService)
+	// Audit log menyimpan metadata request untuk ditampilkan kepada admin.
+	auditLogRepository := repository.NewAuditLogRepository(dbPool)
+	auditLogService := business.NewAuditLogService(auditLogRepository)
+	auditLogHandler := api.NewAuditLogHandler(auditLogService)
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if len(strings.TrimSpace(jwtSecret)) < 32 {
 		log.Fatal("JWT_SECRET harus diisi dengan minimal 32 karakter")
@@ -213,9 +218,9 @@ func main() {
 	apiMux.HandleFunc("POST /admin/login-security/users/{user_id}/unlock", loginSecurityHandler.UnlockAccount)
 	apiMux.HandleFunc("GET /notifications", notificationHandler.ListNotifications)
 	apiMux.HandleFunc("PATCH /notifications/{notification_id}/read", notificationHandler.MarkNotificationRead)
+	apiMux.HandleFunc("GET /audit-logs", auditLogHandler.List)
 
 	rootMux := http.NewServeMux()
-	rootMux.Handle("/", api.RequireAuth(authTokenService, authCookieConfig, apiMux))
 	apidocs.Register(rootMux)
 	wazuhSink := wazuhLogSink()
 	if closer, ok := wazuhSink.(interface{ Close() }); ok {
@@ -230,6 +235,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("Konfigurasi request logger tidak valid: %v", err)
 	}
+	// Audit mengelilingi autentikasi agar principal tersedia dan mencatat status akhir response.
+	rootMux.Handle("/", audit.Middleware(auditLogService, requestLogger.ClientIP)(api.RequireAuth(authTokenService, authCookieConfig, apiMux)))
 
 	log.Println("Backend berjalan di http://localhost:8080")
 	server := &http.Server{

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"example.com/starter/backend/internal/audit"
 	"example.com/starter/backend/internal/business"
 	"example.com/starter/backend/internal/models"
 )
@@ -152,6 +153,10 @@ func (h *UserHandler) createUser(w http.ResponseWriter, r *http.Request, forcedR
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "profile wajib diisi"})
 		return
 	}
+	// Signup mencatat username yang dicoba; field password dan profile tidak diteruskan ke audit.
+	if forcedRole == "user" {
+		audit.SetLoginIdentifier(r.Context(), request.Username)
+	}
 
 	role := forcedRole
 	if role == "" {
@@ -174,6 +179,9 @@ func (h *UserHandler) createUser(w http.ResponseWriter, r *http.Request, forcedR
 	if err != nil {
 		writeUserServiceError(w, "Gagal membuat user", err)
 		return
+	}
+	if forcedRole == "user" {
+		audit.SetAuthenticatedActor(r.Context(), user.UserID, user.Username)
 	}
 	writeJSON(w, http.StatusCreated, user)
 }

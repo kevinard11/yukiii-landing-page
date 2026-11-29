@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"example.com/starter/backend/internal/audit"
 	"example.com/starter/backend/internal/logging"
 	"example.com/starter/backend/internal/models"
 )
@@ -26,7 +27,15 @@ func AuthenticatedPrincipal(ctx context.Context) (models.AuthPrincipal, bool) {
 // RequireAuth validates a bearer token or browser cookie and adds the authenticated principal to the request context.
 func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodOptions || isPublicRequest(r) {
+		if r.Method == http.MethodOptions {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if isPublicRequest(r) {
+			// Logout tetap boleh menghapus cookie yang sudah kedaluwarsa; identitas hanya dicatat jika token valid.
+			if r.Method == http.MethodPost && r.URL.Path == "/logout" {
+				attachOptionalLogoutActor(r, tokens, cookie)
+			}
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -72,12 +81,39 @@ func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handl
 			return
 		}
 
+		audit.SetAuthenticatedActor(r.Context(), principal.UserID, principal.Username)
 		logging.SetUsername(r.Context(), principal.Username)
 		// context.WithValue membuat salinan context yang membawa principal tanpa mengubah request asli.
 		ctx := context.WithValue(r.Context(), principalContextKey{}, principal)
 		// WithContext meneruskan request baru yang identitasnya dapat dibaca handler berikutnya.
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// attachOptionalLogoutActor mengaitkan logout dengan user jika cookie/token sesi masih dapat diverifikasi.
+func attachOptionalLogoutActor(r *http.Request, tokens tokenValidator, cookie AuthCookieConfig) {
+	if tokens == nil {
+		return
+	}
+	var token string
+	if authorization := strings.TrimSpace(r.Header.Get("Authorization")); authorization != "" {
+		scheme, value, ok := strings.Cut(authorization, " ")
+		if !ok || !strings.EqualFold(scheme, "Bearer") {
+			return
+		}
+		token = strings.TrimSpace(value)
+	} else if session, err := r.Cookie(cookie.Name); err == nil {
+		token = strings.TrimSpace(session.Value)
+	}
+	if token == "" {
+		return
+	}
+	principal, err := tokens.ValidateToken(token)
+	if err != nil {
+		return
+	}
+	audit.SetAuthenticatedActor(r.Context(), principal.UserID, principal.Username)
+	logging.SetUsername(r.Context(), principal.Username)
 }
 
 // isUnsafeMethod menandai HTTP method yang mengubah state dan membutuhkan pemeriksaan origin untuk cookie.

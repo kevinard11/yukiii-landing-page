@@ -9,30 +9,52 @@ import { logoutSession } from "../services/authService.js";
 
 const router = useRouter();
 const sidebarExpanded = ref(window.innerWidth > 760);
+const expandedMenuGroups = ref({ Home: true, Fitur: true, Admin: true });
 
 // Menu dashboard memiliki route sendiri agar fiturnya terpisah dari navigasi landing page.
 const isAdmin = computed(() => authSession.user?.role?.role_name === "admin");
 
-// Menu Settings hanya ditampilkan untuk role admin; route juga memeriksa role secara terpisah.
-const menuItems = computed(() => {
-  const items = [
-    { label: "Home", route: "/dashboard", icon: "⌂" },
+// Menu dikelompokkan menjadi area Home, Fitur, dan Admin agar navigasi mudah dipindai.
+const menuGroups = computed(() => {
+  const groups = [
+    {
+      label: "Home",
+      items: [
+        { label: "Dashboard", route: "/dashboard", icon: "⌂" },
+        ...(isAdmin.value ? [{ label: "Healthcheck", route: "/dashboard/healthcheck", icon: "◉" }] : []),
+      ],
+    },
+    {
+      label: "Fitur",
+      items: [
+        { label: "To-Do", route: "/dashboard/todo", icon: "✓" },
+        { label: "Pages", route: "/dashboard/pages", icon: "▤" },
+        { label: "Snippet", route: "/dashboard/snippets", icon: "⌘" },
+        { label: "Album", route: "/dashboard/album", icon: "▧" },
+      ],
+    },
   ];
-  if (isAdmin.value) items.push({ label: "Healthcheck", route: "/dashboard/healthcheck", icon: "◉" });
-  items.push(
-    { label: "To-Do", route: "/dashboard/todo", icon: "✓" },
-    { label: "Pages", route: "/dashboard/pages", icon: "▤" },
-    { label: "Snippets", route: "/dashboard/snippets", icon: "⌘" },
-    { label: "Trash", route: "/dashboard/trash", icon: "♲" },
-    { label: "Album", route: "/dashboard/album", icon: "▧" },
-  );
-  if (isAdmin.value) items.push({ label: "Settings", route: "/dashboard/settings", icon: "⚙" });
-  return items;
+  if (isAdmin.value) {
+    groups.push({
+      label: "Admin",
+      items: [
+        { label: "Audit Log", route: "/dashboard/audit-logs", icon: "≡" },
+        { label: "System", route: "/dashboard/settings", icon: "⚙" },
+        { label: "Trash", route: "/dashboard/trash", icon: "♲" },
+      ],
+    });
+  }
+  return groups;
 });
 
 // Toggle mengubah sidebar antara mode logo saja dan logo beserta label menu.
 function toggleSidebar() {
   sidebarExpanded.value = !sidebarExpanded.value;
+}
+
+// Toggle membuka atau meringkas satu kelompok menu tanpa mengubah kelompok lainnya.
+function toggleMenuGroup(groupLabel) {
+  expandedMenuGroups.value[groupLabel] = !expandedMenuGroups.value[groupLabel];
 }
 
 // Gulirkan konten halaman ke bagian paling atas dari tautan footer.
@@ -74,17 +96,30 @@ async function logout() {
       </div>
 
       <nav class="authenticated-nav" aria-label="Menu utama">
-        <RouterLink
-          v-for="item in menuItems"
-          :key="item.route"
-          :to="item.route"
-          class="authenticated-nav-link"
-          exact-active-class="is-active"
-          :title="item.label"
-        >
-          <span class="authenticated-nav-icon" aria-hidden="true">{{ item.icon }}</span>
-          <span v-if="sidebarExpanded" class="authenticated-nav-label">{{ item.label }}</span>
-        </RouterLink>
+        <section v-for="group in menuGroups" :key="group.label" class="authenticated-nav-group" :aria-label="group.label">
+          <button
+            v-if="sidebarExpanded"
+            class="authenticated-nav-group-toggle"
+            type="button"
+            :aria-expanded="expandedMenuGroups[group.label]"
+            @click="toggleMenuGroup(group.label)"
+          >
+            <span>{{ group.label }}</span><span aria-hidden="true">{{ expandedMenuGroups[group.label] ? "⌄" : "›" }}</span>
+          </button>
+          <div v-if="expandedMenuGroups[group.label] || !sidebarExpanded" class="authenticated-nav-group-items">
+            <RouterLink
+              v-for="item in group.items"
+              :key="item.route"
+              :to="item.route"
+              class="authenticated-nav-link"
+              exact-active-class="is-active"
+              :title="item.label"
+            >
+              <span class="authenticated-nav-icon" aria-hidden="true">{{ item.icon }}</span>
+              <span v-if="sidebarExpanded" class="authenticated-nav-label">{{ item.label }}</span>
+            </RouterLink>
+          </div>
+        </section>
       </nav>
 
       <div class="authenticated-sidebar-bottom">

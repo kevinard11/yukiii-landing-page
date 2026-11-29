@@ -19,6 +19,7 @@ const backendApiPaths = [
   '/trash',
   '/search',
   '/snippets',
+  '/audit-logs',
   '/snippet-languages',
   '/admin',
   '/password',

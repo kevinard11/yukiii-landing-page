@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"example.com/starter/backend/internal/audit"
 	"example.com/starter/backend/internal/business"
 	"example.com/starter/backend/internal/logging"
 	"example.com/starter/backend/internal/models"
@@ -84,6 +85,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	if identifier != "" {
 		// Catat identifier sebelum autentikasi agar log login gagal tetap menyebut user yang dicoba.
+		audit.SetLoginIdentifier(r.Context(), identifier)
 		logging.SetLoginIdentifier(r.Context(), identifier)
 	}
 	if identifiers != 1 || request.Password == "" {
@@ -114,6 +116,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logging.SetUsername(r.Context(), user.Username)
+	audit.SetAuthenticatedActor(r.Context(), user.UserID, user.Username)
 	// Simpan JWT di cookie HttpOnly agar skrip frontend tidak dapat membaca credential sesi.
 	h.sessionCookie.Set(w, token)
 	// Kembalikan profil user; token hanya tersedia bagi browser melalui Set-Cookie.

@@ -80,3 +80,4 @@ VALUES
     (NULL,'shared','javascript','Run a Node.js file','Execute a JavaScript file with Node.js.','node src/index.js',ARRAY['node','run']),
     (NULL,'shared','javascript','Watch a Node.js file','Restart Node.js when files change (Node.js versions with --watch support).','node --watch src/index.js',ARRAY['node','watch'])
 ON CONFLICT (language, title) WHERE user_id IS NULL AND is_deleted = FALSE DO NOTHING;
+

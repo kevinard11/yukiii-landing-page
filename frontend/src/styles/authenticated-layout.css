@@ -9,7 +9,15 @@
 .authenticated-brand img { display: block; width: 42px; height: 42px; flex: 0 0 auto; padding: 6px; border: 1px solid #dce5ff; border-radius: 50%; background: #f0f4ff; object-fit: contain; }
 .sidebar-toggle { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(255,255,255,.17); border-radius: 4px; background: rgba(255,255,255,.06); color: #e0e7f6; cursor: pointer; font-size: 19px; }
 .sidebar-toggle:hover { background: rgba(255,255,255,.14); }
-.authenticated-nav { display: grid; gap: 5px; padding-top: 23px; }
+.authenticated-nav { display: flex; min-height: 0; flex-direction: column; gap: 15px; padding-top: 18px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+.authenticated-nav-group { display: grid; gap: 3px; }
+.authenticated-nav-group + .authenticated-nav-group { padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12); }
+.authenticated-nav-group-toggle { display: flex; min-height: 30px; align-items: center; justify-content: space-between; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: #8f9eb8; cursor: pointer; font: inherit; font-size: 10px; font-weight: 750; letter-spacing: .13em; text-align: left; text-transform: uppercase; }
+.authenticated-nav-group-toggle:hover { background: rgba(255,255,255,.06); color: #dce4f5; }
+.authenticated-nav-group-toggle span:last-child { color: #b7c3d8; font-size: 17px; line-height: 1; }
+.authenticated-nav-group-items { display: grid; gap: 3px; }
+.sidebar-collapsed .authenticated-nav { gap: 8px; }
+.sidebar-collapsed .authenticated-nav-group + .authenticated-nav-group { padding-top: 8px; }
 .authenticated-nav-link { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 14px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: #c4cee0; cursor: pointer; text-align: left; text-decoration: none; transition: color 140ms ease, background 140ms ease; }
 .authenticated-nav-link:hover { background: rgba(255,255,255,.08); color: #fff; }
 .authenticated-nav-link.is-active { background: #324a78; color: #fff; box-shadow: inset 4px 0 #a9b8ff; }

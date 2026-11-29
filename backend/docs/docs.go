@@ -858,6 +858,111 @@ const docTemplate = `{
                 }
             }
         },
+        "/audit-logs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Shows request metadata such as actor, action, route, source IP, status, and related resource. Request bodies, passwords, tokens, and cookies are never included.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Audit"
+                ],
+                "summary": "List audit activity (admin only)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Filter by actor user ID",
+                        "name": "user_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by username or failed-login identifier",
+                        "name": "actor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by exact source IP address",
+                        "name": "ip",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by action: login, logout, signup, read, create, update, delete, restore, change_password, request_password_reset, reset_password",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Filter by HTTP status code",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Start time in RFC3339 format",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End time in RFC3339 format",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (1-100; default 50)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Number of records to skip",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.AuditLogList"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/login": {
             "post": {
                 "description": "Authenticate with exactly one of identifier, username, or email. On success the API sets a 24-hour HttpOnly session cookie and returns the user profile. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.",
@@ -3543,6 +3648,82 @@ const docTemplate = `{
                 "user_id": {
                     "type": "integer",
                     "example": 12
+                }
+            }
+        },
+        "models.AuditLog": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "example": "update"
+                },
+                "actor_identifier": {
+                    "type": "string",
+                    "example": "kevin@example.com"
+                },
+                "actor_user_id": {
+                    "type": "integer",
+                    "example": 7
+                },
+                "actor_username": {
+                    "type": "string",
+                    "example": "kevin"
+                },
+                "audit_log_id": {
+                    "type": "integer",
+                    "example": 108
+                },
+                "entity_id": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "entity_type": {
+                    "type": "string",
+                    "example": "todos"
+                },
+                "http_method": {
+                    "type": "string",
+                    "example": "PATCH"
+                },
+                "occurred_at": {
+                    "type": "string"
+                },
+                "outcome": {
+                    "type": "string",
+                    "example": "success"
+                },
+                "request_path": {
+                    "type": "string",
+                    "example": "/todos/12"
+                },
+                "response_status": {
+                    "type": "integer",
+                    "example": 200
+                },
+                "source_ip": {
+                    "type": "string",
+                    "example": "127.0.0.1"
+                }
+            }
+        },
+        "models.AuditLogList": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.AuditLog"
+                    }
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "offset": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },
