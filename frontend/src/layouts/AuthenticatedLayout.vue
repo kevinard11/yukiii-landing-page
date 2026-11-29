@@ -76,6 +76,23 @@ function logout() {
 
     <div class="authenticated-main">
       <RouterView />
+      <footer class="authenticated-footer">
+        <div class="authenticated-footer-main">
+          <RouterLink class="authenticated-footer-brand" to="/dashboard" aria-label="Yukiii, kembali ke Home">
+            <img src="/assets/yukiii-logo.svg" alt="Yukiii" />
+            <span>Yukiii</span>
+          </RouterLink>
+          <div class="authenticated-footer-support">
+            <span>SUPPORT</span>
+            <!-- Alamat support mengikuti footer landing page dan dapat diganti saat alamat resmi tersedia. -->
+            <a href="mailto:support@kevinside.local">Hubungi support</a>
+          </div>
+        </div>
+        <div class="authenticated-footer-bottom">
+          <span>© 2026 Yukiii</span>
+          <span>Made with intention <b aria-hidden="true">✳</b></span>
+        </div>
+      </footer>
     </div>
   </div>
 </template>
