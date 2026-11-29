@@ -4,26 +4,31 @@ import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { clearAuthSession } from "../stores/authSession.js";
 import { listDeletedPages, listDeletedTodos, restorePage, restoreTodo } from "../services/trashService.js";
+import { listDeletedSnippets, restoreDeletedSnippet as restoreDeletedSnippetRequest } from "../services/snippetService.js";
 
 const router = useRouter();
 const todos = ref([]);
 const pages = ref([]);
+const snippets = ref([]);
 const loading = ref(true);
 const todoError = ref("");
 const pageError = ref("");
+const snippetError = ref("");
 const restoringTodoID = ref(null);
 const restoringPageID = ref(null);
+const restoringSnippetID = ref(null);
 const successMessage = ref("");
 
 // Parent yang masih di Trash harus dipulihkan lebih dulu sebelum subtask tunggal dapat dipulihkan.
 const deletedTodoIDs = computed(() => new Set(todos.value.map((todo) => todo.todo_id)));
 
-// Muat kedua kelompok terpisah agar satu kegagalan tidak menyembunyikan data kelompok lainnya.
+// Muat tiap kategori secara terpisah agar satu kegagalan tidak menyembunyikan kategori lainnya.
 async function loadTrash() {
   loading.value = true;
   todoError.value = "";
   pageError.value = "";
-  const [todoResult, pageResult] = await Promise.allSettled([listDeletedTodos(), listDeletedPages()]);
+  snippetError.value = "";
+  const [todoResult, pageResult, snippetResult] = await Promise.allSettled([listDeletedTodos(), listDeletedPages(), listDeletedSnippets()]);
   if (todoResult.status === "fulfilled") todos.value = todoResult.value;
   else {
     todoError.value = todoResult.reason?.message || "Trash To-Do belum dapat dimuat.";
@@ -33,6 +38,11 @@ async function loadTrash() {
   else {
     pageError.value = pageResult.reason?.message || "Trash Pages belum dapat dimuat.";
     handleUnauthorized(pageResult.reason);
+  }
+  if (snippetResult.status === "fulfilled") snippets.value = snippetResult.value;
+  else {
+    snippetError.value = snippetResult.reason?.message || "Trash Snippets belum dapat dimuat.";
+    handleUnauthorized(snippetResult.reason);
   }
   loading.value = false;
 }
@@ -77,6 +87,24 @@ async function restoreDeletedPage(page) {
     handleUnauthorized(error);
   } finally {
     restoringPageID.value = null;
+  }
+}
+
+// Pemulihan snippet hanya tersedia bagi pemilik yang menghapus data tersebut.
+async function restoreDeletedSnippet(snippet) {
+  if (!window.confirm(`Pulihkan “${snippet.title}” dari Trash?`)) return;
+  restoringSnippetID.value = snippet.snippet_id;
+  successMessage.value = "";
+  snippetError.value = "";
+  try {
+    await restoreDeletedSnippetRequest(snippet.snippet_id);
+    successMessage.value = "Snippet berhasil dipulihkan.";
+    await loadTrash();
+  } catch (error) {
+    snippetError.value = error.message || "Snippet tidak dapat dipulihkan.";
+    handleUnauthorized(error);
+  } finally {
+    restoringSnippetID.value = null;
   }
 }
 
@@ -145,6 +173,25 @@ onMounted(loadTrash);
             <div class="trash-item-copy"><strong>{{ page.title }}</strong><p>Dihapus {{ formatDate(page.deleted_at) }}</p></div>
           </div>
           <button class="trash-restore-button" type="button" :disabled="restoringPageID === page.page_id" @click="restoreDeletedPage(page)">{{ restoringPageID === page.page_id ? "Memulihkan…" : "Pulihkan" }}</button>
+        </li>
+      </ul>
+    </section>
+
+    <section class="trash-section">
+      <header class="trash-section-header">
+        <div><span class="trash-section-icon is-page">⌘</span><div><h2>Snippets</h2><p>Snippet milikmu yang dipindahkan ke Trash</p></div></div>
+        <span class="trash-count">{{ snippets.length }}</span>
+      </header>
+      <p v-if="snippetError" class="trash-alert is-error" role="alert">{{ snippetError }}</p>
+      <div v-if="loading && snippets.length === 0 && !snippetError" class="trash-empty">Memuat Snippets…</div>
+      <div v-else-if="!snippets.length && !snippetError" class="trash-empty">Tidak ada Snippets di Trash.</div>
+      <ul v-else class="trash-list">
+        <li v-for="snippet in snippets" :key="snippet.snippet_id" class="trash-item">
+          <div class="trash-item-main">
+            <span class="trash-item-id">#{{ snippet.snippet_id }}</span>
+            <div class="trash-item-copy"><strong>{{ snippet.title }}</strong><p>{{ snippet.language }} · {{ snippet.visibility === "shared" ? "Shared" : "Pribadi" }} · Dihapus {{ formatDate(snippet.deleted_at) }}</p></div>
+          </div>
+          <button class="trash-restore-button" type="button" :disabled="restoringSnippetID === snippet.snippet_id" @click="restoreDeletedSnippet(snippet)">{{ restoringSnippetID === snippet.snippet_id ? "Memulihkan…" : "Pulihkan" }}</button>
         </li>
       </ul>
     </section>

@@ -14,6 +14,7 @@ type Page struct {
 	Title       string       `json:"title" example:"Catatan Proyek"`
 	Content     PageDocument `json:"content"`
 	LinkedTodos []LinkedTodo `json:"linked_todos"`
+	IsFavorite  bool         `json:"is_favorite" example:"false"`
 	CreatedAt   time.Time    `json:"created_at"`
 	UpdatedAt   time.Time    `json:"updated_at"`
 }

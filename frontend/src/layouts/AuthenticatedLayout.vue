@@ -22,6 +22,7 @@ const menuItems = computed(() => {
   items.push(
     { label: "To-Do", route: "/dashboard/todo", icon: "✓" },
     { label: "Pages", route: "/dashboard/pages", icon: "▤" },
+    { label: "Snippets", route: "/dashboard/snippets", icon: "⌘" },
     { label: "Trash", route: "/dashboard/trash", icon: "♲" },
     { label: "Album", route: "/dashboard/album", icon: "▧" },
   );

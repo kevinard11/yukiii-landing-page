@@ -182,6 +182,38 @@ definitions:
           type: integer
         type: array
     type: object
+  models.CreateSnippetLanguageRequest:
+    properties:
+      name:
+        example: Rust
+        type: string
+    type: object
+  models.CreateSnippetRequest:
+    properties:
+      content:
+        example: go test ./...
+        type: string
+      description:
+        example: Run all package tests.
+        type: string
+      language:
+        example: go
+        type: string
+      tags:
+        example:
+        - go
+        - test
+        items:
+          type: string
+        type: array
+      title:
+        example: Run Go tests
+        type: string
+      visibility:
+        allOf:
+        - $ref: '#/definitions/models.SnippetVisibility'
+        example: private
+    type: object
   models.CreateTodoRequest:
     properties:
       description:
@@ -231,6 +263,32 @@ definitions:
       items:
         items:
           $ref: '#/definitions/models.DeletedPage'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  models.DeletedSnippet:
+    properties:
+      deleted_at:
+        type: string
+      language:
+        type: string
+      snippet_id:
+        type: integer
+      title:
+        type: string
+      visibility:
+        $ref: '#/definitions/models.SnippetVisibility'
+    type: object
+  models.DeletedSnippetList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/models.DeletedSnippet'
         type: array
       limit:
         type: integer
@@ -386,6 +444,9 @@ definitions:
         $ref: '#/definitions/models.PageDocument'
       created_at:
         type: string
+      is_favorite:
+        example: false
+        type: boolean
       linked_todos:
         items:
           $ref: '#/definitions/models.LinkedTodo'
@@ -420,6 +481,9 @@ definitions:
         items:
           $ref: '#/definitions/models.PageImage'
         type: array
+      is_favorite:
+        example: false
+        type: boolean
       linked_todos:
         items:
           $ref: '#/definitions/models.LinkedTodo'
@@ -649,6 +713,75 @@ definitions:
         example: ok
         type: string
     type: object
+  models.Snippet:
+    properties:
+      content:
+        example: go test ./...
+        type: string
+      created_at:
+        type: string
+      description:
+        example: Run all package tests.
+        type: string
+      is_editable:
+        example: true
+        type: boolean
+      is_favorite:
+        example: false
+        type: boolean
+      language:
+        example: go
+        type: string
+      snippet_id:
+        example: 1
+        type: integer
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        example: Run Go tests
+        type: string
+      updated_at:
+        type: string
+      visibility:
+        allOf:
+        - $ref: '#/definitions/models.SnippetVisibility'
+        example: shared
+    type: object
+  models.SnippetLanguageOption:
+    properties:
+      code:
+        example: rust
+        type: string
+      is_system:
+        example: false
+        type: boolean
+      name:
+        example: Rust
+        type: string
+    type: object
+  models.SnippetListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/models.Snippet'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  models.SnippetVisibility:
+    enum:
+    - private
+    - shared
+    type: string
+    x-enum-varnames:
+    - SnippetVisibilityPrivate
+    - SnippetVisibilityShared
   models.Todo:
     properties:
       completed_at:
@@ -880,6 +1013,29 @@ definitions:
         items:
           type: integer
         type: array
+    type: object
+  models.UpdateSnippetRequest:
+    properties:
+      content:
+        example: go test ./...
+        type: string
+      description:
+        example: Run all package tests.
+        type: string
+      language:
+        example: go
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        example: Run package tests
+        type: string
+      visibility:
+        allOf:
+        - $ref: '#/definitions/models.SnippetVisibility'
+        example: shared
     type: object
   models.UpdateTodoRequest:
     properties:
@@ -1655,6 +1811,10 @@ paths:
         minimum: 0
         name: offset
         type: integer
+      - description: Return only pages favorited by the current user
+        in: query
+        name: favorite_only
+        type: boolean
       produces:
       - application/json
       responses:
@@ -1854,6 +2014,61 @@ paths:
       security:
       - BearerAuth: []
       summary: Update a page
+      tags:
+      - Pages
+  /pages/{page_id}/favorite:
+    delete:
+      parameters:
+      - description: Page ID
+        in: path
+        name: page_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove page favorite
+      tags:
+      - Pages
+    put:
+      parameters:
+      - description: Page ID
+        in: path
+        name: page_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Favorite a page
       tags:
       - Pages
   /pages/{page_id}/images:
@@ -2188,6 +2403,306 @@ paths:
       summary: Sign up
       tags:
       - Authentication
+  /snippet-languages:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.SnippetLanguageOption'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List snippet languages
+      tags:
+      - Snippets
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Nama bahasa
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.CreateSnippetLanguageRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.SnippetLanguageOption'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Add snippet language
+      tags:
+      - Snippets
+  /snippets:
+    get:
+      description: Returns shared snippets and private snippets owned by the authenticated
+        user. Search covers title, description, content, and tags.
+      parameters:
+      - description: Search text (maximum 100 characters)
+        in: query
+        name: q
+        type: string
+      - description: Filter by an active language code from /snippet-languages
+        in: query
+        name: language
+        type: string
+      - description: Filter by visibility
+        enum:
+        - private
+        - shared
+        in: query
+        name: visibility
+        type: string
+      - description: Return only snippets this user favorited
+        in: query
+        name: favorite_only
+        type: boolean
+      - description: Page size (1-100; default 50)
+        in: query
+        name: limit
+        type: integer
+      - description: Number of items to skip
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SnippetListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List visible snippets
+      tags:
+      - Snippets
+    post:
+      consumes:
+      - application/json
+      description: Creates a snippet. Visibility defaults to private; shared snippets
+        are readable by all authenticated users, but only their owner can edit or
+        delete them.
+      parameters:
+      - description: Snippet details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.CreateSnippetRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Snippet'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a snippet
+      tags:
+      - Snippets
+  /snippets/{snippet_id}:
+    delete:
+      parameters:
+      - description: Snippet ID
+        in: path
+        name: snippet_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Move an owned snippet to Trash
+      tags:
+      - Snippets
+    get:
+      parameters:
+      - description: Snippet ID
+        in: path
+        name: snippet_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Snippet'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a snippet
+      tags:
+      - Snippets
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Snippet ID
+        in: path
+        name: snippet_id
+        required: true
+        type: integer
+      - description: Fields to update
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.UpdateSnippetRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Snippet'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update an owned snippet
+      tags:
+      - Snippets
+  /snippets/{snippet_id}/favorite:
+    delete:
+      parameters:
+      - description: Snippet ID
+        in: path
+        name: snippet_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove a snippet favorite
+      tags:
+      - Snippets
+    put:
+      parameters:
+      - description: Snippet ID
+        in: path
+        name: snippet_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Favorite a snippet
+      tags:
+      - Snippets
   /todos:
     get:
       description: Returns all tasks for the authenticated user, including subtasks
@@ -2496,6 +3011,61 @@ paths:
       security:
       - BearerAuth: []
       summary: Restore a deleted Page
+      tags:
+      - Trash
+  /trash/snippets:
+    get:
+      parameters:
+      - description: Page size (1-100; default 50)
+        in: query
+        name: limit
+        type: integer
+      - description: Number of items to skip
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.DeletedSnippetList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List deleted snippets
+      tags:
+      - Trash
+  /trash/snippets/{snippet_id}/restore:
+    post:
+      parameters:
+      - description: Snippet ID
+        in: path
+        name: snippet_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Restore a snippet from Trash
       tags:
       - Trash
   /trash/todos:

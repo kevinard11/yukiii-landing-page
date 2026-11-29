@@ -50,18 +50,19 @@ func (r *PageRepository) CreatePage(ctx context.Context, userID int64, title str
 }
 
 // GetPagesByUserID mengambil halaman milik user di PostgreSQL.
-func (r *PageRepository) GetPagesByUserID(ctx context.Context, userID int64, limit, offset int) ([]models.Page, int, error) {
+func (r *PageRepository) GetPagesByUserID(ctx context.Context, userID int64, limit, offset int, favoriteOnly bool) ([]models.Page, int, error) {
 	var total int
-	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.pages WHERE user_id = $1 AND is_deleted=FALSE`, userID).Scan(&total); err != nil {
+	where := `user_id=$1 AND is_deleted=FALSE AND (NOT $2 OR EXISTS (SELECT 1 FROM public.page_favorites f WHERE f.user_id=$1 AND f.page_id=pages.page_id AND f.is_deleted=FALSE))`
+	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.pages WHERE `+where, userID, favoriteOnly).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count pages for user: %w", err)
 	}
 	rows, err := r.db.Query(ctx, `
 		SELECT page_id, user_id, title, content, created_at, updated_at
 		FROM public.pages
-		WHERE user_id = $1 AND is_deleted=FALSE
+		WHERE `+where+`
 		ORDER BY updated_at DESC, page_id DESC
-		LIMIT $2 OFFSET $3
-	`, userID, limit, offset)
+		LIMIT $3 OFFSET $4
+	`, userID, favoriteOnly, limit, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("query pages for user: %w", err)
 	}
@@ -80,6 +81,63 @@ func (r *PageRepository) GetPagesByUserID(ctx context.Context, userID int64, lim
 		return nil, 0, fmt.Errorf("iterate pages: %w", err)
 	}
 	return pages, total, nil
+}
+
+// GetPageFavoriteIDs mengembalikan status favorit user untuk daftar halaman yang ditampilkan.
+func (r *PageRepository) GetPageFavoriteIDs(ctx context.Context, userID int64, pageIDs []int64) (map[int64]bool, error) {
+	result := make(map[int64]bool, len(pageIDs))
+	if len(pageIDs) == 0 {
+		return result, nil
+	}
+	rows, err := r.db.Query(ctx, `SELECT page_id FROM public.page_favorites WHERE user_id=$1 AND page_id=ANY($2::bigint[]) AND is_deleted=FALSE`, userID, pageIDs)
+	if err != nil {
+		return nil, fmt.Errorf("query page favorites: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var pageID int64
+		if err := rows.Scan(&pageID); err != nil {
+			return nil, fmt.Errorf("scan page favorite: %w", err)
+		}
+		result[pageID] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate page favorites: %w", err)
+	}
+	return result, nil
+}
+
+// SetPageFavorite menambahkan relasi favorit hanya untuk halaman aktif milik user.
+func (r *PageRepository) SetPageFavorite(ctx context.Context, userID, pageID int64) error {
+	command, err := r.db.Exec(ctx, `INSERT INTO public.page_favorites (user_id,page_id) SELECT $1,page_id FROM public.pages WHERE page_id=$2 AND user_id=$1 AND is_deleted=FALSE ON CONFLICT (user_id,page_id) WHERE is_deleted=FALSE DO NOTHING`, userID, pageID)
+	if err != nil {
+		return fmt.Errorf("insert page favorite: %w", err)
+	}
+	if command.RowsAffected() == 0 {
+		var accessible bool
+		if err := r.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM public.pages WHERE page_id=$1 AND user_id=$2 AND is_deleted=FALSE)`, pageID, userID).Scan(&accessible); err != nil {
+			return fmt.Errorf("check page for favorite: %w", err)
+		}
+		if !accessible {
+			return models.ErrPageNotFound
+		}
+	}
+	return nil
+}
+
+// RemovePageFavorite menghapus status favorit aktif milik user pada halaman tersebut.
+func (r *PageRepository) RemovePageFavorite(ctx context.Context, userID, pageID int64) error {
+	var accessible bool
+	if err := r.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM public.pages WHERE page_id=$1 AND user_id=$2 AND is_deleted=FALSE)`, pageID, userID).Scan(&accessible); err != nil {
+		return fmt.Errorf("check page for favorite removal: %w", err)
+	}
+	if !accessible {
+		return models.ErrPageNotFound
+	}
+	if _, err := r.db.Exec(ctx, `UPDATE public.page_favorites SET is_deleted=TRUE WHERE user_id=$1 AND page_id=$2 AND is_deleted=FALSE`, userID, pageID); err != nil {
+		return fmt.Errorf("soft delete page favorite: %w", err)
+	}
+	return nil
 }
 
 // GetPageByIDAndUserID Mengambil halaman berdasarkan ID dan memastikan halaman dimiliki user peminta.

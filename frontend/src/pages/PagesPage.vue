@@ -11,6 +11,7 @@ import {
   getPage,
   getPageImage,
   listPages,
+  setPageFavorite,
   updatePage,
   uploadPageImage,
 } from "../services/pageService.js";
@@ -27,6 +28,7 @@ const loadingDetail = ref(false);
 const saving = ref(false);
 const deletingImageID = ref(null);
 const searchText = ref("");
+const favoriteOnly = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
 const editorOpen = ref(false);
@@ -46,6 +48,9 @@ watch(() => route.query.pageId, (value) => {
     void selectPage(requestedPageID);
   }
 });
+
+// Favorite filter reloads the API list so non-favorite pages do not remain in the sidebar.
+watch(favoriteOnly, () => { void loadPages(null); });
 
 // Form represents a versioned block document that the backend validates before saving.
 const form = reactive({ title: "", todoIDs: [], blocks: [] });
@@ -90,7 +95,7 @@ async function loadPages(preferredPageID = selectedPageID.value) {
   loadingPages.value = true;
   errorMessage.value = "";
   try {
-    pages.value = await listPages();
+    pages.value = await listPages({ favoriteOnly: favoriteOnly.value });
     const nextPageID = pages.value.some((page) => page.page_id === preferredPageID)
       ? preferredPageID
       : pages.value[0]?.page_id || null;
@@ -106,6 +111,17 @@ async function loadPages(preferredPageID = selectedPageID.value) {
     await handleRequestError(error);
   } finally {
     loadingPages.value = false;
+  }
+}
+
+// togglePageFavorite menyimpan favorit melalui API lalu menyegarkan list dan detail halaman.
+async function togglePageFavorite(page) {
+  errorMessage.value = "";
+  try {
+    await setPageFavorite(page.page_id, !page.is_favorite);
+    await loadPages(page.page_id);
+  } catch (error) {
+    await handleRequestError(error);
   }
 }
 
@@ -456,6 +472,7 @@ onMounted(() => {
       </header>
 
       <label class="pages-search"><span aria-hidden="true">⌕</span><input v-model="searchText" type="search" placeholder="Cari halaman" aria-label="Cari halaman" /></label>
+      <button class="pages-favorite-filter" :class="{ 'is-active': favoriteOnly }" type="button" :aria-pressed="favoriteOnly" @click="favoriteOnly = !favoriteOnly">★ {{ favoriteOnly ? "Favorit saya" : "Filter favorit" }}</button>
       <div class="pages-library-title"><span>HALAMAN SAYA</span><span>{{ filteredPages.length }}</span></div>
 
       <div v-if="loadingPages && pages.length === 0" class="pages-library-loading">Memuat halaman…</div>
@@ -472,6 +489,7 @@ onMounted(() => {
           <span class="pages-library-item-icon" aria-hidden="true">▤</span>
           <span class="pages-library-id">#{{ page.page_id }}</span>
           <span class="pages-library-item-copy"><strong>{{ page.title }}</strong><small>{{ pagePreview(page) }}</small><small class="pages-library-item-date">{{ formatDate(page.updated_at) }}</small></span>
+          <span v-if="page.is_favorite" class="pages-favorite-star" aria-label="Favorit">★</span>
         </button>
       </nav>
       <footer class="pages-library-footer">Dokumen pribadi Anda</footer>
@@ -494,6 +512,7 @@ onMounted(() => {
         <header class="page-document-header">
           <div class="page-document-title-wrap"><p class="pages-eyebrow">HALAMAN · {{ selectedPage.page_id }}</p><h2>{{ selectedPage.title }}</h2><p class="page-document-updated">Diperbarui {{ formatDate(selectedPage.updated_at) }}</p></div>
           <div class="page-document-actions">
+            <button class="pages-secondary-button" type="button" :aria-pressed="selectedPage.is_favorite" @click="togglePageFavorite(selectedPage)">{{ selectedPage.is_favorite ? "★ Favorit" : "☆ Favorit" }}</button>
             <button class="pages-secondary-button" type="button" @click="openEditor(selectedPage)">Edit</button>
             <button class="pages-delete-button" type="button" @click="removeSelectedPage">Hapus</button>
           </div>
