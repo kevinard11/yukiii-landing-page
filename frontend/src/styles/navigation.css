@@ -54,6 +54,11 @@
   transition: color 160ms ease;
 }
 
+/* RouterLink login memakai tombol visual, jadi tidak mengikuti tinggi link navigasi biasa. */
+.main-nav > a.login-button { height: 39px; }
+.main-nav > .login-button::after { display: none; }
+.signed-in-name { max-width: 130px; overflow: hidden; color: #52627a; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+
 .main-nav > a::after {
   position: absolute;
   right: 0;
