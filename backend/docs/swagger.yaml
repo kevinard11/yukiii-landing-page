@@ -524,6 +524,21 @@ definitions:
       role_name:
         type: string
     type: object
+  models.ServiceHealth:
+    properties:
+      checked_at:
+        example: "2026-11-29T12:00:00Z"
+        type: string
+      message:
+        example: Service berjalan
+        type: string
+      service:
+        example: minio
+        type: string
+      status:
+        example: ok
+        type: string
+    type: object
   models.Todo:
     properties:
       completed_at:
@@ -1327,6 +1342,53 @@ paths:
       security:
       - BearerAuth: []
       summary: Health check
+      tags:
+      - System
+  /api/health/minio:
+    get:
+      description: Checks configured MinIO connectivity and bucket access. Admin only.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ServiceHealth'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Health check MinIO
+      tags:
+      - System
+  /api/health/wazuh:
+    get:
+      description: Checks TCP connectivity to the configured Wazuh probe address.
+        Admin only.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ServiceHealth'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Health check Wazuh
       tags:
       - System
   /login:

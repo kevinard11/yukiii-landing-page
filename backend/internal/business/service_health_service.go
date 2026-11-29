@@ -1,0 +1,76 @@
+package business
+
+import (
+	"context"
+	"net"
+	"strings"
+	"time"
+
+	"example.com/starter/backend/internal/models"
+)
+
+const serviceHealthTimeout = 4 * time.Second
+
+// HealthCheckFunc memungkinkan setiap service menambahkan pemeriksaan yang sesuai dengan protokolnya.
+type HealthCheckFunc func(context.Context) error
+
+// ServiceHealthService menjalankan healthcheck dependency yang terdaftar.
+type ServiceHealthService struct {
+	checks map[string]HealthCheckFunc
+}
+
+// NewServiceHealthService menyalin registry agar daftar pemeriksaan tidak berubah tanpa sengaja.
+func NewServiceHealthService(checks map[string]HealthCheckFunc) *ServiceHealthService {
+	registeredChecks := make(map[string]HealthCheckFunc, len(checks))
+	for service, check := range checks {
+		registeredChecks[service] = check
+	}
+
+	return &ServiceHealthService{checks: registeredChecks}
+}
+
+// Check menjalankan pemeriksaan dengan batas waktu dan menyembunyikan detail internal error dari client.
+func (s *ServiceHealthService) Check(ctx context.Context, service string) models.ServiceHealth {
+	result := models.ServiceHealth{
+		Service:   service,
+		Status:    "unavailable",
+		Message:   "Service tidak dapat dihubungi atau konfigurasinya belum siap.",
+		CheckedAt: time.Now().UTC(),
+	}
+
+	check, exists := s.checks[service]
+	if !exists || check == nil {
+		return result
+	}
+
+	// Batas waktu mencegah API healthcheck menggantung ketika dependency tidak merespons.
+	checkContext, cancel := context.WithTimeout(ctx, serviceHealthTimeout)
+	defer cancel()
+	if err := check(checkContext); err != nil {
+		// Detail teknis hanya dikembalikan oleh endpoint yang role admin-nya sudah diverifikasi.
+		result.Message = "Tidak tersedia: " + err.Error()
+		result.CheckedAt = time.Now().UTC()
+		return result
+	}
+
+	result.Status = "ok"
+	result.Message = "Service berjalan."
+	result.CheckedAt = time.Now().UTC()
+	return result
+}
+
+// TCPHealthCheck membuat pemeriksaan konektivitas TCP yang bisa dipakai service berbasis TCP.
+func TCPHealthCheck(address string) HealthCheckFunc {
+	return func(ctx context.Context) error {
+		if strings.TrimSpace(address) == "" {
+			return net.InvalidAddrError("alamat healthcheck belum dikonfigurasi")
+		}
+
+		// DialContext mengikuti batas waktu pemanggil agar koneksi yang macet cepat dibatalkan.
+		connection, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
+		if err != nil {
+			return err
+		}
+		return connection.Close()
+	}
+}

@@ -8,6 +8,8 @@ import FeaturesPage from "../pages/FeaturesPage.vue";
 import LoginPage from "../pages/LoginPage.vue";
 import SignupPage from "../pages/SignupPage.vue";
 import DashboardPage from "../pages/DashboardPage.vue";
+import AuthenticatedLayout from "../layouts/AuthenticatedLayout.vue";
+import DashboardPlaceholderPage from "../pages/DashboardPlaceholderPage.vue";
 import { isAuthenticated } from "../stores/authSession.js";
 
 // Daftar route memisahkan setiap halaman supaya navigasi tidak bergantung pada anchor satu halaman.
@@ -44,7 +46,18 @@ const routes = [
   },
   { path: "/login", name: "login", component: LoginPage, meta: { title: "Login — KevInside" } },
   { path: "/signup", name: "signup", component: SignupPage, meta: { title: "Buat akun — KevInside" } },
-  { path: "/dashboard", name: "dashboard", component: DashboardPage, meta: { title: "Dashboard — KevInside", requiresAuth: true } },
+  {
+    path: "/dashboard",
+    component: AuthenticatedLayout,
+    meta: { requiresAuth: true },
+    children: [
+      { path: "", name: "dashboard", component: DashboardPage, meta: { title: "Home — KevInside" } },
+      { path: "todo", name: "dashboard-todo", component: DashboardPlaceholderPage, meta: { title: "To-Do — KevInside", sectionTitle: "To-Do", sectionIcon: "✓" } },
+      { path: "pages", name: "dashboard-pages", component: DashboardPlaceholderPage, meta: { title: "Pages — KevInside", sectionTitle: "Pages", sectionIcon: "▤" } },
+      { path: "album", name: "dashboard-album", component: DashboardPlaceholderPage, meta: { title: "Album — KevInside", sectionTitle: "Album", sectionIcon: "▧" } },
+      { path: "settings", name: "dashboard-settings", component: DashboardPlaceholderPage, meta: { title: "Settings — KevInside", sectionTitle: "Settings", sectionIcon: "⚙" } },
+    ],
+  },
   { path: "/:pathMatch(.*)*", redirect: { name: "home" } },
 ];
 
