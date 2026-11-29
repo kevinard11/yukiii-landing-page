@@ -1,0 +1,66 @@
+/* Gaya halaman informatif yang dipakai oleh route selain Home. */
+.inner-page { min-height: 55vh; padding-bottom: 110px; }
+.page-intro { padding-top: 82px; padding-bottom: 61px; }
+.page-intro-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 0.6fr); align-items: end; gap: 48px; margin-top: 25px; }
+.page-intro-grid h1 { max-width: 780px; margin: 0; color: #192943; font-size: clamp(42px, 5vw, 68px); font-weight: 590; letter-spacing: -.065em; line-height: 1.04; }
+.page-intro-grid p { max-width: 420px; margin: 0 0 5px; color: var(--muted); font-size: 15px; line-height: 1.8; }
+.page-overline { color: #748198; font-size: 10px; font-weight: 720; letter-spacing: .14em; }
+.page-copy { max-width: 650px; color: #64728a; font-size: 15px; line-height: 1.85; }
+.profile-story { display: grid; grid-template-columns: .55fr 1fr; gap: 8%; align-items: center; padding-block: 54px 72px; border-top: 1px solid var(--line); }
+.profile-story h2 { max-width: 620px; margin: 12px 0; color: var(--ink); font-size: clamp(30px, 3.4vw, 44px); font-weight: 580; letter-spacing: -.055em; line-height: 1.1; }
+.story-mark { position: relative; display: grid; width: 190px; aspect-ratio: 1; place-items: center; border-radius: 50%; background: radial-gradient(circle at 36% 34%, #f6d9c8, #d9dff6 58%, #eef0fa 72%); color: #263d78; font-family: Georgia, serif; font-size: 80px; }
+.story-mark span { position: absolute; right: 9px; bottom: 22px; color: #526bd1; font-size: 30px; }
+.principle-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.principle-card { min-height: 190px; padding: 25px; border: 1px solid var(--line); background: #fff; }
+.principle-card > span, .work-number, .capability-number { color: #7183ca; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.principle-card h3 { margin: 33px 0 9px; color: var(--ink); font-size: 18px; font-weight: 620; letter-spacing: -.03em; }
+.principle-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.75; }
+.project-board { overflow: hidden; border: 1px solid #e5e9f1; border-radius: 5px; background: #f8f9fc; box-shadow: 0 16px 48px rgba(33, 52, 91, .07); }
+.board-toolbar { display: flex; justify-content: space-between; padding: 19px 22px; border-bottom: 1px solid #e7eaf1; color: #53617a; font-size: 12px; }
+.board-toolbar > div { display: flex; align-items: center; gap: 9px; font-weight: 650; }
+.board-toolbar > span { color: #8994a7; }
+.board-dot { width: 9px; height: 9px; border-radius: 50%; background: #5c70d6; }
+.board-private { margin-left: 5px; padding: 4px 6px; background: #eef0f5; color: #78839a; font-size: 8px; letter-spacing: .08em; }
+.board-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; padding: 18px; }
+.board-column { min-height: 260px; padding: 15px; border-radius: 4px; }
+.board-blue { background: #edf1fb; }.board-lilac { background: #f1eef9; }.board-green { background: #edf4f0; }
+.board-column > h2 { display: flex; justify-content: space-between; margin: 0 0 14px; color: #4b5870; font-size: 12px; font-weight: 650; }
+.board-column > h2 span { color: #909aae; font-size: 10px; }
+.board-card { margin-bottom: 9px; padding: 14px; border: 1px solid #edf0f4; border-radius: 4px; background: white; box-shadow: 0 3px 8px rgba(33, 52, 91, .04); }
+.board-card > span { color: #8b98ad; font-size: 8px; font-weight: 700; letter-spacing: .12em; }
+.board-card h3 { margin: 9px 0 16px; color: #35435d; font-size: 12px; font-weight: 620; }
+.board-card-meta { display: flex; justify-content: space-between; color: #8b98ad; font-size: 9px; }
+.board-add { width: 100%; padding: 10px; border: 0; background: transparent; color: #8591a6; text-align: left; font-size: 10px; }
+.works-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.work-visual { position: relative; display: grid; height: 300px; overflow: hidden; place-items: center; }
+.work-idea { background: linear-gradient(145deg, #edf0fb, #dadff1); }.work-plan { background: linear-gradient(145deg, #f8eee9, #eee2e9); }.work-moment { background: linear-gradient(145deg, #e5edf1, #dadcee); }
+.work-number { position: absolute; top: 18px; left: 20px; color: #596b9b; }
+.work-symbol { display: grid; width: 155px; aspect-ratio: 1; place-items: center; border: 1px solid rgba(255,255,255,.8); border-radius: 50%; background: radial-gradient(circle at 36% 34%, rgba(255,255,255,.9), rgba(126,146,211,.25) 65%, transparent 67%); color: #6173c5; font-size: 44px; }
+.work-plan .work-symbol { transform: rotate(16deg); border-radius: 4px; background: rgba(255,255,255,.56); box-shadow: 12px 15px 0 rgba(152,123,176,.15); }
+.work-moment .work-symbol { transform: rotate(-9deg); border-radius: 6px; background: linear-gradient(145deg, #ddb7a7, #aab4d2 60%, #8795b6); color: white; }
+.work-card .page-overline { margin: 19px 0 8px; font-size: 9px; }
+.work-card h2 { margin: 0; color: var(--ink); font-size: 18px; font-weight: 620; letter-spacing: -.03em; }
+.capability-list { border-top: 1px solid var(--line); }
+.capability-item { display: grid; grid-template-columns: 42px 48px 1fr 24px; align-items: center; gap: 19px; min-height: 120px; border-bottom: 1px solid var(--line); }
+.capability-icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 10px; background: #edf0ff; color: #536ad0; font-size: 17px; }
+.capability-item h2 { margin: 0; color: #293750; font-size: 17px; font-weight: 630; }
+.capability-item p { max-width: 610px; margin: 7px 0 0; color: #758198; font-size: 12px; line-height: 1.7; }
+.capability-arrow { justify-self: end; color: #7183ca; }
+.feature-note { display: flex; gap: 14px; align-items: center; margin-top: 32px; padding: 18px 20px; background: #f5f6fb; color: #69778d; }
+.feature-note span { color: #6578d0; }.feature-note p { margin: 0; font-size: 12px; line-height: 1.7; }
+
+@media (max-width: 760px) {
+  .page-intro { padding-top: 58px; padding-bottom: 42px; }
+  .page-intro-grid { grid-template-columns: 1fr; gap: 18px; }
+  .page-intro-grid h1 { font-size: clamp(39px, 11vw, 58px); }
+  .profile-story { grid-template-columns: 1fr; gap: 30px; padding-block: 36px 48px; }
+  .story-mark { width: 135px; font-size: 58px; }
+  .principle-grid, .works-grid { grid-template-columns: 1fr; }
+  .principle-card { min-height: 150px; }
+  .principle-card h3 { margin-top: 23px; }
+  .board-columns { grid-template-columns: 1fr; }
+  .board-column { min-height: auto; }
+  .work-visual { height: 250px; }
+  .capability-item { grid-template-columns: 25px 40px 1fr 15px; gap: 10px; min-height: 112px; }
+  .capability-item h2 { font-size: 15px; }
+}

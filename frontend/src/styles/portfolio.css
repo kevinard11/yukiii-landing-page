@@ -1,0 +1,51 @@
+/* Bidang warna gelap memberi jeda visual dan menampilkan bagian portofolio. */
+.portfolio-section {
+  overflow: hidden;
+  background: #172747;
+  color: #fff;
+}
+
+.portfolio-inner {
+  position: relative;
+  display: grid;
+  min-height: 415px;
+  grid-template-columns: .88fr 1.12fr;
+  align-items: center;
+  gap: 40px;
+  padding-block: 58px;
+}
+
+.light-label { color: #b7c4df; }
+.light-label span { color: #9aafff; }
+.portfolio-overline { margin: 37px 0 10px; color: #afbdd8; font-size: 11px; letter-spacing: .08em; }
+.portfolio-copy h2 { max-width: 480px; margin: 0; color: white; font-size: clamp(36px, 4.2vw, 52px); font-weight: 560; letter-spacing: -.06em; line-height: 1.1; }
+.portfolio-description { max-width: 430px; margin: 17px 0 24px; color: #c1cce0; font-size: 13px; line-height: 1.75; }
+
+.light-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 16px;
+  padding: 0 15px;
+  border: 1px solid rgba(255,255,255,.56);
+  border-radius: 3px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  transition: background 160ms ease;
+}
+
+.light-button:hover { background: rgba(255,255,255,.12); }
+.light-button span { font-size: 16px; }
+
+.portfolio-art { position: relative; display: grid; min-height: 300px; place-items: center; }
+.portfolio-sun { position: absolute; width: 270px; height: 270px; border-radius: 50%; background: radial-gradient(circle, #f1bba1 0%, #d59ec7 41%, rgba(127, 144, 217, .36) 68%, transparent 69%); filter: blur(1px); }
+.portfolio-window { position: relative; z-index: 1; width: min(80%, 470px); height: 254px; overflow: hidden; border: 1px solid rgba(255,255,255,.48); background: linear-gradient(145deg, rgba(255,255,255,.18), rgba(255,255,255,.04)); box-shadow: 0 25px 50px rgba(0,0,0,.22); }
+.portfolio-caption { position: absolute; top: 18px; left: 20px; color: rgba(255,255,255,.76); font-size: 7px; letter-spacing: .15em; }
+.portfolio-shape { position: absolute; border: 1px solid rgba(255,255,255,.56); }
+.shape-one { top: 54px; right: 46px; width: 124px; height: 145px; transform: rotate(10deg); background: linear-gradient(145deg, rgba(239,190,159,.75), rgba(117,131,204,.35)); }
+.shape-two { top: 80px; right: 156px; width: 116px; height: 114px; transform: rotate(-9deg); background: linear-gradient(135deg, rgba(121,162,191,.8), rgba(179,126,166,.45)); }
+.shape-three { top: 63px; right: 113px; width: 106px; height: 132px; transform: rotate(1deg); background: linear-gradient(170deg, rgba(242,210,169,.64), rgba(146,124,190,.5)); mix-blend-mode: screen; }
+.portfolio-window-label { position: absolute; bottom: 18px; left: 20px; color: white; font-size: 15px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+.portfolio-orbit { position: absolute; width: 360px; height: 120px; transform: rotate(-28deg); border: 1px solid rgba(255,255,255,.18); border-radius: 50%; }
+.orbit-two { width: 420px; height: 170px; transform: rotate(32deg); }
