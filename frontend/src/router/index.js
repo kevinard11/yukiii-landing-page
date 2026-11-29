@@ -10,6 +10,7 @@ import SignupPage from "../pages/SignupPage.vue";
 import DashboardPage from "../pages/DashboardPage.vue";
 import TodoPage from "../pages/TodoPage.vue";
 import PagesPage from "../pages/PagesPage.vue";
+import AlbumPage from "../pages/AlbumPage.vue";
 import AuthenticatedLayout from "../layouts/AuthenticatedLayout.vue";
 import DashboardPlaceholderPage from "../pages/DashboardPlaceholderPage.vue";
 import { isAuthenticated } from "../stores/authSession.js";
@@ -56,7 +57,7 @@ const routes = [
       { path: "", name: "dashboard", component: DashboardPage, meta: { title: "Home — KevInside" } },
       { path: "todo", name: "dashboard-todo", component: TodoPage, meta: { title: "To-Do — KevInside" } },
       { path: "pages", name: "dashboard-pages", component: PagesPage, meta: { title: "Pages — KevInside" } },
-      { path: "album", name: "dashboard-album", component: DashboardPlaceholderPage, meta: { title: "Album — KevInside", sectionTitle: "Album", sectionIcon: "▧" } },
+      { path: "album", name: "dashboard-album", component: AlbumPage, meta: { title: "Album — KevInside" } },
       { path: "settings", name: "dashboard-settings", component: DashboardPlaceholderPage, meta: { title: "Settings — KevInside", sectionTitle: "Settings", sectionIcon: "⚙" } },
     ],
   },
