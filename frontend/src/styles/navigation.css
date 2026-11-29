@@ -1,0 +1,107 @@
+/* Header putih sederhana menjaga menu dan logo placeholder tetap mudah ditemukan. */
+.site-header {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  height: 76px;
+  border-bottom: 1px solid rgba(226, 231, 240, 0.9);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(16px);
+}
+
+.header-inner {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: inline-flex;
+  min-width: 195px;
+  align-items: center;
+  gap: 11px;
+}
+
+.brand-logo {
+  display: block;
+  width: 41px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.brand-name {
+  color: #182943;
+  font-size: 19px;
+  font-weight: 680;
+  letter-spacing: -0.045em;
+}
+
+.main-nav {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: clamp(18px, 2.6vw, 38px);
+}
+
+.main-nav > a {
+  position: relative;
+  display: inline-flex;
+  height: 100%;
+  align-items: center;
+  color: #3d4a60;
+  font-size: 13px;
+  transition: color 160ms ease;
+}
+
+.main-nav > a::after {
+  position: absolute;
+  right: 0;
+  bottom: 18px;
+  left: 0;
+  height: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: var(--blue);
+  content: "";
+  transition: transform 180ms ease;
+}
+
+.main-nav > a:hover {
+  color: var(--blue-dark);
+}
+
+.main-nav > a:hover::after {
+  transform: scaleX(1);
+}
+
+.login-button {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  padding: 0 16px;
+  border: 1px solid #cdd6e6;
+  border-radius: 4px;
+  background: #fff;
+  color: #263b66;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.login-button:hover {
+  border-color: #7289d6;
+  background: #f5f7ff;
+}
+
+.login-button span {
+  color: var(--blue);
+  font-size: 16px;
+}
+
+.menu-toggle {
+  display: none;
+}

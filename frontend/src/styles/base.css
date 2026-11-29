@@ -1,0 +1,66 @@
+/* Palet warna, tipografi, dan ukuran dasar supaya halaman terasa konsisten. */
+:root {
+  font-family: "Segoe UI", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #17243a;
+  background: #fff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+  --ink: #17243a;
+  --muted: #65738a;
+  --blue: #3158d4;
+  --blue-dark: #243fb1;
+  --line: #e5e9f1;
+  --paper: #f6f8fc;
+}
+
+/* Box sizing yang konsisten menghindari perhitungan lebar yang mengejutkan. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 92px;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  background: #fff;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid #87a3ff;
+  outline-offset: 3px;
+}
+
+.site-shell {
+  overflow: hidden;
+}
+
+.content-width,
+.header-inner,
+.hero-section {
+  width: min(100% - 64px, 1320px);
+  margin-inline: auto;
+}

@@ -1,7 +1,18 @@
 // Membuat dan memasang aplikasi Vue pada elemen root halaman.
 import { createApp } from 'vue'
 import App from './App.vue'
-import './style.css'
+import router from './router'
 
-// mount memasang komponen Vue utama pada elemen #app dari index.html.
-createApp(App).mount('#app')
+// Muat stylesheet per tanggung jawab agar aturan visual tidak menumpuk di satu file.
+import './styles/base.css'
+import './styles/navigation.css'
+import './styles/home.css'
+import './styles/projects.css'
+import './styles/portfolio.css'
+import './styles/features.css'
+import './styles/site-chrome.css'
+import './styles/pages.css'
+import './styles/responsive.css'
+
+// Pasang router sebelum mount agar URL awal langsung menampilkan halaman yang sesuai.
+createApp(App).use(router).mount('#app')
