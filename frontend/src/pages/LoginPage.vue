@@ -14,7 +14,7 @@ const password = ref("");
 const isSubmitting = ref(false);
 const errorMessage = ref("");
 
-// Submit memeriksa backend lewat service, mengirim kredensial, lalu menyimpan sesi JWT.
+// Submit memeriksa backend lewat service, lalu menyimpan profil sementara setelah backend membuat cookie.
 async function submitLogin() {
   errorMessage.value = "";
   isSubmitting.value = true;
@@ -26,8 +26,8 @@ async function submitLogin() {
       password: password.value,
     });
 
-    // API mengembalikan token dan user; simpan keduanya sebelum membuka dashboard.
-    saveAuthSession(result.token, result.user);
+    // Browser menyimpan cookie HttpOnly; Vue hanya menyimpan profil user di memori.
+    saveAuthSession(result.user);
     // Pertahankan tujuan route awal bila login dimulai dari halaman yang memerlukan auth.
     const requestedRoute = route.query.redirect;
     const nextRoute =

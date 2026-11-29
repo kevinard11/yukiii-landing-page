@@ -36,7 +36,7 @@ async function sendRequest(path, options) {
 }
 
 // requestJson mengirim request JSON ke origin frontend agar Vite dapat meneruskannya ke backend.
-export function requestJson(path, { method = "GET", body, token } = {}) {
+export function requestJson(path, { method = "GET", body } = {}) {
   const headers = { Accept: "application/json" };
 
   // Header Content-Type hanya diperlukan saat request membawa body JSON.
@@ -44,30 +44,26 @@ export function requestJson(path, { method = "GET", body, token } = {}) {
     headers["Content-Type"] = "application/json";
   }
 
-  // Tambahkan token hanya untuk request yang memang membutuhkan sesi login.
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
   return sendRequest(path, {
     method,
     headers,
+    // Browser mengirim session cookie; frontend tidak membaca atau menyimpan token.
+    credentials: "include",
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
 
 // requestFormData mengirim file tanpa menetapkan Content-Type manual agar browser menambahkan boundary multipart.
-export function requestFormData(path, { method = "POST", body, token } = {}) {
+export function requestFormData(path, { method = "POST", body } = {}) {
   const headers = { Accept: "application/json" };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  return sendRequest(path, { method, headers, body });
+  return sendRequest(path, { method, headers, body, credentials: "include" });
 }
 
 // checkBackendHealth memastikan backend bisa dijangkau sebelum login atau signup dikirim.
 export async function checkBackendHealth() {
   let response;
   try {
-    response = await fetch("/api/health", { headers: { Accept: "application/json" } });
+    response = await fetch("/api/health", { headers: { Accept: "application/json" }, credentials: "include" });
   } catch {
     throw new ApiError("Backend tidak dapat dihubungi. Jalankan backend lalu coba lagi.");
   }

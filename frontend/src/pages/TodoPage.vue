@@ -88,7 +88,7 @@ async function loadTodos() {
   loading.value = true;
   errorMessage.value = "";
   try {
-    todos.value = await listTodos(authSession.token);
+    todos.value = await listTodos();
   } catch (error) {
     await handleRequestError(error);
   } finally {
@@ -99,7 +99,7 @@ async function loadTodos() {
 // loadPageOptions exposes the user's Pages to the task form for two-way relationship editing.
 async function loadPageOptions() {
   try {
-    pageOptions.value = await listPages(authSession.token);
+    pageOptions.value = await listPages();
   } catch (error) {
     if (error.status === 401) await handleRequestError(error);
     else errorMessage.value = "Daftar Pages belum dapat dimuat.";
@@ -214,10 +214,10 @@ async function submitForm() {
 
   try {
     if (editingTodoId.value) {
-      await updateTodo(authSession.token, editingTodoId.value, body);
+      await updateTodo(editingTodoId.value, body);
       successMessage.value = "Task berhasil diperbarui.";
     } else {
-      await createTodo(authSession.token, body);
+      await createTodo(body);
       successMessage.value = "Task berhasil dibuat.";
     }
     dialogOpen.value = false;
@@ -239,7 +239,7 @@ async function removeTodo(todo) {
   errorMessage.value = "";
   successMessage.value = "";
   try {
-    await deleteTodo(authSession.token, todo.todo_id);
+    await deleteTodo(todo.todo_id);
     successMessage.value = "Task berhasil dihapus.";
     await loadTodos();
   } catch (error) {
@@ -257,7 +257,7 @@ async function moveTodo(todo, nextStatus) {
   errorMessage.value = "";
   successMessage.value = "";
   try {
-    await updateTodo(authSession.token, todo.todo_id, { status: nextStatus });
+    await updateTodo(todo.todo_id, { status: nextStatus });
     await loadTodos();
   } catch (error) {
     await handleRequestError(error);

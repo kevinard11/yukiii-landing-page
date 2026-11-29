@@ -4,6 +4,7 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import BrandMark from "./BrandMark.vue";
 import { authSession, clearAuthSession, isAuthenticated } from "../stores/authSession.js";
+import { logoutSession } from "../services/authService.js";
 
 const menuOpen = ref(false);
 const router = useRouter();
@@ -20,12 +21,18 @@ function closeMenu() {
   menuOpen.value = false;
 }
 
-// Logout menghapus token sesi di storage dan mengembalikan header ke status publik.
-function logout() {
+// Logout meminta backend menghapus cookie, lalu mengembalikan header ke status publik.
+async function logout() {
   closeMenu();
-  clearAuthSession();
+  try {
+    await logoutSession();
+  } catch {
+    // State frontend tetap dibersihkan saat backend sedang tidak terjangkau.
+  } finally {
+    clearAuthSession();
+  }
   // Kembali ke landing page publik agar user tidak tertahan di dashboard setelah logout.
-  router.push("/");
+  await router.push("/");
 }
 </script>
 

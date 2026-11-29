@@ -15,6 +15,10 @@ services:
       DB_SSLMODE: disable
       JWT_SECRET: ${JWT_SECRET:-kevinside-local-dev-jwt-secret-change-before-production}
       APP_ENV: ${APP_ENV:-development}
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-kevinside_session}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-}
+      AUTH_COOKIE_SAME_SITE: ${AUTH_COOKIE_SAME_SITE:-lax}
+      AUTH_ALLOWED_ORIGINS: ${AUTH_ALLOWED_ORIGINS:-}
       DEV_TOKENS_ENABLED: ${DEV_TOKENS_ENABLED:-}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}

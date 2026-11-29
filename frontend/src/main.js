@@ -2,6 +2,7 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
+import { restoreAuthSession } from './stores/authSession.js'
 
 // Muat stylesheet per tanggung jawab agar aturan visual tidak menumpuk di satu file.
 import './styles/base.css'
@@ -25,3 +26,5 @@ import './styles/responsive.css'
 
 // Pasang router sebelum mount agar URL awal langsung menampilkan halaman yang sesuai.
 createApp(App).use(router).mount('#app')
+// Periksa cookie secara asynchronous agar header publik dapat menampilkan sesi yang masih aktif.
+void restoreAuthSession()

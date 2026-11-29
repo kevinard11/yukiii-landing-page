@@ -54,7 +54,7 @@ async function loadService(service, request, checkingMessage) {
   serviceStates[service].message = checkingMessage;
 
   try {
-    const result = await request(authSession.token);
+    const result = await request();
     serviceStates[service].status = result.status === "ok" ? "online" : "offline";
     serviceStates[service].message = result.message || (result.status === "ok" ? "Service berjalan." : "Service tidak tersedia.");
   } catch (error) {

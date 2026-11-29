@@ -6,7 +6,7 @@
 .sidebar-brand-row { display: flex; min-height: 49px; align-items: center; justify-content: space-between; gap: 7px; padding: 0 5px 14px; border-bottom: 1px solid rgba(255,255,255,.12); }
 .sidebar-collapsed .sidebar-brand-row { align-items: center; flex-direction: column; gap: 8px; padding-inline: 0; }
 .authenticated-brand { display: flex; min-width: 0; align-items: center; gap: 9px; color: #fff; font-size: 16px; font-weight: 680; letter-spacing: -.035em; white-space: nowrap; }
-.authenticated-brand img { display: block; width: 39px; height: 35px; flex: 0 0 auto; object-fit: contain; }
+.authenticated-brand img { display: block; width: 42px; height: 42px; flex: 0 0 auto; padding: 6px; border: 1px solid #dce5ff; border-radius: 50%; background: #f0f4ff; object-fit: contain; }
 .sidebar-toggle { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(255,255,255,.17); border-radius: 4px; background: rgba(255,255,255,.06); color: #e0e7f6; cursor: pointer; font-size: 19px; }
 .sidebar-toggle:hover { background: rgba(255,255,255,.14); }
 .authenticated-nav { display: grid; gap: 5px; padding-top: 23px; }
@@ -45,9 +45,11 @@
   .dashboard-placeholder-card { padding: 24px; }
 }
 
-/* Footer area login memakai identitas KevInside dan hanya menyediakan tautan Support. */
+/* Footer setelah login mengikuti identitas Yukiii pada landing page. */
 .authenticated-footer { padding: 27px clamp(20px, 4vw, 55px) 0; border-top: 1px solid #e4e8ef; background: #f3f5f9; }
-.authenticated-footer-main { display: flex; min-height: 92px; align-items: flex-start; justify-content: space-between; gap: 30px; max-width: 1500px; margin: 0 auto; }
+.authenticated-footer-main { display: grid; min-height: 120px; grid-template-columns: minmax(0, 1fr) minmax(120px, .5fr); align-items: start; gap: 30px; max-width: 1500px; margin: 0 auto; }
+.authenticated-footer-brand-column { display: flex; align-items: flex-start; flex-direction: column; }
+.authenticated-footer-tagline { margin: 10px 0 0; color: #77839a; font-size: 11px; line-height: 1.75; }
 .authenticated-footer-brand { display: inline-flex; min-height: 42px; align-items: center; gap: 10px; color: #263754; font-size: 15px; font-weight: 680; letter-spacing: -.035em; text-decoration: none; }
 .authenticated-footer-brand img { display: block; width: 42px; height: 36px; object-fit: contain; }
 .authenticated-footer-support { display: flex; align-items: flex-start; flex-direction: column; gap: 10px; }
@@ -59,7 +61,8 @@
 
 @media (max-width: 600px) {
   .authenticated-footer { padding: 22px 18px 0; }
-  .authenticated-footer-main { min-height: 85px; }
+  .authenticated-footer-main { min-height: 110px; grid-template-columns: minmax(0, 1fr) minmax(110px, .7fr); gap: 20px; }
+  .authenticated-footer-tagline { font-size: 10px; }
   .authenticated-footer-brand { font-size: 13px; }
   .authenticated-footer-brand img { width: 36px; height: 32px; }
   .authenticated-footer-bottom { min-height: 43px; font-size: 8px; }

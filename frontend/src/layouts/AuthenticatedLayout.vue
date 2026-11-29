@@ -3,6 +3,7 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
+import { logoutSession } from "../services/authService.js";
 
 const router = useRouter();
 const sidebarExpanded = ref(window.innerWidth > 760);
@@ -21,10 +22,21 @@ function toggleSidebar() {
   sidebarExpanded.value = !sidebarExpanded.value;
 }
 
-// Logout menghapus sesi browser sebelum kembali ke halaman landing publik.
-function logout() {
-  clearAuthSession();
-  router.replace("/");
+// Gulirkan konten halaman ke bagian paling atas dari tautan footer.
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// Logout menghapus cookie di backend dan profil sementara sebelum kembali ke halaman publik.
+async function logout() {
+  try {
+    await logoutSession();
+  } catch {
+    // State frontend tetap dibersihkan saat backend sedang tidak terjangkau.
+  } finally {
+    clearAuthSession();
+  }
+  await router.replace("/");
 }
 </script>
 
@@ -78,14 +90,18 @@ function logout() {
       <RouterView />
       <footer class="authenticated-footer">
         <div class="authenticated-footer-main">
-          <RouterLink class="authenticated-footer-brand" to="/dashboard" aria-label="Yukiii, kembali ke Home">
-            <img src="/assets/yukiii-logo.svg" alt="Yukiii" />
-            <span>Yukiii</span>
-          </RouterLink>
+          <div class="authenticated-footer-brand-column">
+            <RouterLink class="authenticated-footer-brand" to="/dashboard" aria-label="Yukiii, kembali ke Home">
+              <img src="/assets/yukiii-logo.svg" alt="Yukiii" />
+              <span>Yukiii</span>
+            </RouterLink>
+            <p class="authenticated-footer-tagline">Ruang mengembangkan ide</p>
+          </div>
           <div class="authenticated-footer-support">
             <span>SUPPORT</span>
             <!-- Alamat support mengikuti footer landing page dan dapat diganti saat alamat resmi tersedia. -->
             <a href="mailto:support@kevinside.local">Hubungi support</a>
+            <a href="#top" @click.prevent="scrollToTop">Kembali ke atas ↑</a>
           </div>
         </div>
         <div class="authenticated-footer-bottom">

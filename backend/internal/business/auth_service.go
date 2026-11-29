@@ -37,13 +37,16 @@ type AuthService struct {
 	tokenTTL  time.Duration
 }
 
+// AuthTokenLifetime is shared with the browser session cookie expiration.
+const AuthTokenLifetime = 24 * time.Hour
+
 // NewAuthService membuat auth service dan menyiapkan dependency yang dibutuhkan.
 func NewAuthService(users authUserRepository, security authSecurityRepository, jwtSecret string) *AuthService {
 	return &AuthService{
 		users:     users,
 		security:  security,
 		jwtSecret: []byte(jwtSecret),
-		tokenTTL:  24 * time.Hour,
+		tokenTTL:  AuthTokenLifetime,
 	}
 }
 

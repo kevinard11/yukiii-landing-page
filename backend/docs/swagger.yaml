@@ -1,5 +1,10 @@
 basePath: /
 definitions:
+  api.AuthSessionResponse:
+    properties:
+      user:
+        $ref: '#/definitions/models.AuthPrincipal'
+    type: object
   api.ChangePasswordRequest:
     properties:
       current_password:
@@ -67,9 +72,6 @@ definitions:
     type: object
   api.LoginResponse:
     properties:
-      token:
-        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-        type: string
       user:
         $ref: '#/definitions/models.User'
     type: object
@@ -147,6 +149,15 @@ definitions:
       user_id:
         example: 12
         type: integer
+    type: object
+  models.AuthPrincipal:
+    properties:
+      role:
+        $ref: '#/definitions/models.Role'
+      user_id:
+        type: integer
+      username:
+        type: string
     type: object
   models.CreateAlbumRequest:
     properties:
@@ -1396,9 +1407,10 @@ paths:
       consumes:
       - application/json
       description: Authenticate with exactly one of identifier, username, or email.
-        Failed passwords count toward the configured account lock policy. A locked
-        account receives HTTP 423 until lock_expires_at; after it expires, a correct
-        password automatically opens the account during login.
+        On success the API sets a 24-hour HttpOnly session cookie and returns the
+        user profile. Failed passwords count toward the configured account lock policy.
+        A locked account receives HTTP 423 until lock_expires_at; after it expires,
+        a correct password automatically opens the account during login.
       parameters:
       - description: Login credentials
         in: body
@@ -1430,6 +1442,15 @@ paths:
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       summary: Login
+      tags:
+      - Authentication
+  /logout:
+    post:
+      description: Clears the KevInside browser session cookie.
+      responses:
+        "204":
+          description: Session cleared
+      summary: Log out
       tags:
       - Authentication
   /notifications:
@@ -1981,6 +2002,24 @@ paths:
       summary: Request password reset
       tags:
       - Passwords
+  /session:
+    get:
+      description: Returns the user and role associated with the HttpOnly session
+        cookie.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.AuthSessionResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Get current session
+      tags:
+      - Authentication
   /signup:
     post:
       consumes:

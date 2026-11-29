@@ -23,8 +23,8 @@ func AuthenticatedPrincipal(ctx context.Context) (models.AuthPrincipal, bool) {
 	return principal, ok
 }
 
-// RequireAuth Memvalidasi Bearer token dan menaruh principal user ke context request.
-func RequireAuth(tokens tokenValidator, next http.Handler) http.Handler {
+// RequireAuth validates a bearer token or browser cookie and adds the authenticated principal to the request context.
+func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodOptions || isPublicRequest(r) {
 			next.ServeHTTP(w, r)
@@ -32,20 +32,43 @@ func RequireAuth(tokens tokenValidator, next http.Handler) http.Handler {
 		}
 
 		authorization := strings.TrimSpace(r.Header.Get("Authorization"))
-		scheme, tokenString, hasToken := strings.Cut(authorization, " ")
-		if !hasToken || !strings.EqualFold(scheme, "Bearer") || strings.TrimSpace(tokenString) == "" {
-			writeUnauthorized(w)
-			return
+		cookieSession := false
+		var tokenString string
+		if authorization != "" {
+			scheme, value, hasToken := strings.Cut(authorization, " ")
+			if !hasToken || !strings.EqualFold(scheme, "Bearer") || strings.TrimSpace(value) == "" {
+				writeUnauthorized(w)
+				return
+			}
+			tokenString = strings.TrimSpace(value)
+		} else {
+			sessionCookie, err := r.Cookie(cookie.Name)
+			if err != nil || strings.TrimSpace(sessionCookie.Value) == "" {
+				writeUnauthorized(w)
+				return
+			}
+			tokenString = sessionCookie.Value
+			cookieSession = true
 		}
-		tokenString = strings.TrimSpace(tokenString)
 
 		if tokens == nil {
+			if cookieSession {
+				cookie.Clear(w)
+			}
 			writeUnauthorized(w)
 			return
 		}
 		principal, err := tokens.ValidateToken(tokenString)
 		if err != nil {
+			if cookieSession {
+				cookie.Clear(w)
+			}
 			writeUnauthorized(w)
+			return
+		}
+		// Cookie dikirim otomatis browser, jadi request yang mengubah data harus berasal dari origin frontend resmi.
+		if cookieSession && isUnsafeMethod(r.Method) && !containsOrigin(cookie.AllowedOrigins, r.Header.Get("Origin")) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Origin request tidak diizinkan"})
 			return
 		}
 
@@ -57,12 +80,38 @@ func RequireAuth(tokens tokenValidator, next http.Handler) http.Handler {
 	})
 }
 
+// isUnsafeMethod menandai HTTP method yang mengubah state dan membutuhkan pemeriksaan origin untuk cookie.
+func isUnsafeMethod(method string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
+}
+
+// containsOrigin mencocokkan origin secara persis, tanpa menerima wildcard atau origin turunan.
+func containsOrigin(allowedOrigins []string, requestOrigin string) bool {
+	requestOrigin = strings.TrimRight(strings.TrimSpace(requestOrigin), "/")
+	if requestOrigin == "" {
+		return false
+	}
+	for _, allowed := range allowedOrigins {
+		if requestOrigin == allowed {
+			return true
+		}
+	}
+	return false
+}
+
 // isPublicRequest memeriksa public request pada lapisan HTTP API.
 func isPublicRequest(r *http.Request) bool {
 	switch {
 	case r.Method == http.MethodPost && (r.URL.Path == "/login" || r.URL.Path == "/signup" || r.URL.Path == "/reset-password"):
 		return true
 	case r.Method == http.MethodPatch && r.URL.Path == "/reset-password":
+		return true
+	case r.Method == http.MethodPost && r.URL.Path == "/logout":
 		return true
 	default:
 		return false
