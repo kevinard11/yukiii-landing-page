@@ -1,0 +1,55 @@
+/* Halaman project menampilkan karya nyata sebagai studi kasus yang mudah dipindai. */
+.projects-page .page-intro { padding-bottom: 43px; }
+.project-overview { display: flex; align-items: center; gap: 29px; padding-block: 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.project-overview > span { color: #8792a5; font-size: 8px; font-weight: 700; letter-spacing: .12em; white-space: nowrap; }
+.project-overview > span b { margin-right: 6px; color: #4359b8; font-size: 13px; letter-spacing: -.04em; }
+.project-overview > p { margin: 0 0 0 auto; color: #66748a; font-family: Georgia, serif; font-size: 12px; font-style: italic; }
+.project-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 42px 23px; padding-top: 39px; padding-bottom: 90px; }
+.project-detail-card { min-width: 0; }
+.project-detail-visual { position: relative; display: grid; min-height: 290px; overflow: hidden; place-items: center; isolation: isolate; }
+.project-opims { background: linear-gradient(135deg, #e9f0e5, #d4e4d5 55%, #f1eadb); }
+.project-dago { background: linear-gradient(135deg, #e7edf7, #d8e4f4 58%, #f2e7dc); }
+.project-smartest { background: linear-gradient(140deg, #e8e8f4, #dedaf0 50%, #f2e7ed); }
+.project-kevinside { background: linear-gradient(135deg, #f1f0fa, #dfe6f8 54%, #dcebea); }
+.project-detail-index { position: absolute; z-index: 2; top: 18px; left: 20px; color: rgba(45, 59, 84, .62); font-size: 8px; font-weight: 700; letter-spacing: .15em; }
+.project-visual-art { position: relative; display: grid; width: 190px; height: 190px; place-items: center; }
+.project-visual-art > span { position: relative; z-index: 1; display: grid; width: 112px; height: 112px; place-items: center; border: 1px solid rgba(255,255,255,.78); border-radius: 50%; background: rgba(255,255,255,.58); box-shadow: 0 18px 42px rgba(44, 58, 90, .12); color: #31476b; font-family: Georgia, serif; font-size: 34px; letter-spacing: -.06em; }
+.project-visual-art > i, .project-visual-art > b { position: absolute; width: 180px; height: 70px; border: 1px solid rgba(255,255,255,.72); border-radius: 50%; transform: rotate(-32deg); }
+.project-visual-art > b { width: 145px; height: 195px; transform: rotate(35deg); }
+.project-opims .project-visual-art > span { border-radius: 9px; background: #617e65; color: white; font-family: inherit; font-size: 29px; font-weight: 700; }
+.project-opims .project-visual-art > i { border-color: rgba(93,126,96,.38); }
+.project-dago .project-visual-art > span { border-radius: 5px; background: rgba(255,255,255,.75); color: #425f8c; font-family: inherit; font-size: 16px; font-weight: 700; letter-spacing: .12em; }
+.project-dago .project-visual-art > i { width: 230px; height: 1px; border: 0; background: rgba(76,108,156,.48); transform: rotate(0); }
+.project-dago .project-visual-art > b { width: 1px; height: 230px; border: 0; border-left: 1px dashed rgba(76,108,156,.55); border-radius: 0; transform: rotate(0); }
+.project-smartest .project-visual-art > span { width: auto; height: auto; padding: 17px 22px; border-radius: 8px; background: #464b7e; color: #fff; font-family: ui-monospace, monospace; font-size: 17px; }
+.project-smartest .project-visual-art > i, .project-smartest .project-visual-art > b { width: 135px; height: 1px; border: 0; border-top: 1px dashed rgba(77,78,132,.55); border-radius: 0; transform: rotate(45deg) translateX(-40px); }
+.project-smartest .project-visual-art > b { transform: rotate(-45deg) translateX(40px); }
+.project-kevinside .project-visual-art > span { background: linear-gradient(145deg, #526bd3, #8b7fd1); color: white; font-family: inherit; font-size: 48px; font-weight: 650; }
+.project-kevinside .project-visual-art > i { width: 215px; height: 215px; }
+.project-visual-caption { position: absolute; right: 19px; bottom: 16px; color: rgba(45, 59, 84, .65); font-size: 8px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.project-detail-copy { padding: 20px 2px 0; }
+.project-detail-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #78859a; font-size: 8px; font-weight: 720; letter-spacing: .13em; }
+.project-status { padding: 6px 8px; border: 1px solid #e5e8ef; border-radius: 20px; color: #6474bb; font-size: 8px; letter-spacing: .04em; white-space: nowrap; }
+.project-detail-copy h2 { margin: 14px 0 9px; color: #202e47; font-size: clamp(22px, 2.5vw, 30px); font-weight: 610; letter-spacing: -.05em; }
+.project-detail-copy > p { min-height: 63px; margin: 0; color: #68768b; font-size: 12px; line-height: 1.8; }
+.project-contribution { display: flex; gap: 13px; align-items: baseline; margin-top: 16px; }
+.project-contribution span { color: #929caf; font-size: 8px; font-weight: 720; letter-spacing: .12em; }
+.project-contribution b { color: #485772; font-size: 10px; font-weight: 630; }
+.project-tech-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.project-tech-list span { padding: 6px 8px; border-radius: 2px; background: #f1f3f8; color: #637087; font-size: 8px; }
+.project-roadmap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 55px; align-items: center; padding: 49px clamp(25px, 5vw, 62px); background: #182948; color: white; }
+.roadmap-copy .page-overline { margin: 0 0 13px; color: #a9b9df; }
+.roadmap-copy h2 { max-width: 510px; margin: 0; color: white; font-size: clamp(27px, 3.3vw, 40px); font-weight: 570; letter-spacing: -.055em; line-height: 1.12; }
+.roadmap-copy > p:last-child { margin: 13px 0 0; color: #bac7dd; font-size: 11px; }
+.roadmap-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.roadmap-steps span { display: flex; min-height: 67px; align-items: center; gap: 13px; padding: 13px; border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: 12px; }
+.roadmap-steps b { color: #aab9f4; font-size: 9px; letter-spacing: .1em; }
+
+@media (max-width: 760px) {
+  .project-overview { flex-wrap: wrap; gap: 13px 20px; }
+  .project-overview > p { flex-basis: 100%; margin: 5px 0 0; }
+  .project-list { grid-template-columns: 1fr; gap: 34px; padding-top: 27px; padding-bottom: 60px; }
+  .project-detail-visual { min-height: 250px; }
+  .project-detail-copy > p { min-height: 0; }
+  .project-roadmap { grid-template-columns: 1fr; gap: 25px; padding: 35px 25px; }
+}
