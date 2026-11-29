@@ -1,0 +1,56 @@
+/* Admin settings menampilkan konfigurasi server yang sudah tersedia melalui API admin. */
+.admin-settings-page { min-height: 100vh; padding: 48px 30px 80px; background: #f8f9fc; }
+.admin-settings-content { width: min(1060px, 100%); margin: 0 auto; }
+.admin-settings-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+.admin-settings-heading .dashboard-eyebrow { margin-bottom: 10px; }
+.admin-settings-heading h1 { margin: 0; color: #1c2c46; font-size: clamp(34px, 5vw, 48px); font-weight: 590; letter-spacing: -.06em; }
+.admin-settings-heading > div > p:last-child { margin: 10px 0 0; color: #718097; font-size: 12px; line-height: 1.7; }
+.admin-settings-refresh { display: inline-flex; min-height: 36px; align-items: center; gap: 10px; padding: 0 12px; border: 1px solid #d8deea; border-radius: 4px; background: #fff; color: #53668e; cursor: pointer; font-size: 9px; font-weight: 650; }
+.admin-settings-refresh:disabled { cursor: wait; opacity: .6; }
+.admin-settings-refresh span { font-size: 15px; }
+.admin-settings-card { margin-top: 17px; padding: 23px; border: 1px solid #e4e8ef; border-radius: 5px; background: #fff; box-shadow: 0 5px 18px rgba(35,52,84,.035); }
+.admin-settings-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+.admin-settings-overline { margin: 0 0 7px; color: #8290ad; font-size: 8px; font-weight: 740; letter-spacing: .15em; }
+.admin-settings-card-heading h2 { margin: 0; color: #293951; font-size: 18px; font-weight: 650; letter-spacing: -.035em; }
+.admin-settings-card-heading h2 span { display: inline-grid; min-width: 22px; height: 22px; place-items: center; margin-left: 5px; border-radius: 12px; background: #eef1f8; color: #637293; font-size: 9px; vertical-align: 2px; }
+.admin-settings-card-heading > div > p:last-child { max-width: 660px; margin: 8px 0 0; color: #808ca0; font-size: 10px; line-height: 1.7; }
+.admin-policy-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 19px 15px; }
+.admin-policy-form > label { display: grid; align-content: start; gap: 7px; color: #5e6d84; font-size: 9px; font-weight: 650; }
+.admin-number-input { display: flex; min-height: 42px; align-items: center; border: 1px solid #dfe4ec; border-radius: 4px; background: #fff; }
+.admin-number-input:focus-within { border-color: #899bcf; outline: 2px solid rgba(112,134,204,.14); }
+.admin-number-input input { width: 100%; min-width: 0; height: 40px; padding: 0 10px; border: 0; outline: 0; background: transparent; color: #33425b; font: inherit; font-size: 13px; }
+.admin-number-input small { padding: 0 10px; color: #98a2b1; font-size: 8px; font-weight: 500; white-space: nowrap; }
+.admin-field-hint { color: #9aa4b3; font-size: 8px; font-weight: 450; }
+.admin-policy-actions { display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between; gap: 20px; padding-top: 16px; border-top: 1px solid #edf0f4; }
+.admin-policy-actions p { max-width: 600px; margin: 0; color: #8792a4; font-size: 9px; line-height: 1.7; }
+.admin-policy-actions button,.admin-locked-table button { min-height: 35px; padding: 0 13px; border: 1px solid #394f83; border-radius: 4px; background: #344a7b; color: #fff; cursor: pointer; font-size: 9px; font-weight: 650; white-space: nowrap; }
+.admin-policy-actions button:hover,.admin-locked-table button:hover:not(:disabled) { background: #293e6d; }
+.admin-policy-actions button:disabled,.admin-locked-table button:disabled { cursor: wait; opacity: .55; }
+.admin-settings-empty,.admin-settings-state { padding: 25px; border: 1px dashed #dfe4ed; border-radius: 4px; color: #8c97a8; font-size: 10px; text-align: center; }
+.admin-locked-table-wrap { overflow-x: auto; }
+.admin-locked-table { width: 100%; border-collapse: collapse; font-size: 9px; text-align: left; }
+.admin-locked-table th { padding: 10px 12px; background: #f4f6fa; color: #7d899e; font-size: 8px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+.admin-locked-table td { padding: 12px; border-bottom: 1px solid #edf0f4; color: #56647b; vertical-align: middle; }
+.admin-locked-table td:first-child { min-width: 135px; }
+.admin-locked-table td strong,.admin-locked-table td small { display: block; }
+.admin-locked-table td strong { color: #34435d; font-weight: 650; }
+.admin-locked-table td small { margin-top: 4px; color: #98a2b1; font-size: 8px; }
+.admin-locked-table td .admin-lock-expired { color: #a3663f; }
+.admin-locked-table button { min-height: 30px; padding-inline: 10px; border-color: #e6d0ce; background: #fff; color: #a25751; }
+.admin-locked-table button:hover:not(:disabled) { background: #fff4f2; }
+.admin-settings-alert { margin: 12px 0; padding: 11px 13px; border-radius: 4px; font-size: 10px; }
+.admin-settings-alert.is-error { border: 1px solid #f0d0ce; background: #fff4f3; color: #a64f49; }
+.admin-settings-alert.is-success { border: 1px solid #cfe5d8; background: #f0faf4; color: #47805e; }
+
+@media (max-width: 760px) {
+  .admin-settings-page { padding: 35px 20px 60px; }
+  .admin-policy-form { grid-template-columns: 1fr; }
+  .admin-policy-actions { align-items: flex-start; flex-direction: column; }
+}
+
+@media (max-width: 520px) {
+  .admin-settings-page { padding: 28px 15px 45px; }
+  .admin-settings-heading { align-items: flex-start; flex-direction: column; margin-bottom: 20px; }
+  .admin-settings-card { padding: 17px 14px; }
+  .admin-settings-card-heading h2 { font-size: 16px; }
+}

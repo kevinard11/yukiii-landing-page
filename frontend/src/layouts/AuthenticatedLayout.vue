@@ -1,6 +1,6 @@
 <script setup>
 // Sidebar menyimpan state terbuka atau ringkas untuk tampilan menu setelah login.
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 import { logoutSession } from "../services/authService.js";
@@ -9,13 +9,19 @@ const router = useRouter();
 const sidebarExpanded = ref(window.innerWidth > 760);
 
 // Menu dashboard memiliki route sendiri agar fiturnya terpisah dari navigasi landing page.
-const menuItems = [
-  { label: "Home", route: "/dashboard", icon: "⌂" },
-  { label: "To-Do", route: "/dashboard/todo", icon: "✓" },
-  { label: "Pages", route: "/dashboard/pages", icon: "▤" },
-  { label: "Album", route: "/dashboard/album", icon: "▧" },
-  { label: "Settings", route: "/dashboard/settings", icon: "⚙" },
-];
+const isAdmin = computed(() => authSession.user?.role?.role_name === "admin");
+
+// Menu Settings hanya ditampilkan untuk role admin; route juga memeriksa role secara terpisah.
+const menuItems = computed(() => {
+  const items = [
+    { label: "Home", route: "/dashboard", icon: "⌂" },
+    { label: "To-Do", route: "/dashboard/todo", icon: "✓" },
+    { label: "Pages", route: "/dashboard/pages", icon: "▤" },
+    { label: "Album", route: "/dashboard/album", icon: "▧" },
+  ];
+  if (isAdmin.value) items.push({ label: "Settings", route: "/dashboard/settings", icon: "⚙" });
+  return items;
+});
 
 // Toggle mengubah sidebar antara mode logo saja dan logo beserta label menu.
 function toggleSidebar() {
@@ -75,10 +81,10 @@ async function logout() {
       </nav>
 
       <div class="authenticated-sidebar-bottom">
-        <div class="authenticated-user">
+        <RouterLink class="authenticated-user" to="/dashboard/profile" title="Lihat profil saya" aria-label="Lihat profil saya">
           <span class="authenticated-user-avatar" aria-hidden="true">{{ authSession.user?.username?.slice(0, 1).toUpperCase() || "U" }}</span>
           <span v-if="sidebarExpanded" class="authenticated-user-name">{{ authSession.user?.username || "User" }}</span>
-        </div>
+        </RouterLink>
         <button class="authenticated-nav-link authenticated-logout" type="button" title="Logout" @click="logout">
           <span class="authenticated-nav-icon" aria-hidden="true">↪</span>
           <span v-if="sidebarExpanded" class="authenticated-nav-label">Logout</span>

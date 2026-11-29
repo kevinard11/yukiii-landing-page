@@ -11,9 +11,10 @@ import DashboardPage from "../pages/DashboardPage.vue";
 import TodoPage from "../pages/TodoPage.vue";
 import PagesPage from "../pages/PagesPage.vue";
 import AlbumPage from "../pages/AlbumPage.vue";
+import AdminSettingsPage from "../pages/AdminSettingsPage.vue";
+import UserProfilePage from "../pages/UserProfilePage.vue";
 import AuthenticatedLayout from "../layouts/AuthenticatedLayout.vue";
-import DashboardPlaceholderPage from "../pages/DashboardPlaceholderPage.vue";
-import { authSessionReady, isAuthenticated, restoreAuthSession } from "../stores/authSession.js";
+import { authSession, authSessionReady, isAuthenticated, restoreAuthSession } from "../stores/authSession.js";
 
 // Daftar route memisahkan setiap halaman supaya navigasi tidak bergantung pada anchor satu halaman.
 const routes = [
@@ -58,7 +59,8 @@ const routes = [
       { path: "todo", name: "dashboard-todo", component: TodoPage, meta: { title: "To-Do — KevInside" } },
       { path: "pages", name: "dashboard-pages", component: PagesPage, meta: { title: "Pages — KevInside" } },
       { path: "album", name: "dashboard-album", component: AlbumPage, meta: { title: "Album — KevInside" } },
-      { path: "settings", name: "dashboard-settings", component: DashboardPlaceholderPage, meta: { title: "Settings — KevInside", sectionTitle: "Settings", sectionIcon: "⚙" } },
+      { path: "profile", name: "dashboard-profile", component: UserProfilePage, meta: { title: "Profil saya — KevInside" } },
+      { path: "settings", name: "dashboard-settings", component: AdminSettingsPage, meta: { title: "Settings — KevInside", requiresAdmin: true } },
     ],
   },
   { path: "/:pathMatch(.*)*", redirect: { name: "home" } },
@@ -76,12 +78,22 @@ const router = createRouter({
 // Route guard mencegah user tanpa sesi membuka dashboard secara langsung.
 router.beforeEach(async (to) => {
   // Jika app dibuka langsung di dashboard/login, backend memvalidasi cookie sebelum route diputuskan.
-  if ((to.meta.requiresAuth || to.name === "login") && !authSessionReady.value) {
+  if ((to.meta.requiresAuth || to.name === "login" || to.name === "home") && !authSessionReady.value) {
     await restoreAuthSession();
   }
 
   if (to.meta.requiresAuth && !isAuthenticated.value) {
     return { name: "login", query: { redirect: to.fullPath } };
+  }
+
+  // Route admin tetap terkunci di sisi frontend selain pemeriksaan otorisasi backend.
+  if (to.meta.requiresAdmin && authSession.user?.role?.role_name !== "admin") {
+    return { name: "dashboard" };
+  }
+
+  // Pengguna yang masih memiliki sesi diarahkan ke workspace saat membuka alamat root aplikasi.
+  if (to.name === "home" && isAuthenticated.value) {
+    return { name: "dashboard" };
   }
 
   if (to.name === "login" && isAuthenticated.value) {
