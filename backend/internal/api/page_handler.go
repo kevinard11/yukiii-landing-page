@@ -23,6 +23,8 @@ type pageService interface {
 	GetPage(context.Context, int64, int64) (models.PageDetail, error)
 	UpdatePage(context.Context, int64, int64, models.UpdatePageRequest) (models.Page, error)
 	DeletePage(context.Context, int64, int64) error
+	SetPageFavorite(context.Context, int64, int64) error
+	RemovePageFavorite(context.Context, int64, int64) error
 	UploadPageImage(context.Context, int64, int64, string, string, []byte) (models.PageImage, error)
 	GetPageImage(context.Context, int64, int64, int64) (models.PageImageAccess, error)
 	DeletePageImage(context.Context, int64, int64, int64) error
@@ -92,6 +94,7 @@ func (h *PageHandler) CreatePage(w http.ResponseWriter, r *http.Request) {
 // @Security BearerAuth
 // @Param limit query int false "Page size (1-100, default 50)" minimum(1) maximum(100) default(50)
 // @Param offset query int false "Number of pages to skip" minimum(0) default(0)
+// @Param favorite_only query bool false "Return only pages favorited by the current user"
 // @Success 200 {object} models.PageListResponse
 // @Failure 400 {object} ErrorResponse
 // @Failure 401 {object} ErrorResponse
@@ -158,6 +161,64 @@ func (h *PageHandler) GetPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, page)
+}
+
+// SetFavorite marks a page as a personal favorite for the authenticated user.
+// @Summary Favorite a page
+// @Tags Pages
+// @Produce json
+// @Security BearerAuth
+// @Param page_id path int true "Page ID"
+// @Success 200 {object} MessageResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Router /pages/{page_id}/favorite [put]
+func (h *PageHandler) SetFavorite(w http.ResponseWriter, r *http.Request) {
+	h.updateFavorite(w, r, true)
+}
+
+// RemoveFavorite removes a page from the user's personal favorites.
+// @Summary Remove page favorite
+// @Tags Pages
+// @Produce json
+// @Security BearerAuth
+// @Param page_id path int true "Page ID"
+// @Success 200 {object} MessageResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Router /pages/{page_id}/favorite [delete]
+func (h *PageHandler) RemoveFavorite(w http.ResponseWriter, r *http.Request) {
+	h.updateFavorite(w, r, false)
+}
+
+// updateFavorite menjalankan endpoint PUT dan DELETE favorit lewat satu alur validasi.
+func (h *PageHandler) updateFavorite(w http.ResponseWriter, r *http.Request, favorite bool) {
+	principal, pageID, _, ok := pageRequestIdentity(w, r, false)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	var err error
+	if favorite {
+		err = h.pages.SetPageFavorite(ctx, principal.UserID, pageID)
+	} else {
+		err = h.pages.RemovePageFavorite(ctx, principal.UserID, pageID)
+	}
+	if err != nil {
+		if errors.Is(err, models.ErrPageNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Halaman tidak ditemukan"})
+			return
+		}
+		log.Printf("Gagal memperbarui favorit halaman %d user %d: %v", pageID, principal.UserID, err)
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "Gagal memperbarui favorit halaman"})
+		return
+	}
+	message := "Halaman ditambahkan ke favorit"
+	if !favorite {
+		message = "Halaman dihapus dari favorit"
+	}
+	writeJSON(w, http.StatusOK, MessageResponse{Message: message})
 }
 
 // UpdatePage changes a page title and/or document.
@@ -479,6 +540,13 @@ func decodePageJSONBody(w http.ResponseWriter, r *http.Request, target any) bool
 // parsePageListFilter mengurai page list filter pada lapisan HTTP API.
 func parsePageListFilter(r *http.Request) (business.PageListFilter, error) {
 	filter := business.PageListFilter{Limit: 50}
+	if value := strings.TrimSpace(r.URL.Query().Get("favorite_only")); value != "" {
+		parsed, err := strconv.ParseBool(value)
+		if err != nil {
+			return business.PageListFilter{}, errors.New("favorite_only harus berupa boolean")
+		}
+		filter.FavoriteOnly = parsed
+	}
 	if value := strings.TrimSpace(r.URL.Query().Get("limit")); value != "" {
 		parsed, err := strconv.Atoi(value)
 		if err != nil || parsed < 1 || parsed > 100 {

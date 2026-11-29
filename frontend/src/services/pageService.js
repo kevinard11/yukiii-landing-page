@@ -4,13 +4,15 @@ import { requestFormData, requestJson } from "./apiClient.js";
 const PAGE_PAGE_SIZE = 100;
 
 // listPages mengambil seluruh halaman API supaya sidebar tetap lengkap saat melewati satu page.
-export async function listPages() {
+export async function listPages(filters = {}) {
   const items = [];
   let offset = 0;
   let total = Number.POSITIVE_INFINITY;
 
   while (items.length < total) {
-    const result = await requestJson(`/pages?limit=${PAGE_PAGE_SIZE}&offset=${offset}`);
+    const params = new URLSearchParams({ limit: String(PAGE_PAGE_SIZE), offset: String(offset) });
+    if (filters.favoriteOnly) params.set("favorite_only", "true");
+    const result = await requestJson(`/pages?${params.toString()}`);
     const pageItems = Array.isArray(result.items) ? result.items : [];
     items.push(...pageItems);
     total = Number(result.total) || 0;
@@ -19,6 +21,11 @@ export async function listPages() {
   }
 
   return items;
+}
+
+// setPageFavorite menambah atau melepas favorit pribadi user pada satu halaman.
+export function setPageFavorite(pageID, favorite) {
+  return requestJson(`/pages/${pageID}/favorite`, { method: favorite ? "PUT" : "DELETE" });
 }
 
 // getRecentPages meminta halaman pertama yang otomatis diurutkan berdasarkan updated_at terbaru.

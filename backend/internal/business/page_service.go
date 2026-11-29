@@ -34,14 +34,18 @@ const (
 
 // PageListFilter menyimpan state yang dibutuhkan fitur halaman list filter.
 type PageListFilter struct {
-	Limit  int
-	Offset int
+	Limit        int
+	Offset       int
+	FavoriteOnly bool
 }
 
 // pageRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
 type pageRepository interface {
 	CreatePage(context.Context, int64, string, []byte, []int64) (models.Page, error)
-	GetPagesByUserID(context.Context, int64, int, int) ([]models.Page, int, error)
+	GetPagesByUserID(context.Context, int64, int, int, bool) ([]models.Page, int, error)
+	GetPageFavoriteIDs(context.Context, int64, []int64) (map[int64]bool, error)
+	SetPageFavorite(context.Context, int64, int64) error
+	RemovePageFavorite(context.Context, int64, int64) error
 	GetPageByIDAndUserID(context.Context, int64, int64) (models.Page, error)
 	UpdatePage(context.Context, int64, int64, *string, []byte, bool, []int64, bool) (models.Page, error)
 	GetPageTodosByPageIDs(context.Context, int64, []int64) (map[int64][]models.LinkedTodo, error)
@@ -99,7 +103,7 @@ func (s *PageService) ListPages(ctx context.Context, userID int64, filter PageLi
 	if userID <= 0 || filter.Limit < 1 || filter.Limit > maxPageListLimit || filter.Offset < 0 {
 		return models.PageListResponse{}, ErrInvalidPageInput
 	}
-	pages, total, err := s.pages.GetPagesByUserID(ctx, userID, filter.Limit, filter.Offset)
+	pages, total, err := s.pages.GetPagesByUserID(ctx, userID, filter.Limit, filter.Offset, filter.FavoriteOnly)
 	if err != nil {
 		return models.PageListResponse{}, fmt.Errorf("list pages for user %d: %w", userID, err)
 	}
@@ -114,8 +118,13 @@ func (s *PageService) ListPages(ctx context.Context, userID int64, filter PageLi
 	if err != nil {
 		return models.PageListResponse{}, fmt.Errorf("load task links for pages: %w", err)
 	}
+	favorites, err := s.pages.GetPageFavoriteIDs(ctx, userID, pageIDs)
+	if err != nil {
+		return models.PageListResponse{}, fmt.Errorf("load page favorites: %w", err)
+	}
 	for i := range pages {
 		pages[i].LinkedTodos = emptyLinkedTodos(linkedTodos[pages[i].PageID])
+		pages[i].IsFavorite = favorites[pages[i].PageID]
 	}
 	return models.PageListResponse{Items: pages, Total: total, Limit: filter.Limit, Offset: filter.Offset}, nil
 }
@@ -141,7 +150,34 @@ func (s *PageService) GetPage(ctx context.Context, userID, pageID int64) (models
 		return models.PageDetail{}, fmt.Errorf("get linked todos for page %d: %w", pageID, err)
 	}
 	page.LinkedTodos = emptyLinkedTodos(linkedTodos[pageID])
+	favorites, err := s.pages.GetPageFavoriteIDs(ctx, userID, []int64{pageID})
+	if err != nil {
+		return models.PageDetail{}, fmt.Errorf("load page favorite: %w", err)
+	}
+	page.IsFavorite = favorites[pageID]
 	return models.PageDetail{Page: page, Images: images}, nil
+}
+
+// SetPageFavorite menyimpan favorit halaman secara pribadi untuk user yang sedang login.
+func (s *PageService) SetPageFavorite(ctx context.Context, userID, pageID int64) error {
+	if userID <= 0 || pageID <= 0 {
+		return ErrInvalidPageInput
+	}
+	if err := s.pages.SetPageFavorite(ctx, userID, pageID); err != nil {
+		return fmt.Errorf("set page favorite: %w", err)
+	}
+	return nil
+}
+
+// RemovePageFavorite menghapus status favorit tanpa mengubah data halaman.
+func (s *PageService) RemovePageFavorite(ctx context.Context, userID, pageID int64) error {
+	if userID <= 0 || pageID <= 0 {
+		return ErrInvalidPageInput
+	}
+	if err := s.pages.RemovePageFavorite(ctx, userID, pageID); err != nil {
+		return fmt.Errorf("remove page favorite: %w", err)
+	}
+	return nil
 }
 
 // UpdatePage Memvalidasi perubahan halaman dan relasi task sebelum menyimpan pembaruan.
@@ -191,6 +227,11 @@ func (s *PageService) UpdatePage(ctx context.Context, userID, pageID int64, inpu
 	if err != nil {
 		return models.Page{}, fmt.Errorf("update page %d: %w", pageID, err)
 	}
+	favorites, err := s.pages.GetPageFavoriteIDs(ctx, userID, []int64{pageID})
+	if err != nil {
+		return models.Page{}, fmt.Errorf("load page favorite after update: %w", err)
+	}
+	page.IsFavorite = favorites[pageID]
 	linkedTodos, err := s.pages.GetPageTodosByPageIDs(ctx, userID, []int64{pageID})
 	if err != nil {
 		return models.Page{}, fmt.Errorf("load linked todos for page %d: %w", pageID, err)
