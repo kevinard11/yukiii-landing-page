@@ -7,27 +7,11 @@ export class ApiError extends Error {
   }
 }
 
-// requestJson mengirim request JSON ke origin frontend agar Vite dapat meneruskannya ke backend.
-export async function requestJson(path, { method = "GET", body, token } = {}) {
-  const headers = { Accept: "application/json" };
-
-  // Header Content-Type hanya diperlukan saat request membawa body JSON.
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-  }
-
-  // Tambahkan token hanya untuk request yang memang membutuhkan sesi login.
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
+// sendRequest menangani jaringan dan parsing response agar JSON dan upload berbagi perilaku error yang sama.
+async function sendRequest(path, options) {
   let response;
   try {
-    response = await fetch(path, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    response = await fetch(path, options);
   } catch {
     throw new ApiError("Backend tidak dapat dihubungi. Pastikan backend berjalan.");
   }
@@ -49,6 +33,34 @@ export async function requestJson(path, { method = "GET", body, token } = {}) {
   }
 
   return responseBody;
+}
+
+// requestJson mengirim request JSON ke origin frontend agar Vite dapat meneruskannya ke backend.
+export function requestJson(path, { method = "GET", body, token } = {}) {
+  const headers = { Accept: "application/json" };
+
+  // Header Content-Type hanya diperlukan saat request membawa body JSON.
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  // Tambahkan token hanya untuk request yang memang membutuhkan sesi login.
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  return sendRequest(path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+// requestFormData mengirim file tanpa menetapkan Content-Type manual agar browser menambahkan boundary multipart.
+export function requestFormData(path, { method = "POST", body, token } = {}) {
+  const headers = { Accept: "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return sendRequest(path, { method, headers, body });
 }
 
 // checkBackendHealth memastikan backend bisa dijangkau sebelum login atau signup dikirim.

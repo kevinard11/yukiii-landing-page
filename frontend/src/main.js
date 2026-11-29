@@ -18,6 +18,7 @@ import './styles/profile-page.css'
 import './styles/auth-pages.css'
 import './styles/dashboard.css'
 import './styles/todo-page.css'
+import './styles/pages-page.css'
 import './styles/authenticated-layout.css'
 import './styles/responsive.css'
 
