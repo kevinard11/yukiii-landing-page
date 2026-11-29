@@ -4,9 +4,11 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 import { createTodo, deleteTodo, listTodos, updateTodo } from "../services/todoService.js";
+import { listPages } from "../services/pageService.js";
 
 const router = useRouter();
 const todos = ref([]);
+const pageOptions = ref([]);
 const loading = ref(true);
 const saving = ref(false);
 const deletingTodoId = ref(null);
@@ -16,7 +18,7 @@ const errorMessage = ref("");
 const successMessage = ref("");
 const dialogOpen = ref(false);
 const editingTodoId = ref(null);
-const preservedPageLinks = ref([]);
+const pageRelationSearch = ref("");
 const linksTouched = ref(false);
 
 // Form memuat field yang didukung API CreateTodo dan UpdateTodo.
@@ -29,6 +31,7 @@ const form = reactive({
   dueAt: "",
   parentTodoID: "",
   linksText: "",
+  pageIDs: [],
 });
 
 const columns = [
@@ -66,6 +69,19 @@ const filteredTodos = computed(() => {
     return `${todo.title} ${todo.description} ${parentTitle}`.toLocaleLowerCase("id-ID").includes(query);
   });
 });
+// Filter Pages berdasarkan ID atau judul agar pilihan tetap cepat ditemukan saat jumlahnya banyak.
+const filteredPageOptions = computed(() => {
+  const query = pageRelationSearch.value.trim().toLocaleLowerCase("id-ID");
+  if (!query) return pageOptions.value;
+  return pageOptions.value.filter((page) =>
+    `#${page.page_id} ${page.title}`.toLocaleLowerCase("id-ID").includes(query),
+  );
+});
+// Ringkas jumlah Pages terpilih di tombol dropdown agar form task tetap pendek.
+const pageSelectionLabel = computed(() => {
+  const count = form.pageIDs.length;
+  return count ? `${count} Pages dipilih` : "Pilih Pages yang terhubung";
+});
 
 // Load daftar task dan subtask milik user yang sedang login.
 async function loadTodos() {
@@ -77,6 +93,16 @@ async function loadTodos() {
     await handleRequestError(error);
   } finally {
     loading.value = false;
+  }
+}
+
+// loadPageOptions exposes the user's Pages to the task form for two-way relationship editing.
+async function loadPageOptions() {
+  try {
+    pageOptions.value = await listPages(authSession.token);
+  } catch (error) {
+    if (error.status === 401) await handleRequestError(error);
+    else errorMessage.value = "Daftar Pages belum dapat dimuat.";
   }
 }
 
@@ -100,8 +126,8 @@ function resetForm() {
     dueAt: "",
     parentTodoID: "",
     linksText: "",
+    pageIDs: [],
   });
-  preservedPageLinks.value = [];
   linksTouched.value = false;
 }
 
@@ -138,9 +164,9 @@ function openEditForm(todo) {
   form.parentTodoID = todo.parent_todo_id ? String(todo.parent_todo_id) : "";
 
   const urls = (todo.links || []).filter((link) => link.type === "url");
-  preservedPageLinks.value = (todo.links || [])
+  form.pageIDs = (todo.links || [])
     .filter((link) => link.type === "page" && link.page_id)
-    .map((link) => ({ type: "page", page_id: link.page_id }));
+    .map((link) => Number(link.page_id));
   form.linksText = urls.map((link) => link.url).filter(Boolean).join("\n");
   dialogOpen.value = true;
 }
@@ -152,14 +178,15 @@ function dateTimeForAPI(value, endOfDay = false) {
   return new Date(year, month - 1, day, endOfDay ? 23 : 0, endOfDay ? 59 : 0).toISOString();
 }
 
-// Bentuk tautan URL publik sesuai TodoLinkInput dan mempertahankan Pages link lama saat edit.
+// Gabungkan Pages terpilih dan URL publik ke bentuk TodoLinkInput yang diterima backend.
 function linksForAPI() {
   const urls = form.linksText
     .split("\n")
     .map((url) => url.trim())
     .filter(Boolean)
     .map((url) => ({ type: "url", url }));
-  return [...preservedPageLinks.value, ...urls];
+  const pageLinks = form.pageIDs.map((pageID) => ({ type: "page", page_id: Number(pageID) }));
+  return [...pageLinks, ...urls];
 }
 
 // Simpan memakai POST saat membuat task dan PATCH saat mengedit task.
@@ -248,7 +275,10 @@ function isOverdue(todo) {
   return Boolean(todo.due_at && todo.status !== "done" && new Date(todo.due_at).getTime() < Date.now());
 }
 
-onMounted(loadTodos);
+onMounted(() => {
+  loadTodos();
+  loadPageOptions();
+});
 </script>
 
 <template>
@@ -365,7 +395,23 @@ onMounted(loadTodos);
           <label class="todo-form-field"><span>Tenggat</span><input v-model="form.dueAt" type="date" /></label>
           <label class="todo-form-field"><span>Task induk</span><select v-model="form.parentTodoID"><option value="">Tanpa induk</option><option v-for="parent in todos.filter((item) => !item.parent_todo_id && item.todo_id !== editingTodoId)" :key="parent.todo_id" :value="String(parent.todo_id)">{{ parent.title }}</option></select></label>
 
-          <label class="todo-form-field todo-form-field-wide"><span>Link referensi</span><textarea v-model="form.linksText" rows="3" placeholder="Satu URL http/https per baris" @input="linksTouched = true"></textarea><small>Link Pages yang sudah terhubung akan tetap dipertahankan saat mengedit.</small></label>
+          <label class="todo-form-field todo-form-field-wide"><span>Link URL publik</span><textarea v-model="form.linksText" rows="3" placeholder="Satu URL http/https per baris" @input="linksTouched = true"></textarea><small>Masukkan URL publik, satu alamat per baris.</small></label>
+
+          <fieldset class="todo-page-links-fieldset todo-form-field-wide">
+            <legend>Hubungkan Pages <small>(opsional)</small></legend>
+            <details class="todo-page-picker">
+              <summary>{{ pageSelectionLabel }}</summary>
+              <div class="todo-page-picker-options">
+                <input v-model="pageRelationSearch" class="todo-page-picker-search" type="search" placeholder="Cari Pages atau ID…" aria-label="Cari Pages untuk dihubungkan" />
+                <p v-if="pageOptions.length === 0" class="todo-page-links-empty">Belum ada Pages. Buat halaman terlebih dahulu di menu Pages.</p>
+                <p v-else-if="filteredPageOptions.length === 0" class="todo-page-links-empty">Pages tidak ditemukan.</p>
+                <label v-for="page in filteredPageOptions" :key="page.page_id" class="todo-page-link-option">
+                  <input v-model="form.pageIDs" type="checkbox" :value="page.page_id" @change="linksTouched = true" />
+                  <span><strong>{{ page.title }}</strong><small>/pages/{{ page.page_id }}</small></span>
+                </label>
+              </div>
+            </details>
+          </fieldset>
 
           <p v-if="errorMessage" class="todo-alert todo-alert-error todo-form-error" role="alert">{{ errorMessage }}</p>
           <footer class="todo-form-actions">
