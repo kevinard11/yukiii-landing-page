@@ -15,8 +15,8 @@ function printResume() {
     <PageIntro
       number="03"
       eyebrow="PORTFOLIO · CURRICULUM VITAE"
-      :title="profileContent.name"
-      description="Backend engineer dengan pengalaman di bidang software, middleware, integrasi sistem, dan teknologi enterprise."
+      :title="profileContent.fullName"
+      description="Saya adalah pribadi yang memiliki rasa ingin tahu yang tinggi, mampu bekerja sama dalam tim dengan baik, serta mudah beradaptasi. Saya memiliki ketertarikan di bidang teknologi dan rekayasa. Saat ini, saya sedang mencari peluang karier  di bidang pengembangan perangkat lunak, rekayasa kendali, jaringan dan keamanan, serta embedded system. Saya selalu terbuka untuk mempelajari hal-hal baru dan terus meningkatkan keterampilan saya."
     />
 
     <section

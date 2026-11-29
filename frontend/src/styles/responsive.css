@@ -26,6 +26,7 @@
   .main-nav.is-open { display: flex; }
   .main-nav > a { min-height: 43px; }
   .main-nav > a::after { display: none; }
+  .main-nav > a.is-active:not(.login-button) { border-radius: 4px; background: #eef2ff; color: #243fb1; font-weight: 700; }
   .login-button { width: 100%; margin-top: 7px; }
 
   .hero-section { padding-top: 15px; }

@@ -62,6 +62,7 @@ async function logout() {
           v-for="item in navigationItems"
           :key="item.route"
           :to="item.route"
+          exact-active-class="is-active"
           @click="closeMenu"
         >
           {{ item.label }}

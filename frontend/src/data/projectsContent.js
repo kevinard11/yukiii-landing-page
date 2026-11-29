@@ -4,12 +4,13 @@ export const projects = [
     number: "01",
     name: "Yukiii Dwi Trail",
     category: "PROTOTYPE · DIGITAL TWIN",
-    title: "Digital twin simpang Dago",
-    description: "Prototype digital twin persimpangan Dago. Menggunakan Python dan machine learning untuk menghitung objek pada gambar, serta AI untuk memperkirakan durasi lalu lintas.",
+    title: "Digital twin simpang lalu lintas",
+    description:
+      "Prototype digital twin persimpangan lalu lintas. Menggunakan Python dan machine learning untuk menghitung objek pada gambar, serta AI untuk memperkirakan durasi lalu lintas.",
     contribution: "Prototype & machine learning",
     technologies: ["Python", "Machine Learning", "Computer Vision", "AI"],
     visual: "project-dago",
-    symbol: "DAGO",
+    symbol: "Lalu Lintas",
     status: "Prototype",
   },
   {
@@ -17,7 +18,8 @@ export const projects = [
     name: "Yukiii Smartest",
     category: "SOURCE CODE ANALYSIS",
     title: "Pengukuran arsitektur microservice",
-    description: "Menganalisis source code menggunakan Python untuk menghasilkan pengukuran nilai arsitektur microservice.",
+    description:
+      "Menganalisis source code menggunakan Python untuk menghasilkan pengukuran nilai arsitektur microservice.",
     contribution: "Python development",
     technologies: ["Python", "Microservices", "Source code analysis"],
     visual: "project-smartest",
@@ -29,7 +31,8 @@ export const projects = [
     name: "Yukiii Landing Page",
     category: "PERSONAL PLATFORM",
     title: "KevInside — ruang digital personal",
-    description: "Landing page dan platform KevInside dikembangkan dengan Docker. Aplikasi memiliki fitur To-Do, Pages, Albums, terhubung ke object storage S3-compatible dan SIEM Wazuh.",
+    description:
+      "Landing page dan platform KevInside dikembangkan dengan Docker. Aplikasi memiliki fitur To-Do, Pages, Albums, terhubung ke object storage S3-compatible dan SIEM Wazuh.",
     contribution: "Frontend, backend & infrastructure",
     technologies: ["Vue.js", "Go", "Docker", "MinIO / S3", "Wazuh / SIEM"],
     visual: "project-kevinside",

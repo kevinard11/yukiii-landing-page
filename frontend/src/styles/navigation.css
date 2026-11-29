@@ -76,8 +76,22 @@
   color: var(--blue-dark);
 }
 
+.main-nav > a.is-active {
+  color: var(--blue-dark);
+  font-weight: 700;
+}
+
 .main-nav > a:hover::after {
   transform: scaleX(1);
+}
+
+.main-nav > a.is-active::after {
+  transform: scaleX(1);
+}
+
+.main-nav > a.login-button.is-active {
+  border-color: #8799df;
+  background: #f1f4ff;
 }
 
 .login-button {

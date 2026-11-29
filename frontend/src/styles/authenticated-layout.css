@@ -12,7 +12,8 @@
 .authenticated-nav { display: grid; gap: 5px; padding-top: 23px; }
 .authenticated-nav-link { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 14px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: #c4cee0; cursor: pointer; text-align: left; text-decoration: none; transition: color 140ms ease, background 140ms ease; }
 .authenticated-nav-link:hover { background: rgba(255,255,255,.08); color: #fff; }
-.authenticated-nav-link.is-active { background: #2a3d64; color: #fff; box-shadow: inset 3px 0 #93a7ff; }
+.authenticated-nav-link.is-active { background: #324a78; color: #fff; box-shadow: inset 4px 0 #a9b8ff; }
+.authenticated-nav-link.is-active .authenticated-nav-icon { color: #dce4ff; }
 .sidebar-collapsed .authenticated-nav-link { justify-content: center; padding-inline: 0; }
 .authenticated-nav-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; color: #aabaf0; font-size: 17px; font-weight: 650; }
 .authenticated-nav-label { overflow: hidden; font-size: 12px; font-weight: 580; text-overflow: ellipsis; white-space: nowrap; }
