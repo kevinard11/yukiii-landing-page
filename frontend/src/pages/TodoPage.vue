@@ -1,10 +1,11 @@
 <script setup>
 // onMounted memuat board dari backend saat user membuka halaman To-Do.
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 import { createTodo, deleteTodo, listTodos, updateTodo } from "../services/todoService.js";
 import { listPages } from "../services/pageService.js";
+import { isTodoVisibleOnBoard } from "../utils/todoVisibility.js";
 
 const router = useRouter();
 const route = useRoute();
@@ -21,6 +22,9 @@ const dialogOpen = ref(false);
 const editingTodoId = ref(null);
 const pageRelationSearch = ref("");
 const linksTouched = ref(false);
+const showAllDone = ref(false);
+const currentTime = ref(Date.now());
+let clockTimer;
 
 // Isi kolom filter dari hasil pencarian global saat halaman To-Do dibuka lewat hasil pencarian.
 watch(() => route.query.q, (value) => { searchText.value = typeof value === "string" ? value : ""; }, { immediate: true });
@@ -73,6 +77,15 @@ const filteredTodos = computed(() => {
     return `${todo.title} ${todo.description} ${parentTitle}`.toLocaleLowerCase("id-ID").includes(query);
   });
 });
+// Filter hanya tampilan board; daftar lengkap tetap dipakai untuk hubungan dan hitungan subtask.
+const visibleTodos = computed(() => filteredTodos.value.filter((todo) => isTodoVisibleOnBoard(todo, showAllDone.value, currentTime.value)));
+const hiddenDoneCount = computed(() => filteredTodos.value.filter((todo) => !isTodoVisibleOnBoard(todo, false, currentTime.value)).length);
+
+// Hasil pencarian global tetap dapat membuka task selesai yang lebih dari 24 jam.
+watch([todos, () => route.query.todoId], ([items, todoID]) => {
+  const target = items.find((todo) => todo.todo_id === Number(todoID));
+  if (target && !isTodoVisibleOnBoard(target, false, Date.now())) showAllDone.value = true;
+}, { immediate: true });
 // Filter Pages berdasarkan ID atau judul agar pilihan tetap cepat ditemukan saat jumlahnya banyak.
 const filteredPageOptions = computed(() => {
   const query = pageRelationSearch.value.trim().toLocaleLowerCase("id-ID");
@@ -282,7 +295,11 @@ function isOverdue(todo) {
 onMounted(() => {
   loadTodos();
   loadPageOptions();
+  // Perbarui batas 24 jam saat board tetap terbuka tanpa harus refresh halaman.
+  clockTimer = window.setInterval(() => { currentTime.value = Date.now(); }, 60_000);
 });
+// Bersihkan timer saat pengguna berpindah halaman.
+onUnmounted(() => window.clearInterval(clockTimer));
 </script>
 
 <template>
@@ -304,7 +321,7 @@ onMounted(() => {
         <input v-model="searchText" type="search" placeholder="Cari task atau deskripsi" aria-label="Cari task" />
       </label>
       <div class="todo-toolbar-meta">
-        <span>{{ filteredTodos.length }} task</span>
+        <span>{{ visibleTodos.length }} task ditampilkan</span>
         <button class="todo-refresh-button" type="button" :disabled="loading" @click="loadTodos">{{ loading ? "Memuat…" : "↻ Refresh" }}</button>
       </div>
     </div>
@@ -335,13 +352,16 @@ onMounted(() => {
         @drop.prevent="moveTodo(todos.find((todo) => todo.todo_id === draggedTodoId), column.status)"
       >
         <header class="todo-column-header">
-          <div class="todo-column-title-row"><span class="todo-column-indicator"></span><h2>{{ column.title }}</h2><span class="todo-column-count">{{ filteredTodos.filter((todo) => todo.status === column.status).length }}</span></div>
+          <div class="todo-column-title-row"><span class="todo-column-indicator"></span><h2>{{ column.title }}</h2><span class="todo-column-count">{{ visibleTodos.filter((todo) => todo.status === column.status).length }}</span></div>
           <p>{{ column.hint }}</p>
+          <button v-if="column.status === 'done'" class="todo-done-toggle" type="button" :aria-pressed="showAllDone" @click="showAllDone = !showAllDone">
+            {{ showAllDone ? 'Tampilkan 24 jam terakhir' : 'Tampilkan semua task selesai' }}<span v-if="!showAllDone && hiddenDoneCount"> ({{ hiddenDoneCount }} tersembunyi)</span>
+          </button>
         </header>
 
         <div class="todo-column-cards">
           <article
-            v-for="todo in filteredTodos.filter((item) => item.status === column.status)"
+            v-for="todo in visibleTodos.filter((item) => item.status === column.status)"
             :key="todo.todo_id"
             class="todo-card"
             :class="{ 'todo-card-subtask': todo.parent_todo_id, 'todo-card-dragging': draggedTodoId === todo.todo_id, 'todo-card-search-target': Number(route.query.todoId) === todo.todo_id }"

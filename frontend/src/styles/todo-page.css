@@ -34,6 +34,8 @@
 .todo-column-green .todo-column-indicator { background: #55a378; }
 .todo-column-count { display: grid; min-width: 20px; height: 20px; place-items: center; margin-left: auto; border-radius: 10px; background: rgba(255,255,255,.8); color: #7c879b; font-size: 9px; }
 .todo-column-header > p { margin: 5px 0 0 16px; color: #98a1b0; font-size: 9px; }
+.todo-done-toggle { margin: 9px 0 2px 16px; padding: 5px 8px; border: 1px solid #c8dfd1; border-radius: 4px; background: #fff; color: #397757; cursor: pointer; font-size: 10px; line-height: 1.4; text-align: left; }
+.todo-done-toggle:hover { background: #edf8f1; }
 .todo-column-cards { display: grid; gap: 10px; }
 .todo-card { min-width: 0; padding: 13px 13px 10px; border: 1px solid #e7eaf0; border-radius: 6px; background: #fff; box-shadow: 0 3px 8px rgba(29,44,74,.035); cursor: grab; transition: box-shadow 140ms ease, transform 140ms ease, opacity 140ms ease; }
 .todo-card:hover { transform: translateY(-1px); box-shadow: 0 7px 17px rgba(29,44,74,.075); }
