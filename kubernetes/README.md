@@ -41,6 +41,8 @@ Setelah mengubah `config.env` atau Secret, jalankan kembali `k8s-apply` dan rest
 
 `make k8s-stop KUBE_CONTEXT=<context-lokal>` menurunkan replika frontend, backend, dan PostgreSQL menjadi nol. PVC dan database tetap ada. Untuk menjalankan kembali gunakan `k8s-apply` yang mengembalikan replika sesuai manifest. Jangan hapus PVC bila data masih diperlukan.
 
+Untuk deployment Multipass lokal yang dijalankan dengan `make k8s-local`, gunakan `make k8s-local-stop` untuk menghentikan port-forward yang dikelola script dan menurunkan replika workload sekaligus. VM, K3s dan PVC tetap ada. Port-forward yang dijalankan manual di terminal lain perlu dihentikan di terminal tersebut. Jika deployment masih berlangsung, tunggu selesai sebelum menjalankan stop.
+
 Perintah `make dev` dan Docker Compose sebelumnya tetap tersedia dan menggunakan database serta portnya sendiri. Saat memakai frontend dev lokal, pastikan backend lokal dan PostgreSQL Compose dijalankan seperti biasa.
 
 ## Deploy otomatis pada VM Multipass lokal

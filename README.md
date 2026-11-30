@@ -8,7 +8,7 @@ Terdapat tiga pilihan. Jalankan perintah dari root repository KevInside.
 
 - **Development lokal:** nyalakan Docker Desktop untuk PostgreSQL, lalu jalankan `make dev`. Frontend tersedia di <http://localhost:5173>; backend berjalan di port 8080. Frontend mengikuti perubahan kode; gunakan `make backend-reload` untuk membangun ulang backend. Hentikan dengan `make dev-stop`.
 - **Docker Compose:** nyalakan Docker Desktop, lalu jalankan `make up`. Aplikasi tersedia di <http://localhost:5173>. Hentikan container dengan `make down`.
-- **Kubernetes lokal di VM Multipass:** jalankan `make k8s-local` setelah VM `kevinside-k3s` dan K3s siap, lalu buka <http://localhost:5174>. Deployment dan port forwarding berjalan di background; lihat progres dengan `make k8s-local-logs`. Setelah siap, hentikan port forwarding dengan `make k8s-local-stop-forward`. Rincian persiapan dan troubleshooting ada di [panduan Kubernetes](kubernetes/README.md).
+- **Kubernetes lokal di VM Multipass:** jalankan `make k8s-local` setelah VM `kevinside-k3s` dan K3s siap, lalu buka <http://localhost:5174>. Deployment dan port forwarding berjalan di background; lihat progres dengan `make k8s-local-logs`. Hentikan aplikasi dan port forwarding milik script dengan `make k8s-local-stop`. Rincian persiapan dan troubleshooting ada di [panduan Kubernetes](kubernetes/README.md).
 
 Kubernetes memakai PostgreSQL dan volume sendiri, terpisah dari database Docker Compose; data tidak otomatis tersalin. Hindari menjalankan dua service pada port host yang sama. Endpoint `/api/health` membutuhkan autentikasi dan dapat mengembalikan HTTP 401 tanpa sesi/token. MinIO dan Wazuh bersifat opsional untuk startup backend; fitur yang memerlukan layanan tersebut membutuhkan konfigurasi dan service yang tersedia.
 

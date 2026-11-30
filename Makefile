@@ -240,7 +240,7 @@ k8s-local-up:
 	sh scripts/k8s-local-up.sh
 
 # Jalankan deployment dan port-forward di background agar terminal langsung kembali.
-.PHONY: k8s-local-logs k8s-local-stop-forward
+.PHONY: k8s-local-logs k8s-local-stop-forward k8s-local-stop
 k8s-local:
 	@mkdir -p backend/tmp; \
 	pid_file=backend/tmp/k8s-local.pid; \
@@ -266,3 +266,10 @@ k8s-local-logs:
 # Menghentikan port-forward tanpa mematikan Pod.
 k8s-local-stop-forward:
 	sh scripts/k8s-local-stop-forward.sh
+
+# Hentikan port-forward milik script lalu workload lokal; PVC dan VM tetap ada.
+k8s-local-stop:
+	$(MAKE) k8s-local-stop-forward
+	@KUBECONFIG="$(if $(K8S_KUBECONFIG),$(K8S_KUBECONFIG),$(CURDIR)/kubernetes/kubeconfig.local.yaml)"; \
+	context=$$(KUBECONFIG="$$KUBECONFIG" kubectl config current-context) || exit 1; \
+	KUBECONFIG="$$KUBECONFIG" $(MAKE) k8s-stop KUBE_CONTEXT="$$context"
