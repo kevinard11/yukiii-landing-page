@@ -1,0 +1,34 @@
+# Job dijalankan setelah PostgreSQL siap untuk menerapkan migrasi satu kali.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kevinside-migrate
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: postgres:18-alpine
+          command: ["sh", "/docker-bootstrap/ensure-db.sh"]
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: POSTGRES_USER
+              value: kevinside
+            - name: POSTGRES_DB
+              value: kevinside
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kevinside-secrets
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            - name: scripts
+              mountPath: /docker-bootstrap
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: kevinside-db-scripts

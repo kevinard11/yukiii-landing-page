@@ -1,0 +1,6 @@
+# Job membaca script dari ConfigMap yang dibuat langsung dari folder database/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kevinside
+resources:
+  - job.yaml

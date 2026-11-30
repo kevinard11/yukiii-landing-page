@@ -189,3 +189,80 @@ git-commit-push:
 	git reset --quiet HEAD -- .DS_Store ':(glob)**/.DS_Store' backend/tmp frontend/tmp
 	git commit -m "$(MESSAGE)"
 	$(MAKE) git-push
+
+# Kubernetes lokal memakai context eksplisit agar tidak salah memilih cluster.
+KUBE_CONTEXT ?=
+KUBECTL_K8S = kubectl --context $(KUBE_CONTEXT)
+
+.PHONY: k8s-check k8s-images k8s-apply k8s-status k8s-logs k8s-forward k8s-stop
+k8s-check:
+	@test -n "$(KUBE_CONTEXT)" || { echo 'Tentukan context, contoh: make k8s-status KUBE_CONTEXT=nama-context'; exit 1; }
+	@$(KUBECTL_K8S) cluster-info >/dev/null
+
+# Image dibangun di Docker saat ini; impor ke containerd K3s dilakukan terpisah.
+k8s-images:
+	docker build -t kevinside-backend:local ./backend
+	docker build -t kevinside-frontend:local ./frontend
+
+# Database dan migrasi disiapkan sebelum aplikasi. Secret dibuat melalui README.
+k8s-apply: k8s-check
+	@test -f kubernetes/secret.local.env || { echo 'Buat kubernetes/secret.local.env sesuai README.'; exit 1; }
+	$(KUBECTL_K8S) apply -f kubernetes/base/namespace.yaml
+	$(KUBECTL_K8S) -n kevinside create secret generic kevinside-secrets --from-env-file=kubernetes/secret.local.env --dry-run=client -o yaml | $(KUBECTL_K8S) apply -f -
+	$(KUBECTL_K8S) -n kevinside apply -f kubernetes/base/postgres.yaml
+	$(KUBECTL_K8S) -n kevinside rollout status statefulset/postgres --timeout=180s
+	$(KUBECTL_K8S) -n kevinside create configmap kevinside-db-scripts --from-file=database --dry-run=client -o yaml | $(KUBECTL_K8S) apply -f -
+	$(KUBECTL_K8S) -n kevinside delete job kevinside-migrate --ignore-not-found --wait=true
+	$(KUBECTL_K8S) apply -k kubernetes/migration
+	$(KUBECTL_K8S) -n kevinside wait --for=condition=complete job/kevinside-migrate --timeout=180s
+	$(KUBECTL_K8S) apply -k kubernetes/overlays/local
+	$(KUBECTL_K8S) -n kevinside rollout status deployment/backend --timeout=240s
+	$(KUBECTL_K8S) -n kevinside rollout status deployment/frontend --timeout=240s
+
+k8s-status: k8s-check
+	$(KUBECTL_K8S) -n kevinside get pods,services,statefulsets,deployments,jobs,pvc
+
+k8s-logs: k8s-check
+	$(KUBECTL_K8S) -n kevinside logs deployment/backend --tail=100 -f
+
+# Port-forward berjalan di foreground; Ctrl+C menghentikan akses lokal.
+k8s-forward: k8s-check
+	$(KUBECTL_K8S) -n kevinside port-forward service/frontend 5174:5173
+
+# Hentikan aplikasi; PVC database sengaja tetap tersedia untuk deployment berikutnya.
+k8s-stop: k8s-check
+	$(KUBECTL_K8S) -n kevinside scale deployment/frontend deployment/backend --replicas=0
+	$(KUBECTL_K8S) -n kevinside scale statefulset/postgres --replicas=0
+
+# Build, impor image ke Multipass, migrasi, dan deploy KevInside ke K3s lokal.
+.PHONY: k8s-local-up k8s-local
+k8s-local-up:
+	sh scripts/k8s-local-up.sh
+
+# Jalankan deployment dan port-forward di background agar terminal langsung kembali.
+.PHONY: k8s-local-logs k8s-local-stop-forward
+k8s-local:
+	@mkdir -p backend/tmp; \
+	pid_file=backend/tmp/k8s-local.pid; \
+	if [ -f "$$pid_file" ]; then \
+	  pid=$$(cat "$$pid_file"); \
+	  if kill -0 "$$pid" 2>/dev/null; then echo "Proses K3s lokal sudah berjalan (PID $$pid). Lihat make k8s-local-logs."; exit 0; fi; \
+	  rm -f "$$pid_file"; \
+	fi; \
+	if lsof -nP -iTCP:5174 -sTCP:LISTEN >/dev/null 2>&1; then \
+	  echo 'Port 5174 sudah digunakan. Hentikan port-forward yang sedang berjalan terlebih dahulu.' >&2; exit 1; \
+	fi; \
+	nohup sh scripts/k8s-local-background.sh >backend/tmp/k8s-local.log 2>&1 </dev/null & \
+	echo $$! > "$$pid_file"; \
+	echo 'Deployment berjalan di background. Pantau dengan make k8s-local-logs.'; \
+	echo 'Setelah siap, buka http://localhost:5174.'
+
+# Melihat log deployment dan port-forward; Ctrl+C hanya menghentikan tampilan log.
+k8s-local-logs:
+	@mkdir -p backend/tmp
+	@touch backend/tmp/k8s-local.log
+	tail -f backend/tmp/k8s-local.log
+
+# Menghentikan port-forward tanpa mematikan Pod.
+k8s-local-stop-forward:
+	sh scripts/k8s-local-stop-forward.sh

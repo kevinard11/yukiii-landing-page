@@ -1,0 +1,13 @@
+# Overlay lokal menyediakan nilai konfigurasi untuk cluster latihan.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kevinside
+resources:
+  - ../../base
+configMapGenerator:
+  - name: kevinside-config
+    envs:
+      - config.env
+# Nama tetap menjaga referensi manifest mudah dibaca saat belajar.
+generatorOptions:
+  disableNameSuffixHash: true

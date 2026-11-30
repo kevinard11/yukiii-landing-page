@@ -1,0 +1,9 @@
+# Kustomize menggabungkan resource dasar menjadi satu deployment.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kevinside
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - backend.yaml
+  - frontend.yaml

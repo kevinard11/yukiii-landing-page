@@ -1,0 +1,58 @@
+# Service menyediakan alamat backend yang stabil bagi frontend.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# Deployment menjaga satu Pod backend tetap berjalan.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          # Image ini dibangun lokal dan diimpor ke runtime K3s.
+          image: kevinside-backend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          # Konfigurasi biasa dan rahasia disimpan terpisah.
+          envFrom:
+            - configMapRef:
+                name: kevinside-config
+            - secretRef:
+                name: kevinside-secrets
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kevinside-secrets
+                  key: POSTGRES_PASSWORD
+          # Probe TCP memeriksa port backend tanpa memanggil API yang memerlukan token.
+          # Probe ini memeriksa koneksi, bukan kesehatan seluruh dependency aplikasi.
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20

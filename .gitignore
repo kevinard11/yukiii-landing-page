@@ -3,3 +3,8 @@ frontend/.vite/
 .env
 backend/tmp/
 frontend/tmp/
+
+# Credential Kubernetes lokal tidak boleh ikut Git.
+kubernetes/secret.local.env
+# Akses administrator K3s lokal tidak boleh ikut Git.
+kubernetes/kubeconfig.local.yaml
