@@ -4,6 +4,13 @@ set -eu
 POSTGRES_USER=${POSTGRES_USER:-kevinside}
 POSTGRES_DB=${POSTGRES_DB:-kevinside}
 
+# Gagal sejak awal jika mount/ConfigMap kosong agar backend tidak memulai tanpa schema.
+set -- /docker-bootstrap/[0-9][0-9][0-9]_*.sql
+if [ ! -f /docker-bootstrap/schema_scripts.sql ] || [ ! -f "$1" ]; then
+  echo 'Script migrasi tidak ditemukan di /docker-bootstrap.' >&2
+  exit 1
+fi
+
 case "$POSTGRES_DB" in
   *[!a-zA-Z0-9_]*|'')
     echo "Nama database hanya boleh berisi huruf, angka, dan underscore." >&2

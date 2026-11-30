@@ -12,7 +12,19 @@ Terdapat tiga pilihan. Jalankan perintah dari root repository KevInside.
 
 Kubernetes memakai PostgreSQL dan volume sendiri, terpisah dari database Docker Compose; data tidak otomatis tersalin. Hindari menjalankan dua service pada port host yang sama. Endpoint `/api/health` membutuhkan autentikasi dan dapat mengembalikan HTTP 401 tanpa sesi/token. MinIO dan Wazuh bersifat opsional untuk startup backend; fitur yang memerlukan layanan tersebut membutuhkan konfigurasi dan service yang tersedia.
 
+### Pengaturan sesi untuk tiap mode
+
+Dev dan Compose menggunakan origin `http://localhost:5173` atau `http://127.0.0.1:5173`; K3s lokal menggunakan port `5174`. Masing-masing memakai nama cookie default terpisah: `kevinside_dev_session`, `kevinside_docker_session`, dan `kevinside_k3s_session`. Browser tidak membedakan cookie berdasarkan port; pemisahan nama mencegah sesi saling menimpa. Setelah pembaruan, login kembali pada setiap mode. Dev dan Compose sama-sama menggunakan port host 5173/8080, sehingga perlu dijalankan bergantian kecuali port dan origin dikonfigurasi ulang.
+
+Untuk K3s, `AUTH_ALLOWED_ORIGINS`, `AUTH_COOKIE_NAME`, dan `PASSWORD_RESET_URL` tersedia pada `kubernetes/overlays/local/config.env`; jalankan ulang deployment agar perubahan environment masuk ke Pod. Untuk dev/Compose, `.env` dapat mengatur `AUTH_ALLOWED_ORIGINS` dan `AUTH_COOKIE_NAME`. Nilai `AUTH_COOKIE_NAME` yang diisi eksplisit akan mengganti nama cookie default pada kedua mode tersebut. Jangan gunakan daftar origin lokal ini sebagai konfigurasi production.
+
+IP audit ditentukan dari koneksi langsung kecuali proxy yang menghubungi backend tercantum dalam `TRUSTED_PROXIES`. Vite lokal saat ini meneruskan request ke backend, sehingga backend dapat melihat IP Vite/Pod, bukan IP pengguna asli. Di VPS, atur NGINX agar membersihkan atau membentuk header `X-Forwarded-For` secara tepercaya, teruskan rantai proxy yang benar, dan konfigurasikan `TRUSTED_PROXIES` hanya untuk proxy yang benar-benar dikendalikan. Pastikan juga jaringan mencegah akses langsung ke backend yang bisa melewati proxy. IP publik asli hanya dapat dicatat jika seluruh hop meneruskan alamat asli dengan benar; NAT, CDN, atau gateway dapat mengubah alamat yang terlihat. Jangan percaya seluruh jaringan Pod tanpa isolasi karena Pod lain dapat memalsukan header.
+
 Migration `database/022_seed_terraform_kubernetes_guide.sql` menambahkan halaman panduan Terraform dan Kubernetes milik admin saat bootstrap database. Migrasi tidak menimpa halaman yang sudah ada.
+
+Ketiga mode memakai folder `database/` dan `ensure-db.sh` yang sama. `make dev` menjalankan bootstrap Compose sebelum backend host; `make up` dan `docker compose up` menggunakan service `migrations` yang harus selesai sebelum backend; `make k8s-local` menjalankan Migration Job sebelum Deployment. Riwayat checksum `schema_scripts` berada pada masing-masing database, sehingga data pengguna tidak otomatis tersalin antar-volume. Menjalankan `make dev-backend` atau `docker compose up postgres` saja tidak menjalankan migrasi; gunakan `make dev-postgres` terlebih dahulu. Jangan jalankan migrasi bersamaan pada database yang sama.
+
+Migrasi bawaan saat ini juga berisi akun dan contoh data development (termasuk admin awal dan akun Ainaya). Menonaktifkan token development tidak menghapus akun tersebut. Seed ini perlu ditinjau dan dipisahkan sebelum digunakan pada database production; migrasi lokal ini belum menjadi kebijakan seed production.
 
 ## Docker
 

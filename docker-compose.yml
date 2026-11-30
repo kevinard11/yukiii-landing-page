@@ -15,7 +15,8 @@ services:
       DB_SSLMODE: disable
       JWT_SECRET: ${JWT_SECRET:-kevinside-local-dev-jwt-secret-change-before-production}
       APP_ENV: ${APP_ENV:-development}
-      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-kevinside_session}
+      # Pisahkan cookie Compose dari sesi development host dan K3s lokal.
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-kevinside_docker_session}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-}
       AUTH_COOKIE_SAME_SITE: ${AUTH_COOKIE_SAME_SITE:-lax}
       AUTH_ALLOWED_ORIGINS: ${AUTH_ALLOWED_ORIGINS:-}
@@ -46,6 +47,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   # Aplikasi Vue/Vite yang meneruskan request API ke service backend.
@@ -84,6 +87,22 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  # Job Compose menjalankan script yang sama dengan dev dan Kubernetes sebelum backend.
+  migrations:
+    image: postgres:18-alpine
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      POSTGRES_DB: kevinside
+      POSTGRES_USER: kevinside
+      PGPASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
+    volumes:
+      - ./database:/docker-bootstrap:ro
+    command: ["sh", "/docker-bootstrap/ensure-db.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   # GUI database yang hanya dijalankan pada profile development.
   pgadmin:

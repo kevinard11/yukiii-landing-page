@@ -75,14 +75,15 @@ func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handl
 			writeUnauthorized(w)
 			return
 		}
+		// Identitas dari token yang sudah valid tetap dicatat jika pemeriksaan origin menolak request.
+		audit.SetAuthenticatedActor(r.Context(), principal.UserID, principal.Username)
+		logging.SetUsername(r.Context(), principal.Username)
 		// Cookie dikirim otomatis browser, jadi request yang mengubah data harus berasal dari origin frontend resmi.
 		if cookieSession && isUnsafeMethod(r.Method) && !containsOrigin(cookie.AllowedOrigins, r.Header.Get("Origin")) {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Origin request tidak diizinkan"})
 			return
 		}
 
-		audit.SetAuthenticatedActor(r.Context(), principal.UserID, principal.Username)
-		logging.SetUsername(r.Context(), principal.Username)
 		// context.WithValue membuat salinan context yang membawa principal tanpa mengubah request asli.
 		ctx := context.WithValue(r.Context(), principalContextKey{}, principal)
 		// WithContext meneruskan request baru yang identitasnya dapat dibaca handler berikutnya.
