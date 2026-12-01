@@ -30,6 +30,10 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:-http://localhost:5173/reset-password}
       MINIO_ENDPOINT: ${MINIO_DOCKER_ENDPOINT:-host.docker.internal:9000}
+      # Browser membuka foto dari host laptop, bukan dari alamat internal container.
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-localhost:9000}
+      # Region eksplisit mencegah SDK melakukan request lokasi bucket ke endpoint publik.
+      MINIO_REGION: ${MINIO_REGION:-us-east-1}
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-root}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-adminminio123@@@}
       MINIO_BUCKET: ${MINIO_BUCKET:-kevinside}

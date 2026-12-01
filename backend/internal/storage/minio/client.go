@@ -16,8 +16,9 @@ import (
 
 // Client mengimplementasikan object storage aplikasi menggunakan SDK MinIO.
 type Client struct {
-	client *miniosdk.Client
-	bucket string
+	client        *miniosdk.Client
+	presignClient *miniosdk.Client
+	bucket        string
 }
 
 var _ storage.ObjectStore = (*Client)(nil)
@@ -31,15 +32,31 @@ func New(config Config) (*Client, error) {
 		return nil, fmt.Errorf("access key, secret key, dan nama bucket MinIO wajib diisi")
 	}
 
-	sdkClient, err := miniosdk.New(config.Endpoint, &miniosdk.Options{
-		Creds:  credentials.NewStaticV4(config.AccessKey, config.SecretKey, ""),
-		Secure: config.UseSSL,
-	})
+	// Backend dapat menghubungi alamat internal, sedangkan browser memakai
+	// alamat yang dapat dijangkau dari perangkat pengguna.
+	sdkClient, err := newSDKClient(config.Endpoint, config)
 	if err != nil {
 		return nil, fmt.Errorf("buat client MinIO: %w", err)
 	}
 
-	return &Client{client: sdkClient, bucket: config.Bucket}, nil
+	presignClient := sdkClient
+	if publicEndpoint := strings.TrimSpace(config.PublicEndpoint); publicEndpoint != "" && publicEndpoint != config.Endpoint {
+		presignClient, err = newSDKClient(publicEndpoint, config)
+		if err != nil {
+			return nil, fmt.Errorf("buat client URL publik MinIO: %w", err)
+		}
+	}
+
+	return &Client{client: sdkClient, presignClient: presignClient, bucket: config.Bucket}, nil
+}
+
+// newSDKClient membuat client MinIO dengan credential dan skema TLS yang sama.
+func newSDKClient(endpoint string, config Config) (*miniosdk.Client, error) {
+	return miniosdk.New(endpoint, &miniosdk.Options{
+		Creds:  credentials.NewStaticV4(config.AccessKey, config.SecretKey, ""),
+		Secure: config.UseSSL,
+		Region: config.Region,
+	})
 }
 
 // Bucket mengembalikan nama bucket konfigurasi.
@@ -139,7 +156,9 @@ func (c *Client) PresignGet(ctx context.Context, objectKey string, expiry time.D
 		return nil, fmt.Errorf("masa berlaku presigned URL harus antara 0 dan 7 hari")
 	}
 
-	presignedURL, err := c.client.PresignedGetObject(ctx, c.bucket, objectKey, expiry, nil)
+	// URL ditandatangani dengan host yang akan dipakai browser, agar signature
+	// tetap valid tanpa mengganti host URL setelah proses signing.
+	presignedURL, err := c.presignClient.PresignedGetObject(ctx, c.bucket, objectKey, expiry, nil)
 	if err != nil {
 		return nil, fmt.Errorf("buat presigned URL MinIO untuk object: %w", err)
 	}

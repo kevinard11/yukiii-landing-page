@@ -9,11 +9,13 @@ import (
 
 // Config contains the connection settings for a MinIO/S3-compatible endpoint.
 type Config struct {
-	Endpoint  string
-	AccessKey string
-	SecretKey string
-	Bucket    string
-	UseSSL    bool
+	Endpoint       string
+	PublicEndpoint string
+	Region         string
+	AccessKey      string
+	SecretKey      string
+	Bucket         string
+	UseSSL         bool
 }
 
 // ConfigFromEnv returns enabled=false when MINIO_ENDPOINT is empty. This keeps
@@ -22,6 +24,15 @@ func ConfigFromEnv() (config Config, enabled bool, err error) {
 	config.Endpoint = strings.TrimSpace(os.Getenv("MINIO_ENDPOINT"))
 	if config.Endpoint == "" {
 		return Config{}, false, nil
+	}
+	// Endpoint dipakai backend untuk operasi storage; PublicEndpoint dipakai
+	// hanya untuk URL bertanda tangan yang akan dibuka langsung oleh browser.
+	config.PublicEndpoint = strings.TrimSpace(os.Getenv("MINIO_PUBLIC_ENDPOINT"))
+	config.Region = strings.TrimSpace(os.Getenv("MINIO_REGION"))
+	if config.Region == "" {
+		// MinIO memakai us-east-1 secara default; menetapkannya mencegah SDK
+		// meminta lokasi bucket setiap kali membuat URL presigned.
+		config.Region = "us-east-1"
 	}
 
 	config.AccessKey = strings.TrimSpace(os.Getenv("MINIO_ACCESS_KEY"))

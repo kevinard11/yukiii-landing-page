@@ -1,6 +1,8 @@
 .PHONY: up down stop build rebuild logs ps restart clean wazuh-network dev dev-backend dev-frontend dev-postgres dev-postgres-start dev-postgres-ensure dev-postgres-stop dev-postgres-reload dev-postgres-logs dev-pgadmin dev-pgadmin-stop dev-pgadmin-logs dev-stop dev-logs dev-app-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs api-docs git-status git-push git-commit-push
 
 APP_ENV ?= development
+COMPOSE_ENV_FILE ?= .env
+COMPOSE_ENV_ARGS := $(if $(wildcard $(COMPOSE_ENV_FILE)),--env-file "$(COMPOSE_ENV_FILE)",)
 LOG_NETWORK_NAME ?= $(shell sed -n 's/^LOG_NETWORK_NAME=//p' .env 2>/dev/null | tail -1)
 LOG_NETWORK_SUBNET ?= $(shell sed -n 's/^LOG_NETWORK_SUBNET=//p' .env 2>/dev/null | tail -1)
 LOG_NETWORK_NAME := $(if $(strip $(LOG_NETWORK_NAME)),$(LOG_NETWORK_NAME),yukiii-logs)
@@ -8,12 +10,12 @@ LOG_NETWORK_SUBNET := $(if $(strip $(LOG_NETWORK_SUBNET)),$(LOG_NETWORK_SUBNET),
 
 # Docker commands return to the prompt; use logs to follow output.
 up: wazuh-network
-	docker compose up --build -d --force-recreate postgres
-	$(MAKE) dev-postgres-ensure
+	docker compose $(COMPOSE_ENV_ARGS) up --build -d --force-recreate postgres
+	$(MAKE) dev-postgres-ensure COMPOSE_ENV_FILE="$(COMPOSE_ENV_FILE)"
 	@if [ "$(APP_ENV)" = "production" ]; then \
-		docker compose up --build -d backend frontend; \
+		docker compose $(COMPOSE_ENV_ARGS) up --build -d backend frontend; \
 	else \
-		docker compose --profile dev up --build -d backend frontend pgadmin; \
+		docker compose $(COMPOSE_ENV_ARGS) --profile dev up --build -d backend frontend pgadmin; \
 	fi
 
 # The external network remains available when the separate Wazuh stack is stopped.
@@ -88,8 +90,8 @@ dev-postgres-start:
 
 # Menunggu PostgreSQL siap lalu menjalankan bootstrap database.
 dev-postgres-ensure:
-	@attempt=0; until docker compose exec -T postgres pg_isready -d postgres >/dev/null 2>&1; do attempt=$$((attempt + 1)); if [ $$attempt -ge 60 ]; then echo "PostgreSQL belum siap setelah 60 detik."; exit 1; fi; sleep 1; done
-	docker compose exec -T postgres sh /docker-bootstrap/ensure-db.sh
+	@attempt=0; until docker compose $(COMPOSE_ENV_ARGS) exec -T postgres pg_isready -d postgres >/dev/null 2>&1; do attempt=$$((attempt + 1)); if [ $$attempt -ge 60 ]; then echo "PostgreSQL belum siap setelah 60 detik."; exit 1; fi; sleep 1; done
+	docker compose $(COMPOSE_ENV_ARGS) exec -T postgres sh /docker-bootstrap/ensure-db.sh
 
 # Menghentikan container PostgreSQL development.
 dev-postgres-stop:
@@ -276,13 +278,16 @@ k8s-local-stop:
 	KUBECONFIG="$$KUBECONFIG" $(MAKE) k8s-stop KUBE_CONTEXT="$$context"
 
 # Pilih overlay dua node dan import image ke server serta worker Multipass.
-.PHONY: k8s-two-node k8s-two-node-up
+.PHONY: k8s-two-node k8s-two-nodes k8s-two-node-up
 k8s-two-node-up:
 	K8S_OVERLAY=kubernetes/overlays/local-two-node K8S_NODE_NAMES="$${K8S_VM_NAME:-kevinside-k3s} $${K8S_WORKER_NAME:-kevinside-k3s-worker}" sh scripts/k8s-local-up.sh
 
 # Sama seperti mode lokal, deploy berjalan di background dan membuka port 5174.
 k8s-two-node:
 	@K8S_OVERLAY=kubernetes/overlays/local-two-node K8S_NODE_NAMES="$${K8S_VM_NAME:-kevinside-k3s} $${K8S_WORKER_NAME:-kevinside-k3s-worker}" $(MAKE) k8s-local
+
+# Alias bentuk jamak agar command dua node mudah diingat.
+k8s-two-nodes: k8s-two-node
 
 # Menyiapkan konfigurasi lokal VM tanpa menyimpan credential di Git.
 .PHONY: configure-vm-services dev-vm up-vm
@@ -293,4 +298,4 @@ dev-vm:
 	$(MAKE) dev VM_ENV_FILE=.env.vm
 
 up-vm:
-	COMPOSE_ENV_FILES=.env.vm $(MAKE) up
+	$(MAKE) up COMPOSE_ENV_FILE=.env.vm
