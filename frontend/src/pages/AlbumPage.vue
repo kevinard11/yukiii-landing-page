@@ -10,6 +10,8 @@ const albums = ref([]);
 const selectedAlbumID = ref(null);
 const selectedAlbum = ref(null);
 const photoURLs = ref({});
+const loadedPhotoIDs = ref({});
+const failedPhotoIDs = ref({});
 const loadingAlbums = ref(true);
 const loadingDetail = ref(false);
 const savingAlbum = ref(false);
@@ -50,12 +52,23 @@ async function loadAlbums(preferredAlbumID = selectedAlbumID.value) {
     albums.value = await listAlbums();
     const nextID = albums.value.some((album) => album.album_id === preferredAlbumID) ? preferredAlbumID : albums.value[0]?.album_id || null;
     if (nextID) await selectAlbum(nextID);
-    else { selectedAlbumID.value = null; selectedAlbum.value = null; photoURLs.value = {}; }
+    else { selectedAlbumID.value = null; selectedAlbum.value = null; photoURLs.value = {}; loadedPhotoIDs.value = {}; failedPhotoIDs.value = {}; }
   } catch (error) {
     await handleRequestError(error);
   } finally {
     loadingAlbums.value = false;
   }
+}
+
+// Gambar dapat gagal dimuat setelah URL presigned berhasil dibuat, misalnya saat MinIO mati.
+function markPhotoPreviewUnavailable(photoID) {
+  loadedPhotoIDs.value = { ...loadedPhotoIDs.value, [photoID]: false };
+  failedPhotoIDs.value = { ...failedPhotoIDs.value, [photoID]: true };
+}
+
+// Tautan foto baru diaktifkan setelah browser berhasil memuat object dari storage.
+function markPhotoPreviewLoaded(photoID) {
+  loadedPhotoIDs.value = { ...loadedPhotoIDs.value, [photoID]: true };
 }
 
 // selectAlbum memuat detail dan URL sementara foto; nomor request mencegah respons lama menimpa pilihan baru.
@@ -64,6 +77,8 @@ async function selectAlbum(albumID) {
   selectedAlbumID.value = albumID;
   selectedAlbum.value = null;
   photoURLs.value = {};
+  loadedPhotoIDs.value = {};
+  failedPhotoIDs.value = {};
   loadingDetail.value = true;
   errorMessage.value = "";
   try {
@@ -249,7 +264,7 @@ onMounted(() => loadAlbums());
 
         <section class="album-photo-section" aria-labelledby="album-photos-title"><header class="album-section-heading"><div><p class="album-eyebrow">KOLEKSI</p><h3 id="album-photos-title">Foto <span>{{ selectedAlbum.photos?.length || 0 }}</span></h3></div></header>
           <div v-if="!selectedAlbum.photos?.length" class="album-empty-photos"><span aria-hidden="true">▧</span><p>Album ini belum memiliki foto.</p><small>Pilih foto di atas untuk mulai mengisi koleksi.</small></div>
-          <div v-else class="album-photo-grid"><article v-for="photo in selectedAlbum.photos" :key="photo.photo_id" class="album-photo-card"><a v-if="photoURLs[photo.photo_id]" class="album-photo-preview" :href="photoURLs[photo.photo_id]" target="_blank" rel="noopener noreferrer" :aria-label="`Buka foto ${photo.original_filename}`"><img :src="photoURLs[photo.photo_id]" :alt="photo.notes || photo.original_filename" loading="lazy" /></a><div v-else class="album-photo-preview album-photo-unavailable">Pratinjau tidak tersedia</div><div class="album-photo-card-body"><div class="album-photo-meta"><strong>{{ photo.original_filename }}</strong><small>{{ formatBytes(photo.size_bytes) }} · {{ photo.content_type }}</small></div><p v-if="photo.notes">{{ photo.notes }}</p><footer><span>{{ formatDate(photo.created_at) }}</span><button class="album-photo-delete" type="button" :disabled="deletingPhotoID === photo.photo_id" @click="removePhoto(photo)">{{ deletingPhotoID === photo.photo_id ? "Menghapus…" : "Hapus" }}</button></footer></div></article></div>
+          <div v-else class="album-photo-grid"><article v-for="photo in selectedAlbum.photos" :key="photo.photo_id" class="album-photo-card"><a v-if="photoURLs[photo.photo_id] && !failedPhotoIDs[photo.photo_id]" class="album-photo-preview" :class="{ 'album-photo-preview-loading': !loadedPhotoIDs[photo.photo_id] }" :href="loadedPhotoIDs[photo.photo_id] ? photoURLs[photo.photo_id] : undefined" :aria-disabled="!loadedPhotoIDs[photo.photo_id]" target="_blank" rel="noopener noreferrer" :aria-label="`Buka foto ${photo.original_filename}`" @click="!loadedPhotoIDs[photo.photo_id] && $event.preventDefault()"><span v-if="!loadedPhotoIDs[photo.photo_id]" class="album-photo-preview-status">Pratinjau tidak tersedia</span><img :src="photoURLs[photo.photo_id]" :alt="photo.notes || photo.original_filename" loading="lazy" @load="markPhotoPreviewLoaded(photo.photo_id)" @error="markPhotoPreviewUnavailable(photo.photo_id)" /></a><div v-else class="album-photo-preview album-photo-unavailable">Pratinjau tidak tersedia</div><div class="album-photo-card-body"><div class="album-photo-meta"><strong>{{ photo.original_filename }}</strong><small>{{ formatBytes(photo.size_bytes) }} · {{ photo.content_type }}</small></div><p v-if="photo.notes">{{ photo.notes }}</p><footer><span>{{ formatDate(photo.created_at) }}</span><button class="album-photo-delete" type="button" :disabled="deletingPhotoID === photo.photo_id" @click="removePhoto(photo)">{{ deletingPhotoID === photo.photo_id ? "Menghapus…" : "Hapus" }}</button></footer></div></article></div>
         </section>
       </article>
     </section>

@@ -68,10 +68,14 @@
 .album-empty-photos small { font-size: 9px; }
 .album-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
 .album-photo-card { min-width: 0; overflow: hidden; border: 1px solid #e5e9f0; border-radius: 6px; background: #fff; box-shadow: 0 4px 13px rgba(29,44,74,.035); }
-.album-photo-preview { display: grid; height: 190px; place-items: center; overflow: hidden; background: #f0f2f7; }
+.album-photo-preview { position: relative; display: grid; height: 190px; place-items: center; overflow: hidden; background: #f0f2f7; }
+.album-photo-preview-loading { cursor: progress; }
+.album-photo-preview-status { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; padding: 12px; color: #68768d; font-size: 13px; text-align: center; }
+.album-photo-preview-loading img { opacity: 0; }
+.album-photo-preview[aria-disabled="true"] { pointer-events: none; }
 .album-photo-preview img { width: 100%; height: 100%; object-fit: cover; transition: transform 180ms ease; }
 .album-photo-preview:hover img { transform: scale(1.025); }
-.album-photo-unavailable { color: #929caf; font-size: 9px; }
+.album-photo-unavailable { padding: 12px; color: #68768d; font-size: 13px; text-align: center; }
 .album-photo-card-body { padding: 11px 12px 10px; }
 .album-photo-meta { display: grid; gap: 5px; }
 .album-photo-meta strong { overflow: hidden; color: #42516c; font-size: 9px; font-weight: 680; text-overflow: ellipsis; white-space: nowrap; }

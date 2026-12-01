@@ -41,11 +41,11 @@ secret = Path('kubernetes/secret.local.env')
 if not secret.exists():
     raise SystemExit('Secret Kubernetes tidak ditemukan. Jalankan k8s lokal dahulu atau pulihkan secret lama.')
 private_write(str(secret), replace_values(secret.read_text(), {'MINIO_ACCESS_KEY': user, 'MINIO_SECRET_KEY': password}))
-values = {'MINIO_ENDPOINT': minio + ':9000', 'MINIO_DOCKER_ENDPOINT': minio + ':9000', 'MINIO_ACCESS_KEY': user, 'MINIO_SECRET_KEY': password, 'MINIO_BUCKET': 'kevinside', 'MINIO_USE_SSL': 'false', 'WAZUH_SYSLOG_ENABLED': 'true', 'WAZUH_SYSLOG_ADDRESS': wazuh + ':514', 'WAZUH_HEALTHCHECK_ADDRESS': wazuh + ':55000', 'WAZUH_LOCAL_HEALTHCHECK_ADDRESS': wazuh + ':55000'}
+values = {'MINIO_ENDPOINT': minio + ':9000', 'MINIO_DOCKER_ENDPOINT': minio + ':9000', 'MINIO_PUBLIC_ENDPOINT': minio + ':9000', 'MINIO_REGION': 'us-east-1', 'MINIO_ACCESS_KEY': user, 'MINIO_SECRET_KEY': password, 'MINIO_BUCKET': 'kevinside', 'MINIO_USE_SSL': 'false', 'WAZUH_SYSLOG_ENABLED': 'true', 'WAZUH_SYSLOG_ADDRESS': wazuh + ':514', 'WAZUH_HEALTHCHECK_ADDRESS': wazuh + ':55000', 'WAZUH_LOCAL_HEALTHCHECK_ADDRESS': wazuh + ':55000'}
 # Shell dan Docker Compose membaca file ini; kutip nilai agar karakter khusus aman.
 base = Path('.env').read_text() if Path('.env').exists() else ''
 private_write('.env.vm', replace_values(base, {key: shlex.quote(value) for key, value in values.items()}))
 base_config = Path('kubernetes/overlays/local/config.env').read_text()
-config = {key: value for key, value in values.items() if key in ('MINIO_ENDPOINT', 'MINIO_BUCKET', 'MINIO_USE_SSL', 'WAZUH_SYSLOG_ENABLED', 'WAZUH_SYSLOG_ADDRESS', 'WAZUH_HEALTHCHECK_ADDRESS')}
+config = {key: value for key, value in values.items() if key in ('MINIO_ENDPOINT', 'MINIO_PUBLIC_ENDPOINT', 'MINIO_REGION', 'MINIO_BUCKET', 'MINIO_USE_SSL', 'WAZUH_SYSLOG_ENABLED', 'WAZUH_SYSLOG_ADDRESS', 'WAZUH_HEALTHCHECK_ADDRESS')}
 private_write('kubernetes/config.vm.env', replace_values(base_config, config))
 print('Konfigurasi privat VM disiapkan; credential tidak ditampilkan.')

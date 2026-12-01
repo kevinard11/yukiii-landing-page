@@ -125,13 +125,18 @@ Adapter object storage ada di `backend/internal/storage/`, dengan implementasi M
 
 Saat `POST /albums` berhasil, service membuat record PostgreSQL lalu menulis folder marker kosong `album_id/` ke bucket `kevinside`, misalnya `kevinside/42/`. Upload mendukung JPEG (`.jpg`/`.jpeg`), PNG, GIF, WebP, dan subset SVG statis; ekstensi harus sesuai dengan signature isi. File maksimal 10 MiB dan SVG maksimal 1 MiB. SVG hanya menerima elemen gambar dan teks statis; script, event handler, style, DTD, serta referensi eksternal ditolak. Form upload dapat menyertakan field `notes` opsional (maksimal 2000 karakter), yang disimpan di tabel `photos`. URL akses foto yang dikembalikan oleh GET bersifat presigned dan berlaku selama 15 menit.
 
-Konfigurasi backend: `MINIO_ENDPOINT`, `MINIO_DOCKER_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, dan `MINIO_USE_SSL`. Buat access key khusus aplikasi yang hanya memiliki izin yang diperlukan pada bucket album; jangan pakai root credential MinIO untuk aplikasi atau frontend. `MINIO_ENDPOINT` dipakai backend Go yang berjalan langsung di laptop (biasanya `127.0.0.1:9000`). `MINIO_DOCKER_ENDPOINT` dipakai backend container; pada Docker Desktop biasanya `host.docker.internal:9000`. Jika kedua Compose memakai jaringan Docker eksternal yang sama, endpoint container dapat memakai nama service MinIO, misalnya `minio:9000`.
+Konfigurasi backend: `MINIO_ENDPOINT`, `MINIO_DOCKER_ENDPOINT`, `MINIO_PUBLIC_ENDPOINT`, `MINIO_REGION`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, dan `MINIO_USE_SSL`. Buat access key khusus aplikasi yang hanya memiliki izin yang diperlukan pada bucket album; jangan pakai root credential MinIO untuk aplikasi atau frontend. `MINIO_ENDPOINT` dipakai backend Go yang berjalan langsung di laptop (biasanya `127.0.0.1:9000`). `MINIO_DOCKER_ENDPOINT` dipakai backend container; pada Docker Desktop biasanya `host.docker.internal:9000`. Jika kedua Compose memakai jaringan Docker eksternal yang sama, endpoint container dapat memakai nama service MinIO, misalnya `minio:9000`. `MINIO_PUBLIC_ENDPOINT` dipakai hanya untuk membentuk URL foto yang dibuka browser: untuk MinIO lokal laptop gunakan `localhost:9000`; untuk MinIO pada VM gunakan IP VM dan port S3-nya. `MINIO_REGION` default-nya `us-east-1`, sesuai default MinIO, dan perlu diubah bila server memakai region khusus. Nilai region eksplisit mencegah SDK mengirim request lokasi bucket saat membuat URL presigned.
 
-Salin `.env.example` menjadi `.env`, isi access key aplikasi MinIO, dan isi endpoint yang dibutuhkan. Compose memakai `MINIO_DOCKER_ENDPOINT`; backend lokal memakai `MINIO_ENDPOINT`. Compose membaca `.env` secara otomatis. Untuk `make dev` yang menjalankan backend langsung di laptop, ekspor variabelnya ke shell sebelum menjalankan Make:
+Salin `.env.example` menjadi `.env`, lalu isi access key aplikasi MinIO. `make dev` tetap menjalankan backend langsung di laptop dan menggunakan `MINIO_ENDPOINT=127.0.0.1:9000`; `make up` tetap menjalankan backend di Docker dan menggunakan `MINIO_DOCKER_ENDPOINT=host.docker.internal:9000`. Kedua mode memakai `MINIO_PUBLIC_ENDPOINT=localhost:9000` karena browser mengakses MinIO melalui port laptop. Jika MinIO sedang mati, backend tetap berjalan; operasi foto akan gagal sementara dan pratinjau menampilkan pesan tidak tersedia.
+
+Untuk mencoba MinIO VM tanpa mengganti konfigurasi lokal, jalankan `make configure-vm-services` setelah VM MinIO/Wazuh aktif. Perintah tersebut menyiapkan file lokal privat `.env.vm` serta `kubernetes/config.vm.env`. Gunakan `make dev-vm` untuk backend development yang mengakses MinIO/Wazuh VM, atau `make up-vm` untuk Docker Compose yang mengakses alamat VM. Kedua target memakai alamat VM sebagai endpoint internal sekaligus endpoint URL foto yang dibuka browser. `make dev`, `make up`, dan `make k8s-two-node` (alias: `make k8s-two-nodes`) tetap terpisah dari mode VM. Untuk K3s, file `kubernetes/config.vm.env` dipakai saat deploy jika tersedia.
+
+Untuk backend lokal dengan `make dev`, variabel dari `.env` dimuat otomatis. Jika menjalankan binary backend secara langsung di luar Make, ekspor variabel environment yang sama sebelum menjalankannya:
 
 ```bash
 cp .env.example .env
-# Isi MINIO_ENDPOINT, MINIO_ACCESS_KEY, dan MINIO_SECRET_KEY di .env terlebih dahulu.
+# Isi MINIO_ENDPOINT=127.0.0.1:9000, MINIO_PUBLIC_ENDPOINT=localhost:9000,
+# MINIO_ACCESS_KEY, dan MINIO_SECRET_KEY di .env terlebih dahulu.
 set -a
 . ./.env
 set +a
@@ -244,6 +249,8 @@ make build    # build image tanpa menjalankan container
 make restart  # restart container
 ```
 
+`make down` juga menghentikan pgAdmin pada profile development, tetapi mempertahankan volume PostgreSQL agar data tetap ada. `make clean` menghapus volume database. Perintah Docker Compose tidak menghentikan Pod Kubernetes; gunakan `make k8s-stop` dengan context yang sesuai untuk itu.
+
 Tanpa Make, gunakan `docker compose up --build -d` untuk mulai dan `docker compose down` untuk berhenti.
 
 ## Development lokal tanpa Docker
@@ -338,7 +345,7 @@ git push
 Siapkan server dan worker menggunakan petunjuk repository `yukiii-terraform`, kemudian pastikan `make nodes` di repository tersebut menunjukkan kedua node `Ready`. Docker Desktop, Multipass, dan kubectl harus berjalan. Dari repository KevInside:
 
 ```sh
-make k8s-two-node       # build dan deploy di background; port lokal 5174
+make k8s-two-nodes      # alias dua node; build dan deploy di background, port lokal 5174
 make k8s-local-logs     # ikuti log proses deploy
 make k8s-local-stop     # hentikan workload dan port forward, tanpa menghapus data
 ```
@@ -351,6 +358,6 @@ PostgreSQL tetap satu replika dengan volume lokal yang terikat pada node asal; d
 
 Siapkan dan jalankan VM service dari repository `yukiii-terraform` menggunakan `make services-vm-up`. Setelah VM dan container siap, dari repository KevInside jalankan `make configure-vm-services`. Perintah ini membaca alamat VM saat ini dan credential container MinIO, lalu membuat `.env.vm` serta `kubernetes/config.vm.env` yang diabaikan Git dan memperbarui hanya credential MinIO di `kubernetes/secret.local.env`. File `.env.vm` dibuat ulang dari `.env`; simpan perubahan khusus di tempat lain sebelum menjalankan ulang perintah. PostgreSQL dan JWT pada secret Kubernetes tetap dipertahankan.
 
-Untuk development host gunakan `make dev-vm`; bila backend sudah berjalan, hentikan dengan `make backend-stop` terlebih dahulu. Untuk Compose gunakan `make up-vm`. Untuk Kubernetes jalankan `make k8s-two-node`; file `kubernetes/config.vm.env` dipakai bila ada. Jika alamat VM berubah, jalankan kembali `make services-vm-up` pada repository Terraform dan `make configure-vm-services` pada repository ini, lalu restart mode aplikasi yang digunakan. Untuk kembali ke konfigurasi K3s asal, pindahkan atau hapus `kubernetes/config.vm.env` dan deploy ulang.
+Untuk development host gunakan `make dev-vm`; bila backend sudah berjalan, hentikan dengan `make backend-stop` terlebih dahulu. Untuk Compose gunakan `make up-vm`. Untuk Kubernetes jalankan `make k8s-two-nodes` (alias `make k8s-two-node`); file `kubernetes/config.vm.env` dipakai bila ada. Jika alamat VM berubah, jalankan kembali `make services-vm-up` pada repository Terraform dan `make configure-vm-services` pada repository ini, lalu restart mode aplikasi yang digunakan. Untuk kembali ke konfigurasi K3s asal, pindahkan atau hapus `kubernetes/config.vm.env` dan deploy ulang.
 
 Healthcheck MinIO memeriksa bucket `kevinside`, bukan hanya status container. Bucket pada VM adalah storage baru dan tidak otomatis berisi data dari Docker Mac; backup dan perpindahan data perlu direncanakan secara terpisah. Probe Wazuh memeriksa koneksi TCP API dan bukan bukti pengindeksan syslog. Konfigurasi ini untuk lab lokal: MinIO HTTP dan syslog UDP tidak terenkripsi, serta subnet VM lokal dipercaya oleh Wazuh; terapkan pembatasan firewall, TLS, identitas service dan penyimpanan secret yang sesuai sebelum penggunaan jaringan publik.
