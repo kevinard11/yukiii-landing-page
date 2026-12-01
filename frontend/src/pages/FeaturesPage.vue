@@ -16,6 +16,6 @@ const capabilities = [
     <section class="content-width capability-list" aria-label="Daftar fitur">
       <article v-for="(capability, index) in capabilities" :key="capability.title" class="capability-item"><span class="capability-number">0{{ index + 1 }}</span><span class="capability-icon">{{ capability.icon }}</span><div><h2>{{ capability.title }}</h2><p>{{ capability.description }}</p></div><span class="capability-arrow" aria-hidden="true">↗</span></article>
     </section>
-    <section class="content-width feature-note"><span>✳</span><p>Landing page ini saat ini berisi konten contoh. Fitur aplikasi akan terhubung ke backend KevInside pada tahap pengembangan berikutnya.</p></section>
+    <section class="content-width feature-note"><span>✳</span><p>KevInside dibangun dengan Go, Vue, PostgreSQL, Docker, MinIO untuk penyimpanan, dan Wazuh untuk monitoring. <RouterLink to="/try-features">Coba simulasi fitur →</RouterLink></p></section>
   </div>
 </template>

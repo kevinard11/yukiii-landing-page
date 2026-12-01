@@ -5,9 +5,9 @@ import { ref } from "vue";
 // Konten slide dipisahkan dari template supaya pesan landing mudah diperbarui.
 const slides = [
   {
-    eyebrow: "Ruang kerja digital Anda",
-    title: "Semua rencana, cerita, dan ide dalam satu ruang.",
-    description: "Atur pekerjaan, kumpulkan catatan, dan simpan momen penting bersama KevInside.",
+    eyebrow: "Halo, saya Kevin · Backend Developer",
+    title: "Membangun layanan dan produk digital yang terus berkembang.",
+    description: "Berpengalaman dengan Java dan middleware, serta mengembangkan aplikasi menggunakan Go, Python, dan Vue.",
     action: "Jelajahi fitur",
     visualTitle: "Ruang kerja yang terasa milik Anda",
     visualNote: "Task, catatan, dan album tersusun berdampingan.",
@@ -67,10 +67,10 @@ function previousSlide() {
             <h1>{{ slide.title }}</h1>
             <p class="hero-description">{{ slide.description }}</p>
             <div class="hero-actions">
-              <RouterLink class="primary-button" to="/features">
-                {{ slide.action }} <span aria-hidden="true">→</span>
-              </RouterLink>
-              <RouterLink class="text-link" to="/profile">Kenali KevInside</RouterLink>
+              <RouterLink class="primary-button" to="/projects">Lihat Proyek →</RouterLink>
+              <RouterLink class="text-link" to="/portfolio">Unduh CV ↗</RouterLink>
+              <a class="text-link" href="mailto:drlobsterard@gmail.com">Hubungi Saya ↗</a>
+              <a class="text-link" href="https://github.com/kevinard11" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
             </div>
           </div>
 

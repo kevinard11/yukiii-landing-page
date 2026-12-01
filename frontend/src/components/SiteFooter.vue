@@ -18,8 +18,7 @@ import BrandMark from "./BrandMark.vue";
       </div>
       <div class="footer-column">
         <span class="footer-heading">SUPPORT</span>
-        <!-- Ganti alamat contoh ini dengan email support resmi saat sudah tersedia. -->
-        <a href="mailto:support@kevinside.local">Hubungi support</a>
+        <a href="mailto:kevinard710@gmail.com">Hubungi support</a>
         <RouterLink to="/features">Pusat fitur</RouterLink>
         <RouterLink to="/">Kembali ke atas ↑</RouterLink>
       </div>
