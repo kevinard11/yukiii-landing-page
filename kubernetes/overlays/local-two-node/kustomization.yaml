@@ -1,0 +1,7 @@
+# Overlay ini memperluas konfigurasi lokal tanpa mengubah basis Compose/dev.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../local
+patches:
+  - path: workloads.yaml

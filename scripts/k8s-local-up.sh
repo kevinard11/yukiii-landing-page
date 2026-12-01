@@ -3,6 +3,8 @@ set -eu
 
 # Script dijalankan dari root KevInside dan mengarah ke VM Multipass yang dipilih.
 vm_name=${K8S_VM_NAME:-kevinside-k3s}
+node_names=${K8S_NODE_NAMES:-$vm_name}
+overlay=${K8S_OVERLAY:-kubernetes/overlays/local}
 config_path=${K8S_KUBECONFIG:-"$PWD/kubernetes/kubeconfig.local.yaml"}
 secret_path=kubernetes/secret.local.env
 umask 077
@@ -22,6 +24,10 @@ chmod 600 "$config_path"
 export KUBECONFIG="$config_path"
 context=$(kubectl config current-context)
 kubectl --context "$context" get nodes
+# Pastikan semua node target siap sebelum image dibangun atau database disentuh.
+for node in $node_names; do
+  kubectl --context "$context" wait --for=condition=Ready "node/$node" --timeout=120s
+done
 
 # Credential dibuat sekali. Jangan mengganti password setelah database memiliki data.
 if [ ! -f "$secret_path" ]; then
@@ -39,12 +45,15 @@ fi
 # Image Mac diimpor ke containerd K3s; arsip sementara dihapus setelah selesai.
 make k8s-images
 docker save kevinside-backend:local kevinside-frontend:local -o "$tmp_images"
-multipass transfer "$tmp_images" "$vm_name:/tmp/kevinside-images.tar"
-multipass exec "$vm_name" -- sudo k3s ctr images import /tmp/kevinside-images.tar
-multipass exec "$vm_name" -- rm -f /tmp/kevinside-images.tar
+# Import ke setiap node karena containerd pada tiap VM memiliki image store sendiri.
+for node in $node_names; do
+  multipass transfer "$tmp_images" "$node:/tmp/kevinside-images.tar"
+  multipass exec "$node" -- sudo k3s ctr images import /tmp/kevinside-images.tar
+  multipass exec "$node" -- rm -f /tmp/kevinside-images.tar
+done
 
 # Target ini menunggu PostgreSQL dan migrasi sebelum menerapkan aplikasi.
-make k8s-apply KUBE_CONTEXT="$context"
+make k8s-apply KUBE_CONTEXT="$context" K8S_OVERLAY="$overlay"
 # Tag local tetap sama; restart memastikan Pod menggunakan image yang baru diimpor.
 kubectl --context "$context" -n kevinside rollout restart deployment/backend deployment/frontend
 kubectl --context "$context" -n kevinside rollout status deployment/backend --timeout=240s

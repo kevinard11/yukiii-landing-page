@@ -192,6 +192,7 @@ git-commit-push:
 
 # Kubernetes lokal memakai context eksplisit agar tidak salah memilih cluster.
 KUBE_CONTEXT ?=
+K8S_OVERLAY ?= kubernetes/overlays/local
 KUBECTL_K8S = kubectl --context $(KUBE_CONTEXT)
 
 .PHONY: k8s-check k8s-images k8s-apply k8s-status k8s-logs k8s-forward k8s-stop
@@ -215,7 +216,7 @@ k8s-apply: k8s-check
 	$(KUBECTL_K8S) -n kevinside delete job kevinside-migrate --ignore-not-found --wait=true
 	$(KUBECTL_K8S) apply -k kubernetes/migration
 	$(KUBECTL_K8S) -n kevinside wait --for=condition=complete job/kevinside-migrate --timeout=180s
-	$(KUBECTL_K8S) apply -k kubernetes/overlays/local
+	$(KUBECTL_K8S) apply -k $(K8S_OVERLAY)
 	$(KUBECTL_K8S) -n kevinside rollout status deployment/backend --timeout=240s
 	$(KUBECTL_K8S) -n kevinside rollout status deployment/frontend --timeout=240s
 
@@ -273,3 +274,12 @@ k8s-local-stop:
 	@KUBECONFIG="$(if $(K8S_KUBECONFIG),$(K8S_KUBECONFIG),$(CURDIR)/kubernetes/kubeconfig.local.yaml)"; \
 	context=$$(KUBECONFIG="$$KUBECONFIG" kubectl config current-context) || exit 1; \
 	KUBECONFIG="$$KUBECONFIG" $(MAKE) k8s-stop KUBE_CONTEXT="$$context"
+
+# Pilih overlay dua node dan import image ke server serta worker Multipass.
+.PHONY: k8s-two-node k8s-two-node-up
+k8s-two-node-up:
+	K8S_OVERLAY=kubernetes/overlays/local-two-node K8S_NODE_NAMES="$${K8S_VM_NAME:-kevinside-k3s} $${K8S_WORKER_NAME:-kevinside-k3s-worker}" sh scripts/k8s-local-up.sh
+
+# Sama seperti mode lokal, deploy berjalan di background dan membuka port 5174.
+k8s-two-node:
+	@K8S_OVERLAY=kubernetes/overlays/local-two-node K8S_NODE_NAMES="$${K8S_VM_NAME:-kevinside-k3s} $${K8S_WORKER_NAME:-kevinside-k3s-worker}" $(MAKE) k8s-local

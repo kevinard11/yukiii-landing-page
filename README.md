@@ -332,3 +332,17 @@ git push
 ├── docker-compose.yml
 └── Makefile
 ```
+
+## Kubernetes lokal dengan dua VM
+
+Siapkan server dan worker menggunakan petunjuk repository `yukiii-terraform`, kemudian pastikan `make nodes` di repository tersebut menunjukkan kedua node `Ready`. Docker Desktop, Multipass, dan kubectl harus berjalan. Dari repository KevInside:
+
+```sh
+make k8s-two-node       # build dan deploy di background; port lokal 5174
+make k8s-local-logs     # ikuti log proses deploy
+make k8s-local-stop     # hentikan workload dan port forward, tanpa menghapus data
+```
+
+Untuk melihat proses deploy langsung di terminal gunakan `make k8s-two-node-up`. Image dibangun di Mac dan diimpor ke containerd di kedua VM, lalu migrasi dijalankan sebelum aplikasi. Overlay ini membuat dua replika frontend dan backend dan mengutamakan penyebaran ke node berbeda jika kapasitas tersedia. `make k8s-local` tetap memakai konfigurasi satu node; `make dev` dan Docker Compose tetap terpisah.
+
+PostgreSQL tetap satu replika dengan volume lokal yang terikat pada node asal; dua node ini belum menyediakan high availability untuk database atau control plane. Saat node tersebut mati, database tidak otomatis berpindah beserta datanya. Pod aplikasi juga bergantung pada kapasitas kedua node. Konfigurasi lokal ini memakai image pengembangan dan bukan panduan produksi; pada VPS atau cloud gunakan registry, secret aman, penyimpanan dan backup yang sesuai, serta konfigurasi jaringan dan TLS lingkungan tersebut. Migrasi dan seed tetap menggunakan script yang sama dengan environment Kubernetes sebelumnya.
