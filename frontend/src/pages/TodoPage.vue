@@ -360,6 +360,8 @@ onUnmounted(() => window.clearInterval(clockTimer));
         </header>
 
         <div class="todo-column-cards">
+          <!-- Tombol selalu muncul sebelum daftar kartu pada setiap kolom status. -->
+          <button class="todo-add-card" type="button" @click="openCreateForm(null, column.status)">＋ Tambah task</button>
           <article
             v-for="todo in visibleTodos.filter((item) => item.status === column.status)"
             :key="todo.todo_id"
@@ -381,7 +383,8 @@ onUnmounted(() => window.clearInterval(clockTimer));
             <div v-if="todo.due_at || (todo.links || []).length" class="todo-card-details">
               <span v-if="todo.due_at" class="todo-due-date" :class="{ 'is-overdue': isOverdue(todo) }">◷ {{ formatDueDate(todo.due_at) }}</span>
               <a v-for="link in todo.links.filter((item) => item.type === 'url')" :key="link.todo_link_id" class="todo-card-link" :href="link.url" target="_blank" rel="noopener noreferrer">↗ {{ link.title || link.url }}</a>
-              <span v-for="link in todo.links.filter((item) => item.type === 'page')" :key="link.todo_link_id" class="todo-card-page-link">▤ {{ link.title || `Page ${link.page_id}` }}</span>
+              <!-- pageId memilih dokumen yang tepat saat membuka workspace Pages. -->
+              <RouterLink v-for="link in todo.links.filter((item) => item.type === 'page' && item.page_id)" :key="link.todo_link_id" class="todo-card-page-link" :to="{ name: 'dashboard-pages', query: { pageId: String(link.page_id) } }" draggable="false" @dragstart.stop>▤ {{ link.title || `Page ${link.page_id}` }}</RouterLink>
             </div>
 
             <div v-if="!todo.parent_todo_id && subtasksByParent.get(todo.todo_id)?.length" class="todo-subtask-summary">
@@ -396,7 +399,6 @@ onUnmounted(() => window.clearInterval(clockTimer));
               <span class="todo-drag-hint" aria-label="Seret untuk memindahkan task">⠿</span>
             </footer>
           </article>
-          <button class="todo-add-card" type="button" @click="openCreateForm(null, column.status)">＋ Tambah task</button>
         </div>
       </div>
     </section>
@@ -409,33 +411,38 @@ onUnmounted(() => window.clearInterval(clockTimer));
         </header>
 
         <form class="todo-form" @submit.prevent="submitForm">
-          <label class="todo-form-field todo-form-field-wide"><span>Judul task <b>*</b></span><input v-model="form.title" maxlength="200" required autofocus placeholder="Contoh: Siapkan materi presentasi" /></label>
-          <label class="todo-form-field todo-form-field-wide"><span>Deskripsi</span><textarea v-model="form.description" rows="3" maxlength="10000" placeholder="Tambahkan konteks atau catatan singkat"></textarea></label>
+          <!-- Field task berada di kiri; pemilih Pages berada di kanan pada layar lebar. -->
+          <div class="todo-form-layout">
+            <div class="todo-form-fields">
+            <label class="todo-form-field todo-form-field-wide"><span>Judul task <b>*</b></span><input v-model="form.title" maxlength="200" required autofocus placeholder="Contoh: Siapkan materi presentasi" /></label>
+            <label class="todo-form-field todo-form-field-wide"><span>Deskripsi</span><textarea v-model="form.description" rows="3" maxlength="10000" placeholder="Tambahkan konteks atau catatan singkat"></textarea></label>
 
-          <label class="todo-form-field"><span>Status</span><select v-model="form.status"><option v-for="column in columns" :key="column.status" :value="column.status">{{ column.title }}</option></select></label>
-          <label class="todo-form-field"><span>Prioritas</span><select v-model="form.priority"><option v-for="priority in priorities" :key="priority.value" :value="priority.value">{{ priority.label }}</option></select></label>
+            <label class="todo-form-field"><span>Status</span><select v-model="form.status"><option v-for="column in columns" :key="column.status" :value="column.status">{{ column.title }}</option></select></label>
+            <label class="todo-form-field"><span>Prioritas</span><select v-model="form.priority"><option v-for="priority in priorities" :key="priority.value" :value="priority.value">{{ priority.label }}</option></select></label>
 
-          <label class="todo-form-field"><span>Tanggal mulai</span><input v-model="form.startAt" type="date" /></label>
-          <label class="todo-form-field"><span>Tenggat</span><input v-model="form.dueAt" type="date" /></label>
-          <label class="todo-form-field"><span>Task induk</span><select v-model="form.parentTodoID"><option value="">Tanpa induk</option><option v-for="parent in todos.filter((item) => !item.parent_todo_id && item.todo_id !== editingTodoId)" :key="parent.todo_id" :value="String(parent.todo_id)">{{ parent.title }}</option></select></label>
+            <label class="todo-form-field"><span>Tanggal mulai</span><input v-model="form.startAt" type="date" /></label>
+            <label class="todo-form-field"><span>Tenggat</span><input v-model="form.dueAt" type="date" /></label>
+            <label class="todo-form-field"><span>Task induk</span><select v-model="form.parentTodoID"><option value="">Tanpa induk</option><option v-for="parent in todos.filter((item) => !item.parent_todo_id && item.todo_id !== editingTodoId)" :key="parent.todo_id" :value="String(parent.todo_id)">{{ parent.title }}</option></select></label>
 
-          <label class="todo-form-field todo-form-field-wide"><span>Link URL publik</span><textarea v-model="form.linksText" rows="3" placeholder="Satu URL http/https per baris" @input="linksTouched = true"></textarea><small>Masukkan URL publik, satu alamat per baris.</small></label>
+            <label class="todo-form-field todo-form-field-wide"><span>Link URL publik</span><textarea v-model="form.linksText" rows="3" placeholder="Satu URL http/https per baris" @input="linksTouched = true"></textarea><small>Masukkan URL publik, satu alamat per baris.</small></label>
+            </div>
 
-          <fieldset class="todo-page-links-fieldset todo-form-field-wide">
-            <legend>Hubungkan Pages <small>(opsional)</small></legend>
-            <details class="todo-page-picker">
-              <summary>{{ pageSelectionLabel }}</summary>
-              <div class="todo-page-picker-options">
-                <input v-model="pageRelationSearch" class="todo-page-picker-search" type="search" placeholder="Cari Pages atau ID…" aria-label="Cari Pages untuk dihubungkan" />
-                <p v-if="pageOptions.length === 0" class="todo-page-links-empty">Belum ada Pages. Buat halaman terlebih dahulu di menu Pages.</p>
-                <p v-else-if="filteredPageOptions.length === 0" class="todo-page-links-empty">Pages tidak ditemukan.</p>
-                <label v-for="page in filteredPageOptions" :key="page.page_id" class="todo-page-link-option">
-                  <input v-model="form.pageIDs" type="checkbox" :value="page.page_id" @change="linksTouched = true" />
-                  <span><strong>{{ page.title }}</strong><small>/pages/{{ page.page_id }}</small></span>
-                </label>
-              </div>
-            </details>
-          </fieldset>
+            <fieldset class="todo-page-links-fieldset">
+              <legend>Hubungkan Pages <small>(opsional)</small></legend>
+              <details class="todo-page-picker">
+                <summary>{{ pageSelectionLabel }}</summary>
+                <div class="todo-page-picker-options">
+                  <input v-model="pageRelationSearch" class="todo-page-picker-search" type="search" placeholder="Cari Pages atau ID…" aria-label="Cari Pages untuk dihubungkan" />
+                  <p v-if="pageOptions.length === 0" class="todo-page-links-empty">Belum ada Pages. Buat halaman terlebih dahulu di menu Pages.</p>
+                  <p v-else-if="filteredPageOptions.length === 0" class="todo-page-links-empty">Pages tidak ditemukan.</p>
+                  <label v-for="page in filteredPageOptions" :key="page.page_id" class="todo-page-link-option">
+                    <input v-model="form.pageIDs" type="checkbox" :value="page.page_id" @change="linksTouched = true" />
+                    <span><strong>{{ page.title }}</strong><small>/pages/{{ page.page_id }}</small></span>
+                  </label>
+                </div>
+              </details>
+            </fieldset>
+          </div>
 
           <p v-if="errorMessage" class="todo-alert todo-alert-error todo-form-error" role="alert">{{ errorMessage }}</p>
           <footer class="todo-form-actions">

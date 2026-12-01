@@ -57,7 +57,8 @@
 .todo-due-date.is-overdue { color: #bd5850; font-weight: 650; }
 .todo-card-link { color: #5268ae; }
 .todo-card-link:hover { text-decoration: underline; }
-.todo-card-page-link { color: #707b91; }
+.todo-card-page-link { color: #5268ae; text-decoration: none; }
+.todo-card-page-link:hover { text-decoration: underline; }
 .todo-subtask-summary { display: grid; gap: 6px; margin-top: 11px; color: #7d8798; font-size: 8px; }
 .todo-subtask-progress { height: 4px; overflow: hidden; border-radius: 2px; background: #edf0f5; }
 .todo-subtask-progress > span { display: block; height: 100%; border-radius: inherit; background: #5a78c6; transition: width 180ms ease; }
@@ -78,12 +79,15 @@
 .todo-loading-spinner { width: 18px; height: 18px; border: 2px solid #dbe1ef; border-top-color: #526dbc; border-radius: 50%; animation: todo-spin .8s linear infinite; }
 @keyframes todo-spin { to { transform: rotate(360deg); } }
 .todo-dialog-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: rgba(15,25,44,.48); backdrop-filter: blur(3px); }
-.todo-dialog { width: min(100%, 620px); max-height: min(92vh, 820px); overflow-y: auto; padding: 25px; border: 1px solid rgba(255,255,255,.5); border-radius: 9px; background: #fff; box-shadow: 0 25px 80px rgba(13,24,45,.28); }
+.todo-dialog { width: min(100%, 880px); max-height: min(92vh, 820px); overflow-y: auto; padding: 25px; border: 1px solid rgba(255,255,255,.5); border-radius: 9px; background: #fff; box-shadow: 0 25px 80px rgba(13,24,45,.28); }
 .todo-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
 .todo-dialog-header .todo-eyebrow { margin-bottom: 6px; }
 .todo-dialog-header h2 { margin: 0; color: #23334f; font-size: 24px; font-weight: 620; letter-spacing: -.045em; }
 .todo-dialog-close { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 4px; background: #f2f4f8; color: #7c8799; cursor: pointer; font-size: 21px; line-height: 1; }
-.todo-form { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.todo-form { display: grid; gap: 15px; }
+/* Dua panel menjaga pilihan Pages tetap di samping field task. */
+.todo-form-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); align-items: start; gap: 20px; }
+.todo-form-fields { display: grid; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
 .todo-form-field { display: grid; align-content: start; gap: 7px; color: #5e6b82; font-size: 10px; font-weight: 650; }
 .todo-form-field-wide { grid-column: 1 / -1; }
 .todo-form-field b { color: #bd5c54; }
@@ -91,8 +95,8 @@
 .todo-form-field textarea { min-height: 78px; resize: vertical; line-height: 1.6; }
 .todo-form-field input:focus,.todo-form-field select:focus,.todo-form-field textarea:focus { border-color: #8396d1; outline: 2px solid rgba(112,134,204,.15); }
 .todo-form-field small { color: #969faf; font-size: 9px; font-weight: 450; }
-.todo-form-error { grid-column: 1 / -1; margin-bottom: 0; }
-.todo-form-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 9px; margin-top: 4px; padding-top: 14px; border-top: 1px solid #edf0f4; }
+.todo-form-error { margin-bottom: 0; }
+.todo-form-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 4px; padding-top: 14px; border-top: 1px solid #edf0f4; }
 
 @media (max-width: 900px) {
   .todo-board { grid-template-columns: repeat(4, minmax(225px, 1fr)); gap: 10px; }
@@ -108,12 +112,14 @@
   .todo-toolbar-meta { width: 100%; justify-content: space-between; }
   .todo-board { grid-template-columns: repeat(4, minmax(230px, 1fr)); margin-right: -15px; padding-right: 15px; }
   .todo-dialog { padding: 19px; }
-  .todo-form { grid-template-columns: 1fr; }
-  .todo-form-field-wide,.todo-form-error,.todo-form-actions { grid-column: 1; }
+  .todo-form-layout { grid-template-columns: minmax(0, 1fr); }
+  .todo-page-links-fieldset { grid-row: 1; }
+  .todo-form-fields { grid-template-columns: 1fr; }
+  .todo-form-field-wide { grid-column: 1; }
 }
 
 /* Pilihan Pages ditampilkan di dalam form task agar relasi dapat dikelola dari kedua sisi. */
-.todo-page-links-fieldset { display: grid; max-height: 190px; gap: 5px; overflow-y: auto; padding: 12px; border: 1px solid #e1e6ef; border-radius: 5px; }
+.todo-page-links-fieldset { display: grid; min-width: 0; max-height: 190px; gap: 5px; overflow-y: auto; padding: 12px; border: 1px solid #e1e6ef; border-radius: 5px; }
 .todo-page-links-fieldset legend { padding-inline: 5px; color: #5e6b82; font-size: 10px; font-weight: 680; }
 .todo-page-links-fieldset legend small { color: #98a1af; font-weight: 450; }
 .todo-page-link-option { display: flex; min-width: 0; align-items: center; gap: 9px; padding: 6px 4px; border-radius: 4px; cursor: pointer; }
@@ -127,7 +133,14 @@
 /* Page picker tetap ringkas dan menampilkan pilihan dalam panel gulir. */
 .todo-page-links-fieldset { position: relative; z-index: 4; max-height: none; overflow: visible; }
 .todo-page-picker { position: relative; }
+/* Ukuran pemilih Pages mengikuti input dan label lain pada form task. */
+.todo-page-picker > summary { display: flex; min-height: 38px; align-items: center; padding: 9px 10px; border: 1px solid #dfe4ed; border-radius: 4px; background: #fff; color: #33425b; cursor: pointer; font-size: 11px; font-weight: 450; list-style: none; }
+.todo-page-picker > summary::-webkit-details-marker { display: none; }
+.todo-page-picker > summary::after { margin-left: auto; color: #7c8799; content: '⌄'; }
+.todo-page-picker[open] > summary { border-color: #8396d1; }
 .todo-page-picker-options { position: absolute; z-index: 30; top: calc(100% + 5px); right: 0; left: 0; max-height: min(280px, 42vh); overflow-y: auto; padding: 6px; border: 1px solid #dfe4ed; border-radius: 5px; background: #fff; box-shadow: 0 12px 28px rgba(29,44,74,.16); }
 .todo-page-picker-options .todo-page-link-option { padding: 8px 6px; }
-.todo-page-picker-search { position: sticky; top: 0; z-index: 1; width: 100%; min-height: 34px; margin-bottom: 4px; padding: 7px 9px; border: 1px solid #e1e6ed; border-radius: 4px; background: #fff; color: #43516b; font-size: 9px; outline: none; }
+.todo-page-picker-search { position: sticky; top: 0; z-index: 1; width: 100%; min-height: 38px; margin-bottom: 4px; padding: 9px 10px; border: 1px solid #e1e6ed; border-radius: 4px; background: #fff; color: #43516b; font-size: 11px; outline: none; }
+.todo-page-picker-options .todo-page-link-option strong { font-size: 11px; }
+.todo-page-picker-options .todo-page-link-option small,.todo-page-picker-options .todo-page-links-empty { font-size: 10px; }
 .todo-page-picker-search:focus { border-color: #8798ce; box-shadow: 0 0 0 2px rgba(112,134,204,.12); }
