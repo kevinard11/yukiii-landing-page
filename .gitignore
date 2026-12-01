@@ -8,3 +8,7 @@ frontend/tmp/
 kubernetes/secret.local.env
 # Akses administrator K3s lokal tidak boleh ikut Git.
 kubernetes/kubeconfig.local.yaml
+
+# Konfigurasi privat koneksi antar VM.
+.env.vm
+kubernetes/config.vm.env

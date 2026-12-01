@@ -61,7 +61,6 @@ MINIO_BUCKET ?= kevinside
 MINIO_USE_SSL ?= false
 # Backend lokal mengakses port probe Wazuh yang dipublikasikan ke host.
 WAZUH_LOCAL_HEALTHCHECK_ADDRESS ?= 127.0.0.1:55000
-export MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY MINIO_BUCKET MINIO_USE_SSL
 
 # Menjalankan service development lokal tanpa container aplikasi.
 dev:
@@ -140,8 +139,8 @@ dev-app-logs:
 
 # Membangun lalu menjalankan backend lokal di background.
 backend-start:
-	@if [ -f .env ]; then set -a; . ./.env; set +a; fi; \
-	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" AUTH_COOKIE_NAME="$${AUTH_COOKIE_NAME:-kevinside_dev_session}" AUTH_COOKIE_SECURE="$${AUTH_COOKIE_SECURE:-}" AUTH_COOKIE_SAME_SITE="$${AUTH_COOKIE_SAME_SITE:-lax}" AUTH_ALLOWED_ORIGINS="$${AUTH_ALLOWED_ORIGINS:-}" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED=false WAZUH_HEALTHCHECK_ADDRESS="$(WAZUH_LOCAL_HEALTHCHECK_ADDRESS)" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
+	@if [ -f "$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env)" ]; then set -a; . ./$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env); set +a; fi; \
+	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" AUTH_COOKIE_NAME="$${AUTH_COOKIE_NAME:-kevinside_dev_session}" AUTH_COOKIE_SECURE="$${AUTH_COOKIE_SECURE:-}" AUTH_COOKIE_SAME_SITE="$${AUTH_COOKIE_SAME_SITE:-lax}" AUTH_ALLOWED_ORIGINS="$${AUTH_ALLOWED_ORIGINS:-}" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED="$${WAZUH_SYSLOG_ENABLED:-false}" WAZUH_HEALTHCHECK_ADDRESS="$${WAZUH_LOCAL_HEALTHCHECK_ADDRESS:-$(WAZUH_LOCAL_HEALTHCHECK_ADDRESS)}" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
 
 # Menghentikan backend lokal milik project ini.
 backend-stop:
@@ -217,6 +216,7 @@ k8s-apply: k8s-check
 	$(KUBECTL_K8S) apply -k kubernetes/migration
 	$(KUBECTL_K8S) -n kevinside wait --for=condition=complete job/kevinside-migrate --timeout=180s
 	$(KUBECTL_K8S) apply -k $(K8S_OVERLAY)
+	@if [ -f kubernetes/config.vm.env ]; then $(KUBECTL_K8S) -n kevinside create configmap kevinside-config --from-env-file=kubernetes/config.vm.env --dry-run=client -o yaml | $(KUBECTL_K8S) apply -f -; fi
 	$(KUBECTL_K8S) -n kevinside rollout status deployment/backend --timeout=240s
 	$(KUBECTL_K8S) -n kevinside rollout status deployment/frontend --timeout=240s
 
@@ -283,3 +283,14 @@ k8s-two-node-up:
 # Sama seperti mode lokal, deploy berjalan di background dan membuka port 5174.
 k8s-two-node:
 	@K8S_OVERLAY=kubernetes/overlays/local-two-node K8S_NODE_NAMES="$${K8S_VM_NAME:-kevinside-k3s} $${K8S_WORKER_NAME:-kevinside-k3s-worker}" $(MAKE) k8s-local
+
+# Menyiapkan konfigurasi lokal VM tanpa menyimpan credential di Git.
+.PHONY: configure-vm-services dev-vm up-vm
+configure-vm-services:
+	python3 scripts/configure-vm-services.py
+
+dev-vm:
+	$(MAKE) dev VM_ENV_FILE=.env.vm
+
+up-vm:
+	COMPOSE_ENV_FILES=.env.vm $(MAKE) up
