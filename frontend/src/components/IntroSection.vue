@@ -3,11 +3,9 @@
   <section class="intro-section content-width">
     <div class="section-label"><span>01</span> RUANG PERSONAL</div>
     <div class="intro-grid">
-      <h2>Mulai dari diri Anda.<br /><em>Lalu tumbuh bersama.</em></h2>
+      <h2>Halo, saya Kevin.<br /><em>Senang membangun solusi.</em></h2>
       <p>
-        KevInside membantu Anda merapikan pekerjaan dan menyimpan hal-hal yang ingin
-        diingat. Satu tempat yang terasa sederhana, personal, dan siap berkembang
-        mengikuti cara Anda bekerja.
+        Saya memiliki pengalaman membangun backend dan integrasi sistem dengan Java, serta mengembangkan proyek menggunakan Python dan Go. Saya juga mempelajari frontend, infrastruktur, dan keamanan.
       </p>
     </div>
   </section>

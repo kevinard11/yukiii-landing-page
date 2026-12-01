@@ -14,7 +14,7 @@ const features = [
         <div class="section-label"><span>04</span> FEATURE</div>
         <h2>Hal sederhana. Kemungkinan luas.</h2>
       </div>
-      <p class="features-heading-note">Ruang yang bisa mengikuti banyak cara Anda menjalani hari.</p>
+      <RouterLink class="section-link" to="/try-features">Coba simulasi fitur →</RouterLink>
     </div>
     <div class="feature-list">
       <article v-for="feature in features" :key="feature.number" class="feature-item">

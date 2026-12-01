@@ -152,8 +152,7 @@ async function logout() {
           </div>
           <div class="authenticated-footer-support">
             <span>SUPPORT</span>
-            <!-- Alamat support mengikuti footer landing page dan dapat diganti saat alamat resmi tersedia. -->
-            <a href="mailto:support@kevinside.local">Hubungi support</a>
+            <a href="mailto:kevinard710@gmail.com">Hubungi support</a>
             <a href="#top" @click.prevent="scrollToTop">Kembali ke atas ↑</a>
           </div>
         </div>

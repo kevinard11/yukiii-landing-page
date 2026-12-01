@@ -33,10 +33,12 @@ import { nextSteps, projects } from "../data/projectsContent.js";
           <div class="project-detail-meta"><span>{{ project.category }}</span><span class="project-status">{{ project.status }}</span></div>
           <h2>{{ project.title }}</h2>
           <p>{{ project.description }}</p>
+          <div class="project-contribution"><span>HASIL</span><b>{{ project.result }}</b></div>
           <div class="project-contribution"><span>PERAN</span><b>{{ project.contribution }}</b></div>
           <div class="project-tech-list" aria-label="Teknologi project">
             <span v-for="technology in project.technologies" :key="technology">{{ technology }}</span>
           </div>
+          <a class="section-link" :href="project.githubUrl" target="_blank" rel="noopener noreferrer">Lihat project ↗</a>
         </div>
       </article>
     </section>

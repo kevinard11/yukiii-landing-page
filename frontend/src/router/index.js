@@ -5,6 +5,7 @@ import ProfilePage from "../pages/ProfilePage.vue";
 import ProjectsPage from "../pages/ProjectsPage.vue";
 import PortfolioPage from "../pages/PortfolioPage.vue";
 import FeaturesPage from "../pages/FeaturesPage.vue";
+import TryFeaturesPage from "../pages/TryFeaturesPage.vue";
 import LoginPage from "../pages/LoginPage.vue";
 import SignupPage from "../pages/SignupPage.vue";
 import DashboardPage from "../pages/DashboardPage.vue";
@@ -52,6 +53,7 @@ const routes = [
     component: FeaturesPage,
     meta: { title: "Feature — KevInside" },
   },
+  { path: "/try-features", name: "try-features", component: TryFeaturesPage, meta: { title: "Coba Fitur — KevInside" } },
   { path: "/login", name: "login", component: LoginPage, meta: { title: "Login — KevInside" } },
   { path: "/signup", name: "signup", component: SignupPage, meta: { title: "Buat akun — KevInside" } },
   {
