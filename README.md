@@ -249,6 +249,8 @@ make build    # build image tanpa menjalankan container
 make restart  # restart container
 ```
 
+`make down` juga menghentikan pgAdmin pada profile development, tetapi mempertahankan volume PostgreSQL agar data tetap ada. `make clean` menghapus volume database. Perintah Docker Compose tidak menghentikan Pod Kubernetes; gunakan `make k8s-stop` dengan context yang sesuai untuk itu.
+
 Tanpa Make, gunakan `docker compose up --build -d` untuk mulai dan `docker compose down` untuk berhenti.
 
 ## Development lokal tanpa Docker

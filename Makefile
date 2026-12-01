@@ -28,7 +28,7 @@ wazuh-network:
 
 # Menghentikan dan menghapus container stack Compose.
 down:
-	docker compose down
+	docker compose $(COMPOSE_ENV_ARGS) --profile dev down
 
 # Alias untuk menghentikan stack Compose.
 stop: down
@@ -55,7 +55,7 @@ restart:
 
 # Menghapus container, image lokal, volume, dan orphan stack Compose.
 clean:
-	docker compose down --rmi local --volumes --remove-orphans
+	docker compose $(COMPOSE_ENV_ARGS) --profile dev down --rmi local --volumes --remove-orphans
 
 # Local development without Docker. Services run in the background.
 JWT_SECRET ?= kevinside-local-dev-jwt-secret-change-before-production
