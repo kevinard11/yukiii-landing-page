@@ -2,6 +2,9 @@ package logging
 
 import (
 	"context"
+	"crypto/subtle"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,20 +19,22 @@ const defaultBufferSize = 50
 
 // Config mendefinisikan komponen pencatatan aktivitas dan pengiriman log.
 type Config struct {
-	ApplicationName string
-	Hostname        string
-	TrustedProxies  string
-	BufferSize      int
+	ApplicationName  string
+	Hostname         string
+	TrustedProxies   string
+	GatewayTokenFile string
+	BufferSize       int
 }
 
 // RequestLogger mendefinisikan komponen pencatatan aktivitas dan pengiriman log.
 type RequestLogger struct {
-	application string
-	hostname    string
-	processID   string
-	trusted     []netip.Prefix
-	buffer      *MemoryBuffer
-	sink        LogSink
+	application  string
+	hostname     string
+	processID    string
+	trusted      []netip.Prefix
+	gatewayToken string
+	buffer       *MemoryBuffer
+	sink         LogSink
 }
 
 // NewRequestLogger membuat request logger dan menyiapkan dependency yang dibutuhkan.
@@ -37,6 +42,18 @@ func NewRequestLogger(config Config, output io.Writer, additionalSinks ...LogSin
 	trusted, err := parseTrustedProxies(config.TrustedProxies)
 	if err != nil {
 		return nil, err
+	}
+	// Baca token sekali saat startup. Token disimpan di file privat, bukan pada header log.
+	gatewayToken := ""
+	if config.GatewayTokenFile != "" {
+		rawToken, err := os.ReadFile(config.GatewayTokenFile)
+		if err != nil {
+			return nil, fmt.Errorf("baca token gateway: %w", err)
+		}
+		gatewayToken = strings.TrimSpace(string(rawToken))
+		if decoded, err := hex.DecodeString(gatewayToken); err != nil || len(decoded) != 32 {
+			return nil, errors.New("token gateway audit harus 32 byte dalam format hex")
+		}
 	}
 	if config.ApplicationName == "" {
 		config.ApplicationName = "kevinside-api"
@@ -58,12 +75,13 @@ func NewRequestLogger(config Config, output io.Writer, additionalSinks ...LogSin
 	}
 	sinks = append(sinks, additionalSinks...)
 	return &RequestLogger{
-		application: safeSyslogToken(config.ApplicationName),
-		hostname:    safeSyslogToken(config.Hostname),
-		processID:   strconv.Itoa(os.Getpid()),
-		trusted:     trusted,
-		buffer:      buffer,
-		sink:        newMultiSink(sinks...),
+		application:  safeSyslogToken(config.ApplicationName),
+		hostname:     safeSyslogToken(config.Hostname),
+		processID:    strconv.Itoa(os.Getpid()),
+		trusted:      trusted,
+		gatewayToken: gatewayToken,
+		buffer:       buffer,
+		sink:         newMultiSink(sinks...),
 	}, nil
 }
 
@@ -122,7 +140,19 @@ func isSwaggerAssetRequest(requestPath string) bool {
 
 // clientIP Menentukan IP client dengan memperhatikan proxy yang dipercaya.
 func (l *RequestLogger) clientIP(request *http.Request) string {
-	return resolveClientIP(request.RemoteAddr, request.Header, l.trusted)
+	if l.gatewayToken == "" {
+		return resolveClientIP(request.RemoteAddr, request.Header, l.trusted)
+	}
+	// Dalam mode gateway, header IP hanya dipercaya jika Nginx menyertakan token privat.
+	tokens := request.Header.Values("X-Kevinside-Gateway-Token")
+	addresses := request.Header.Values("X-Kevinside-Client-IP")
+	if len(tokens) == 1 && len(addresses) == 1 &&
+		subtle.ConstantTimeCompare([]byte(tokens[0]), []byte(l.gatewayToken)) == 1 {
+		if address, err := netip.ParseAddr(addresses[0]); err == nil {
+			return address.Unmap().String()
+		}
+	}
+	return resolveClientIP(request.RemoteAddr, request.Header, nil)
 }
 
 // ClientIP exposes the trusted-proxy-aware client IP resolver to other middleware.

@@ -16,7 +16,13 @@ vm_ip=$(multipass info "$vm_name" --format json | python3 -c 'import json,sys; i
 # Simpan kubeconfig admin di file lokal terpisah, tanpa menimpa konfigurasi default kubectl.
 tmp_config=$(mktemp "${TMPDIR:-/tmp}/kevinside-kubeconfig.XXXXXX")
 tmp_images=$(mktemp "${TMPDIR:-/tmp}/kevinside-images.XXXXXX")
-trap 'rm -f "$tmp_config" "$tmp_images"' EXIT HUP INT TERM
+edge_overlay=
+cleanup() {
+  rm -f "$tmp_config" "$tmp_images"
+  if [ -n "$edge_overlay" ]; then rm -rf "$edge_overlay"; fi
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 multipass exec "$vm_name" -- sudo cat /etc/rancher/k3s/k3s.yaml > "$tmp_config"
 [ -s "$tmp_config" ] || { echo "Kubeconfig K3s kosong." >&2; exit 1; }
 sed "s|https://127.0.0.1:6443|https://$vm_ip:6443|" "$tmp_config" > "$config_path"
@@ -42,6 +48,19 @@ if [ ! -f "$secret_path" ]; then
   echo "Credential lokal dibuat di $secret_path."
 fi
 
+# Buat overlay runtime tanpa menyimpan perubahan IP dan CA ke source code.
+if [ "${EDGE_VM:-0}" = 1 ]; then
+  terraform_dir=${TERRAFORM_DIR:-../yukiii-terraform}
+  nginx_dir=${NGINX_DIR:-../yukiii-nginx}
+  sh "$nginx_dir/scripts/certificates.sh"
+  make -C "$terraform_dir" edge-start
+  edge_ip=$(sh "$terraform_dir/scripts/vm-ip.sh" "${EDGE_VM_NAME:-yukiii-nginx}")
+  wazuh_ip=$(sh "$terraform_dir/scripts/vm-ip.sh" "${WAZUH_VM_NAME:-yukiii-wazuh}")
+  edge_overlay=$(mktemp -d kubernetes/overlays/.edge.XXXXXX)
+  python3 scripts/k8s-edge-overlay.py "$edge_overlay" "$nginx_dir/runtime/pki/ca.crt" "$nginx_dir/runtime/audit-proxy.token" "$edge_ip" "$wazuh_ip"
+  overlay=$edge_overlay
+fi
+
 # Image Mac diimpor ke containerd K3s; arsip sementara dihapus setelah selesai.
 make k8s-images
 docker save kevinside-backend:local kevinside-frontend:local -o "$tmp_images"
@@ -59,4 +78,9 @@ kubectl --context "$context" -n kevinside rollout restart deployment/backend dep
 kubectl --context "$context" -n kevinside rollout status deployment/backend --timeout=240s
 kubectl --context "$context" -n kevinside rollout status deployment/frontend --timeout=240s
 kubectl --context "$context" -n kevinside get pods,svc,pvc
+if [ "${EDGE_VM:-0}" = 1 ]; then
+  NGINX_DIR=$(cd "$nginx_dir" && pwd)
+  export NGINX_DIR
+  make -C "$terraform_dir" edge-configure VM_NAME="$vm_name" WORKER_NAME="${K8S_WORKER_NAME:-kevinside-k3s-worker}"
+fi
 printf '\nAkses frontend: KUBECONFIG="%s" make k8s-forward KUBE_CONTEXT="%s"\n' "$config_path" "$context"

@@ -12,3 +12,5 @@ kubernetes/kubeconfig.local.yaml
 # Konfigurasi privat koneksi antar VM.
 .env.vm
 kubernetes/config.vm.env
+
+/kubernetes/overlays/.edge.*/
