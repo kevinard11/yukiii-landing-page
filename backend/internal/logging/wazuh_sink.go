@@ -23,6 +23,7 @@ const (
 type WazuhSinkConfig struct {
 	SyslogAddress string
 	ProbeAddress  string
+	Probe         func(context.Context) error
 	QueuePath     string
 	RetryInterval time.Duration
 	MaxQueueBytes int64
@@ -34,6 +35,7 @@ type WazuhSinkConfig struct {
 type WazuhSink struct {
 	syslogAddress string
 	probeAddress  string
+	probe         func(context.Context) error
 	queuePath     string
 	retryInterval time.Duration
 	maxQueueBytes int64
@@ -49,8 +51,10 @@ func NewWazuhSink(config WazuhSinkConfig) (*WazuhSink, error) {
 	if _, _, err := net.SplitHostPort(config.SyslogAddress); err != nil {
 		return nil, fmt.Errorf("alamat syslog Wazuh tidak valid: %w", err)
 	}
-	if _, _, err := net.SplitHostPort(config.ProbeAddress); err != nil {
-		return nil, fmt.Errorf("alamat pemeriksaan Wazuh tidak valid: %w", err)
+	if config.Probe == nil {
+		if _, _, err := net.SplitHostPort(config.ProbeAddress); err != nil {
+			return nil, fmt.Errorf("alamat pemeriksaan Wazuh tidak valid: %w", err)
+		}
 	}
 	if strings.TrimSpace(config.QueuePath) == "" {
 		return nil, errors.New("path antrean syslog Wazuh wajib diisi")
@@ -79,6 +83,7 @@ func NewWazuhSink(config WazuhSinkConfig) (*WazuhSink, error) {
 	sink := &WazuhSink{
 		syslogAddress: config.SyslogAddress,
 		probeAddress:  config.ProbeAddress,
+		probe:         config.Probe,
 		queuePath:     config.QueuePath,
 		retryInterval: config.RetryInterval,
 		maxQueueBytes: config.MaxQueueBytes,
@@ -173,11 +178,21 @@ func (s *WazuhSink) forwardLoop() {
 
 // flushPending mengirim pending untuk pencatatan dan pengiriman log.
 func (s *WazuhSink) flushPending() {
-	probe, err := net.DialTimeout("tcp", s.probeAddress, wazuhProbeTimeout)
-	if err != nil {
-		return
+	// Pertahankan antrean saat probe Wazuh gagal.
+	if s.probe != nil {
+		ctx, cancel := context.WithTimeout(s.ctx, wazuhProbeTimeout)
+		err := s.probe(ctx)
+		cancel()
+		if err != nil {
+			return
+		}
+	} else {
+		probe, err := net.DialTimeout("tcp", s.probeAddress, wazuhProbeTimeout)
+		if err != nil {
+			return
+		}
+		_ = probe.Close()
 	}
-	_ = probe.Close()
 
 	s.mu.Lock()
 	pending, err := os.ReadFile(s.queuePath)

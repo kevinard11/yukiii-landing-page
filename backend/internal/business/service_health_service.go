@@ -2,7 +2,10 @@ package business
 
 import (
 	"context"
+	"fmt"
 	"net"
+	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -72,5 +75,32 @@ func TCPHealthCheck(address string) HealthCheckFunc {
 			return err
 		}
 		return connection.Close()
+	}
+}
+
+// HTTPSHealthCheck memeriksa dashboard melalui proxy dengan verifikasi sertifikat.
+func HTTPSHealthCheck(endpoint string) HealthCheckFunc {
+	client := &http.Client{
+		// Redirect dashboard ke login berarti origin sudah merespons.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	return func(ctx context.Context) error {
+		target, err := url.Parse(endpoint)
+		if err != nil || target.Scheme != "https" || target.Host == "" {
+			return fmt.Errorf("URL pemeriksaan Wazuh harus memakai HTTPS")
+		}
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+		if err != nil {
+			return err
+		}
+		response, err := client.Do(request)
+		if err != nil {
+			return err
+		}
+		defer response.Body.Close()
+		if response.StatusCode >= 200 && response.StatusCode < 400 {
+			return nil
+		}
+		return fmt.Errorf("dashboard Wazuh merespons dengan HTTP %d", response.StatusCode)
 	}
 }

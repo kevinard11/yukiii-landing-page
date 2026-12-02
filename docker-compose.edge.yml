@@ -1,0 +1,43 @@
+# Mode make up: backend keluar melalui alias HTTPS Nginx.
+services:
+  backend:
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    networks:
+      default:
+      wazuh-logs:
+      edge:
+    environment:
+      AUTH_COOKIE_SECURE: "true"
+      AUTH_ALLOWED_ORIGINS: https://yukiii-kevinside.com
+      PASSWORD_RESET_URL: https://yukiii-kevinside.com/reset-password
+      MINIO_ENDPOINT: yukiii-minio.com:443
+      MINIO_PUBLIC_ENDPOINT: yukiii-minio.com:443
+      MINIO_USE_SSL: "true"
+      WAZUH_HEALTHCHECK_URL: https://yukiii-wazuh.com/
+      SSL_CERT_DIR: /edge-ca
+      AUDIT_PROXY_TOKEN_FILE: /edge-audit/token
+    # Go dapat memerlukan waktu untuk compile pada startup pertama.
+    healthcheck:
+      test: ["CMD", "nc", "-z", "-w", "2", "127.0.0.1", "8080"]
+      interval: 3s
+      timeout: 3s
+      start_period: 120s
+      retries: 10
+    volumes:
+      - ${EDGE_AUDIT_TOKEN_FILE:?Tentukan token audit Nginx}:/edge-audit/token:ro
+      - ${EDGE_CA_FILE:?Tentukan sertifikat CA Nginx}:/edge-ca/ca.crt:ro
+  frontend:
+    ports: !override
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      default:
+      edge:
+        aliases: [kevinside-frontend]
+networks:
+  edge:
+    external: true
+    name: yukiii-edge

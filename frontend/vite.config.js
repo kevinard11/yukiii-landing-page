@@ -26,12 +26,32 @@ const backendApiPaths = [
   '/reset-password',
 ]
 
+// /login dan /signup juga merupakan URL halaman Vue. Arahkan navigasi
+// browser ke HTML dan tetap teruskan request API, termasuk POST, ke Go.
+function bypassAuthNavigation(req) {
+  const path = req.url?.split('?', 1)[0]
+  if (
+    (req.method === 'GET' || req.method === 'HEAD') &&
+    (path === '/login' || path === '/signup') &&
+    req.headers.accept?.includes('text/html')
+  ) {
+    return '/index.html'
+  }
+}
+
+const authPagePaths = new Set(['/login', '/signup'])
+
 export default defineConfig({
   plugins: [vue()],
   server: {
     host: '0.0.0.0',
     port: 5173,
+    // Domain HTTPS diteruskan oleh reverse proxy.
+    allowedHosts: ['yukiii-kevinside.com'],
     // Susun proxy dari daftar prefix supaya API service baru dapat ditambahkan di satu tempat.
-    proxy: Object.fromEntries(backendApiPaths.map((path) => [path, backendTarget])),
+    proxy: Object.fromEntries(backendApiPaths.map((path) => [
+      path,
+      authPagePaths.has(path) ? { target: backendTarget, bypass: bypassAuthNavigation } : backendTarget,
+    ])),
   },
 })

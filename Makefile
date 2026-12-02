@@ -1,6 +1,13 @@
 .PHONY: up down stop build rebuild logs ps restart clean wazuh-network dev dev-backend dev-frontend dev-postgres dev-postgres-start dev-postgres-ensure dev-postgres-stop dev-postgres-reload dev-postgres-logs dev-pgadmin dev-pgadmin-stop dev-pgadmin-logs dev-stop dev-logs dev-app-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs api-docs git-status git-push git-commit-push
 
 APP_ENV ?= development
+NGINX_DIR ?= ../yukiii-nginx
+TERRAFORM_DIR ?= ../yukiii-terraform
+export EDGE_AUDIT_TOKEN_FILE := $(abspath $(NGINX_DIR)/runtime/audit-proxy.token)
+export EDGE_CA_FILE := $(abspath $(NGINX_DIR)/runtime/pki/ca.crt)
+# Semua target utama memakai gateway Nginx secara otomatis.
+APP_COMPOSE = docker compose $(COMPOSE_ENV_ARGS) -f docker-compose.yml -f docker-compose.edge.yml
+
 COMPOSE_ENV_FILE ?= .env
 COMPOSE_ENV_ARGS := $(if $(wildcard $(COMPOSE_ENV_FILE)),--env-file "$(COMPOSE_ENV_FILE)",)
 LOG_NETWORK_NAME ?= $(shell sed -n 's/^LOG_NETWORK_NAME=//p' .env 2>/dev/null | tail -1)
@@ -10,12 +17,13 @@ LOG_NETWORK_SUBNET := $(if $(strip $(LOG_NETWORK_SUBNET)),$(LOG_NETWORK_SUBNET),
 
 # Docker commands return to the prompt; use logs to follow output.
 up: wazuh-network
+	$(MAKE) -C "$(NGINX_DIR)" local-up APP_MODE=compose
 	docker compose $(COMPOSE_ENV_ARGS) up --build -d --force-recreate postgres
 	$(MAKE) dev-postgres-ensure COMPOSE_ENV_FILE="$(COMPOSE_ENV_FILE)"
 	@if [ "$(APP_ENV)" = "production" ]; then \
-		docker compose $(COMPOSE_ENV_ARGS) up --build -d backend frontend; \
+		$(APP_COMPOSE) up --build -d backend frontend; \
 	else \
-		docker compose $(COMPOSE_ENV_ARGS) --profile dev up --build -d backend frontend pgadmin; \
+		$(APP_COMPOSE) --profile dev up --build -d backend frontend pgadmin; \
 	fi
 
 # The external network remains available when the separate Wazuh stack is stopped.
@@ -66,6 +74,7 @@ WAZUH_LOCAL_HEALTHCHECK_ADDRESS ?= 127.0.0.1:55000
 
 # Menjalankan service development lokal tanpa container aplikasi.
 dev:
+	$(MAKE) -C "$(NGINX_DIR)" local-up APP_MODE=dev
 	$(MAKE) dev-postgres-start
 	$(MAKE) dev-pgadmin
 	$(MAKE) backend-start
@@ -142,6 +151,10 @@ dev-app-logs:
 # Membangun lalu menjalankan backend lokal di background.
 backend-start:
 	@if [ -f "$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env)" ]; then set -a; . ./$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env); set +a; fi; \
+	export MINIO_ENDPOINT=yukiii-minio.com:443 MINIO_PUBLIC_ENDPOINT=yukiii-minio.com:443 MINIO_USE_SSL=true; \
+	export AUTH_COOKIE_SECURE=true AUTH_ALLOWED_ORIGINS=https://yukiii-kevinside.com PASSWORD_RESET_URL=https://yukiii-kevinside.com/reset-password; \
+	export WAZUH_HEALTHCHECK_URL=https://yukiii-wazuh.com/ WAZUH_SYSLOG_ADDRESS=127.0.0.1:514 WAZUH_SYSLOG_ENABLED=true; \
+	if [ -s "$(EDGE_AUDIT_TOKEN_FILE)" ]; then export AUDIT_PROXY_TOKEN_FILE="$(EDGE_AUDIT_TOKEN_FILE)"; fi; \
 	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" AUTH_COOKIE_NAME="$${AUTH_COOKIE_NAME:-kevinside_dev_session}" AUTH_COOKIE_SECURE="$${AUTH_COOKIE_SECURE:-}" AUTH_COOKIE_SAME_SITE="$${AUTH_COOKIE_SAME_SITE:-lax}" AUTH_ALLOWED_ORIGINS="$${AUTH_ALLOWED_ORIGINS:-}" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED="$${WAZUH_SYSLOG_ENABLED:-false}" WAZUH_HEALTHCHECK_ADDRESS="$${WAZUH_LOCAL_HEALTHCHECK_ADDRESS:-$(WAZUH_LOCAL_HEALTHCHECK_ADDRESS)}" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
 
 # Menghentikan backend lokal milik project ini.
@@ -204,7 +217,7 @@ k8s-check:
 # Image dibangun di Docker saat ini; impor ke containerd K3s dilakukan terpisah.
 k8s-images:
 	docker build -t kevinside-backend:local ./backend
-	docker build -t kevinside-frontend:local ./frontend
+	docker build --target k3s -t kevinside-frontend:local ./frontend
 
 # Database dan migrasi disiapkan sebelum aplikasi. Secret dibuat melalui README.
 k8s-apply: k8s-check
@@ -218,7 +231,7 @@ k8s-apply: k8s-check
 	$(KUBECTL_K8S) apply -k kubernetes/migration
 	$(KUBECTL_K8S) -n kevinside wait --for=condition=complete job/kevinside-migrate --timeout=180s
 	$(KUBECTL_K8S) apply -k $(K8S_OVERLAY)
-	@if [ -f kubernetes/config.vm.env ]; then $(KUBECTL_K8S) -n kevinside create configmap kevinside-config --from-env-file=kubernetes/config.vm.env --dry-run=client -o yaml | $(KUBECTL_K8S) apply -f -; fi
+	@if [ "$${EDGE_VM:-0}" != 1 ] && [ -f kubernetes/config.vm.env ]; then $(KUBECTL_K8S) -n kevinside create configmap kevinside-config --from-env-file=kubernetes/config.vm.env --dry-run=client -o yaml | $(KUBECTL_K8S) apply -f -; fi
 	$(KUBECTL_K8S) -n kevinside rollout status deployment/backend --timeout=240s
 	$(KUBECTL_K8S) -n kevinside rollout status deployment/frontend --timeout=240s
 
@@ -258,7 +271,11 @@ k8s-local:
 	nohup sh scripts/k8s-local-background.sh >backend/tmp/k8s-local.log 2>&1 </dev/null & \
 	echo $$! > "$$pid_file"; \
 	echo 'Deployment berjalan di background. Pantau dengan make k8s-local-logs.'; \
-	echo 'Setelah siap, buka http://localhost:5174.'
+	if [ "$${EDGE_VM:-0}" = 1 ]; then \
+		echo 'Setelah gateway siap, buka https://yukiii-kevinside.com.'; \
+	else \
+		echo 'Setelah siap, buka http://localhost:5174.'; \
+	fi
 
 # Melihat log deployment dan port-forward; Ctrl+C hanya menghentikan tampilan log.
 k8s-local-logs:
@@ -279,12 +296,26 @@ k8s-local-stop:
 
 # Pilih overlay dua node dan import image ke server serta worker Multipass.
 .PHONY: k8s-two-node k8s-two-nodes k8s-two-node-up
-k8s-two-node-up:
-	K8S_OVERLAY=kubernetes/overlays/local-two-node K8S_NODE_NAMES="$${K8S_VM_NAME:-kevinside-k3s} $${K8S_WORKER_NAME:-kevinside-k3s-worker}" sh scripts/k8s-local-up.sh
+k8s-two-node-up: k8s-two-node-hosts
+	EDGE_VM=1 K8S_OVERLAY=kubernetes/overlays/local-two-node K8S_NODE_NAMES="$${K8S_VM_NAME:-kevinside-k3s} $${K8S_WORKER_NAME:-kevinside-k3s-worker}" sh scripts/k8s-local-up.sh
 
-# Sama seperti mode lokal, deploy berjalan di background dan membuka port 5174.
-k8s-two-node:
-	@K8S_OVERLAY=kubernetes/overlays/local-two-node K8S_NODE_NAMES="$${K8S_VM_NAME:-kevinside-k3s} $${K8S_WORKER_NAME:-kevinside-k3s-worker}" $(MAKE) k8s-local
+# Siapkan domain di terminal sebelum proses latar agar sudo dapat meminta izin.
+.PHONY: k8s-two-node-hosts
+k8s-two-node-hosts:
+	$(MAKE) -C "$(TERRAFORM_DIR)" k8s-vm-start \
+		VM_NAME="$${K8S_VM_NAME:-kevinside-k3s}" WORKER_NAME="$${K8S_WORKER_NAME:-kevinside-k3s-worker}"
+	@set -e; \
+	vm="$${EDGE_VM_NAME:-yukiii-nginx}"; \
+	multipass start "$$vm"; \
+	ip=$$(sh "$(TERRAFORM_DIR)/scripts/vm-ip.sh" "$$vm"); \
+	hosts_script="$(NGINX_DIR)/scripts/hosts.sh"; \
+	if ! sh "$$hosts_script" --check "$$ip"; then \
+		echo "Arahkan domain ke VM proxy $$ip. Masukkan password admin Mac jika diminta."; \
+		sudo sh "$$hosts_script" "$$ip"; \
+	fi
+
+k8s-two-node: k8s-two-node-hosts
+	@EDGE_VM=1 K8S_OVERLAY=kubernetes/overlays/local-two-node K8S_NODE_NAMES="$${K8S_VM_NAME:-kevinside-k3s} $${K8S_WORKER_NAME:-kevinside-k3s-worker}" $(MAKE) k8s-local
 
 # Alias bentuk jamak agar command dua node mudah diingat.
 k8s-two-nodes: k8s-two-node

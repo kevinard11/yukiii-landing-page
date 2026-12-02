@@ -10,7 +10,7 @@ spec:
     - port: 5173
       targetPort: 5173
 ---
-# Frontend memakai image Vite yang sama dengan Compose untuk latihan lokal.
+# Frontend memakai aset hasil build yang sama di semua replika.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

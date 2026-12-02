@@ -80,7 +80,7 @@ func main() {
 			}
 			return albumObjectStore.CheckBucket(ctx)
 		},
-		"wazuh": business.TCPHealthCheck(wazuhHealthcheckAddress()),
+		"wazuh": wazuhHealthCheck(),
 	})
 	serviceHealthHandler := api.NewServiceHealthHandler(serviceHealth)
 	userService := business.NewUserService(userRepository)
@@ -228,9 +228,10 @@ func main() {
 		defer closer.Close()
 	}
 	requestLogger, err := logging.NewRequestLogger(logging.Config{
-		ApplicationName: "kevinside-api",
-		TrustedProxies:  os.Getenv("TRUSTED_PROXIES"),
-		BufferSize:      50,
+		ApplicationName:  "kevinside-api",
+		TrustedProxies:   os.Getenv("TRUSTED_PROXIES"),
+		GatewayTokenFile: os.Getenv("AUDIT_PROXY_TOKEN_FILE"),
+		BufferSize:       50,
 	}, os.Stdout, wazuhSink)
 	if err != nil {
 		log.Fatalf("Konfigurasi request logger tidak valid: %v", err)
@@ -249,13 +250,16 @@ func main() {
 	}
 }
 
-// wazuhHealthcheckAddress memakai alamat yang sama dengan probe health sink Wazuh.
-func wazuhHealthcheckAddress() string {
+// wazuhHealthCheck memilih probe HTTPS ketika Nginx digunakan.
+func wazuhHealthCheck() business.HealthCheckFunc {
+	if endpoint := strings.TrimSpace(os.Getenv("WAZUH_HEALTHCHECK_URL")); endpoint != "" {
+		return business.HTTPSHealthCheck(endpoint)
+	}
 	address := strings.TrimSpace(os.Getenv("WAZUH_HEALTHCHECK_ADDRESS"))
 	if address == "" {
-		return "wazuh-syslog:55000"
+		address = "wazuh-syslog:55000"
 	}
-	return address
+	return business.TCPHealthCheck(address)
 }
 
 // wazuhLogSink Menggabungkan log lokal dengan sink Wazuh yang meneruskan log secara asynchronous.
@@ -279,13 +283,9 @@ func wazuhLogSink() logging.LogSink {
 	if syslogAddress == "" {
 		syslogAddress = "wazuh-syslog:514"
 	}
-	probeAddress := strings.TrimSpace(os.Getenv("WAZUH_HEALTHCHECK_ADDRESS"))
-	if probeAddress == "" {
-		probeAddress = "wazuh-syslog:55000"
-	}
 	sink, err := logging.NewWazuhSink(logging.WazuhSinkConfig{
 		SyslogAddress: syslogAddress,
-		ProbeAddress:  probeAddress,
+		Probe:         wazuhHealthCheck(),
 		QueuePath:     queuePath,
 	})
 	if err != nil {
