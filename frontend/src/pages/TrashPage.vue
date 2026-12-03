@@ -1,4 +1,5 @@
 <script setup>
+import { can } from "../stores/permissions.js";
 // TrashPage menampilkan To-Do dan Pages terhapus serta memberi aksi pemulihan.
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
@@ -146,7 +147,7 @@ onMounted(loadTrash);
               <p>{{ todo.parent_todo_id ? `Subtask dari #${todo.parent_todo_id}` : "Task utama" }} · {{ todo.status.replaceAll("_", " ") }} · Dihapus {{ formatDate(todo.deleted_at) }}</p>
             </div>
           </div>
-          <button
+          <button v-if="can('trash', 'restore')"
             class="trash-restore-button"
             type="button"
             :disabled="restoringTodoID === todo.todo_id || (todo.parent_todo_id && deletedTodoIDs.has(todo.parent_todo_id))"
@@ -172,7 +173,7 @@ onMounted(loadTrash);
             <span class="trash-item-id">#{{ page.page_id }}</span>
             <div class="trash-item-copy"><strong>{{ page.title }}</strong><p>Dihapus {{ formatDate(page.deleted_at) }}</p></div>
           </div>
-          <button class="trash-restore-button" type="button" :disabled="restoringPageID === page.page_id" @click="restoreDeletedPage(page)">{{ restoringPageID === page.page_id ? "Memulihkan…" : "Pulihkan" }}</button>
+          <button v-if="can('trash', 'restore')" class="trash-restore-button" type="button" :disabled="restoringPageID === page.page_id" @click="restoreDeletedPage(page)">{{ restoringPageID === page.page_id ? "Memulihkan…" : "Pulihkan" }}</button>
         </li>
       </ul>
     </section>
@@ -191,7 +192,7 @@ onMounted(loadTrash);
             <span class="trash-item-id">#{{ snippet.snippet_id }}</span>
             <div class="trash-item-copy"><strong>{{ snippet.title }}</strong><p>{{ snippet.language }} · {{ snippet.visibility === "shared" ? "Shared" : "Pribadi" }} · Dihapus {{ formatDate(snippet.deleted_at) }}</p></div>
           </div>
-          <button class="trash-restore-button" type="button" :disabled="restoringSnippetID === snippet.snippet_id" @click="restoreDeletedSnippet(snippet)">{{ restoringSnippetID === snippet.snippet_id ? "Memulihkan…" : "Pulihkan" }}</button>
+          <button v-if="can('trash', 'restore')" class="trash-restore-button" type="button" :disabled="restoringSnippetID === snippet.snippet_id" @click="restoreDeletedSnippet(snippet)">{{ restoringSnippetID === snippet.snippet_id ? "Memulihkan…" : "Pulihkan" }}</button>
         </li>
       </ul>
     </section>

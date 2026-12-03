@@ -43,3 +43,55 @@ func TestCookieOriginsPerEnvironment(t *testing.T) {
 		})
 	}
 }
+
+// Uji round trip cookie dari endpoint login sampai middleware menerima sesi.
+func TestDevelopmentLoopbackSessionWithHTTPSGateway(t *testing.T) {
+	t.Setenv("AUTH_COOKIE_NAME", "session")
+	t.Setenv("AUTH_COOKIE_SECURE", "true")
+	t.Setenv("AUTH_COOKIE_SAME_SITE", "lax")
+	t.Setenv("AUTH_ALLOWED_ORIGINS", "https://yukiii-kevinside.com")
+	t.Setenv("AUTH_LOCAL_HTTP_ORIGINS", "http://localhost:5173,http://127.0.0.1:5174")
+
+	for _, tc := range []struct {
+		env, origin, cookieName string
+		secure                  bool
+	}{
+		{"development", "http://localhost:5173", "session_loopback", false},
+		{"development", "http://127.0.0.1:5174", "session_loopback", false},
+		{"development", "https://yukiii-kevinside.com", "session", true},
+		{"production", "http://localhost:5173", "session", true},
+	} {
+		t.Run(tc.env+" "+tc.origin, func(t *testing.T) {
+			config, err := AuthCookieConfigFromEnv(tc.env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			login := httptest.NewRequest(http.MethodPost, tc.origin+"/login", nil)
+			login.Header.Set("Origin", tc.origin)
+			response := httptest.NewRecorder()
+			config.ForRequest(login).Set(response, "example")
+			cookies := response.Result().Cookies()
+			if len(cookies) != 1 {
+				t.Fatalf("jumlah cookie = %d", len(cookies))
+			}
+			cookie := cookies[0]
+			if cookie.Name != tc.cookieName || cookie.Secure != tc.secure || !cookie.HttpOnly || cookie.Domain != "" {
+				t.Fatalf("atribut cookie tidak sesuai untuk %s", tc.origin)
+			}
+			if tc.env == "production" {
+				if containsOrigin(config.AllowedOrigins, tc.origin) {
+					t.Fatal("origin HTTP lokal diizinkan di production")
+				}
+				return
+			}
+			session := httptest.NewRequest(http.MethodGet, tc.origin+"/session", nil)
+			session.AddCookie(cookie)
+			sessionResponse := httptest.NewRecorder()
+			handler := NewAuthSessionHandler(config)
+			RequireAuth(validatorForEnvironment{}, config, http.HandlerFunc(handler.Session)).ServeHTTP(sessionResponse, session)
+			if sessionResponse.Code != http.StatusOK {
+				t.Fatalf("status sesi = %d, ingin 200", sessionResponse.Code)
+			}
+		})
+	}
+}

@@ -236,7 +236,7 @@ func (h *SnippetHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	item, err := h.snippets.Update(ctx, principal.UserID, snippetID, request)
+	item, err := h.snippets.Update(ctx, resourceOwnerID(ctx, principal.UserID), snippetID, request)
 	if err != nil {
 		if errors.Is(err, business.ErrInvalidSnippetInput) {
 			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Data perubahan snippet tidak valid"})
@@ -270,7 +270,7 @@ func (h *SnippetHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
-	if err := h.snippets.Delete(ctx, principal.UserID, snippetID); err != nil {
+	if err := h.snippets.Delete(ctx, resourceOwnerID(ctx, principal.UserID), snippetID); err != nil {
 		if errors.Is(err, models.ErrSnippetNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Snippet tidak ditemukan atau bukan milik user"})
 			return
@@ -388,7 +388,7 @@ func (h *SnippetHandler) Restore(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
-	if err := h.snippets.Restore(ctx, principal.UserID, snippetID); err != nil {
+	if err := h.snippets.Restore(ctx, resourceOwnerID(ctx, principal.UserID), snippetID); err != nil {
 		if errors.Is(err, models.ErrSnippetNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Snippet tidak ditemukan di Trash"})
 			return

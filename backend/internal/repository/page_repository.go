@@ -52,8 +52,10 @@ func (r *PageRepository) CreatePage(ctx context.Context, userID int64, title str
 // GetPagesByUserID mengambil halaman milik user di PostgreSQL.
 func (r *PageRepository) GetPagesByUserID(ctx context.Context, userID int64, limit, offset int, favoriteOnly bool) ([]models.Page, int, error) {
 	var total int
-	where := `user_id=$1 AND is_deleted=FALSE AND (NOT $2 OR EXISTS (SELECT 1 FROM public.page_favorites f WHERE f.user_id=$1 AND f.page_id=pages.page_id AND f.is_deleted=FALSE))`
-	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.pages WHERE `+where, userID, favoriteOnly).Scan(&total); err != nil {
+	owner, scopeArgs := ownerPredicate(ctx, "user_id", 1, 3)
+	args := append([]any{userID, favoriteOnly}, scopeArgs...)
+	where := owner + ` AND is_deleted=FALSE AND (NOT $2 OR EXISTS (SELECT 1 FROM public.page_favorites f WHERE f.user_id=$1 AND f.page_id=pages.page_id AND f.is_deleted=FALSE))`
+	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.pages WHERE `+where, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count pages for user: %w", err)
 	}
 	rows, err := r.db.Query(ctx, `
@@ -61,8 +63,7 @@ func (r *PageRepository) GetPagesByUserID(ctx context.Context, userID int64, lim
 		FROM public.pages
 		WHERE `+where+`
 		ORDER BY updated_at DESC, page_id DESC
-		LIMIT $3 OFFSET $4
-	`, userID, favoriteOnly, limit, offset)
+		LIMIT `+pageParameters(len(args)), append(args, limit, offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("query pages for user: %w", err)
 	}
@@ -200,15 +201,20 @@ func (r *PageRepository) GetPageTodosByPageIDs(ctx context.Context, userID int64
 	if len(pageIDs) == 0 {
 		return result, nil
 	}
+	actorID := models.RequestAccessScope(ctx).ActorID
+	if actorID == 0 {
+		actorID = userID
+	}
+	owner, scopeArgs := relatedOwnerPredicate(ctx, "todos", "t.user_id", 1, 3)
 	rows, err := r.db.Query(ctx, `
 		SELECT l.page_id, t.todo_id, t.title
 		FROM public.todo_links l
 		JOIN public.todos t ON t.todo_id = l.todo_id AND t.user_id = l.user_id
 		JOIN public.pages p ON p.page_id = l.page_id AND p.user_id = l.user_id
-		WHERE l.user_id = $1 AND l.page_id = ANY($2::bigint[])
+		WHERE `+owner+` AND l.page_id = ANY($2::bigint[])
 		  AND l.is_deleted=FALSE AND t.is_deleted=FALSE AND p.is_deleted=FALSE
 		ORDER BY l.page_id, l.position, t.todo_id
-	`, userID, pageIDs)
+	`, append([]any{actorID, pageIDs}, scopeArgs...)...)
 	if err != nil {
 		return nil, fmt.Errorf("query linked todos for pages: %w", err)
 	}

@@ -365,3 +365,24 @@ Healthcheck MinIO memeriksa bucket `kevinside`, bukan hanya status container. Bu
 ### Akses HTTPS melalui Nginx
 
 Repo `yukiii-nginx` memuat panduan sertifikat, domain dan firewall. Setelah menyiapkan repo layanan dan CA, jalankan `make dev`, `make up`, atau `make k8s-two-nodes` dari KevInside. Gunakan satu mode untuk domain yang sama dan arahkan tiga domain di laptop sesuai mode. Panduan yang sama tersedia di Pages admin melalui migrasi 027.
+
+### Role dan akses
+
+Admin dapat membuat role di **Admin → Role dan akses**, memberi beberapa izin fitur, dan
+menetapkannya ke pengguna. Untuk izin berbasis pemilik, pilih milik sendiri, semua pengguna,
+atau daftar role pemilik. Kebijakan login global memerlukan izin System Edit dengan cakupan
+semua pengguna. Healthcheck memiliki izin terpisah untuk backend, frontend, MinIO, Wazuh,
+dan Nginx. Panduan topologi dan alur muncul sebagai **Panduan RBAC KevInside** di Pages admin.
+
+Startup yang menjalankan migrasi perlu menerapkan migrasi RBAC sebelum backend baru melayani
+request. Jika hanya memulai backend secara manual, jalankan migrasi database terpisah lebih
+dahulu. Probe frontend memakai `FRONTEND_HEALTHCHECK_URL` (default lokal
+`http://localhost:5173/`), sementara probe gateway memakai `NGINX_HEALTHCHECK_URL`
+(default `https://yukiii-kevinside.com/`) dan trust store backend. Status layanan tetap
+bisa dilihat ketika salah satu dependensi tidak terjangkau.
+
+Role **Admin** bawaan memiliki semua izin dan tidak dapat diubah. Role **User** awalnya
+mendapat Dashboard, To-Do, Pages, Album, dan Snippet. Admin bisa mengubah izin User tanpa
+mengganti nama role. Untuk membuat pengelola khusus, aktifkan **Role dan akses → Baca**
+serta aksi yang dibutuhkan, misalnya **Buat**, **Edit**, atau **Tetapkan role**. Berikan aksi
+penetapan hanya kepada pengelola yang juga bertugas mengatur role pengguna lain.

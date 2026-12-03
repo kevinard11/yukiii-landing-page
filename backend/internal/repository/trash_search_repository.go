@@ -22,17 +22,19 @@ func NewTrashSearchRepository(db *pgxpool.Pool) *TrashSearchRepository {
 
 // ListDeletedTodos mengambil To-Do terhapus milik user beserta jumlah totalnya.
 func (r *TrashSearchRepository) ListDeletedTodos(ctx context.Context, userID int64, limit, offset int) ([]models.DeletedTodo, int, error) {
+	owner, scopeArgs := ownerPredicate(ctx, "user_id", 1, 2)
+	args := append([]any{userID}, scopeArgs...)
 	var total int
-	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.todos WHERE user_id=$1 AND is_deleted=TRUE`, userID).Scan(&total); err != nil {
+	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.todos WHERE `+owner+` AND is_deleted=TRUE`, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count deleted todos: %w", err)
 	}
 	rows, err := r.db.Query(ctx, `
 		SELECT todo_id, parent_todo_id, title, description, status, priority, updated_at
 		FROM public.todos
-		WHERE user_id=$1 AND is_deleted=TRUE
+		WHERE `+owner+` AND is_deleted=TRUE
 		ORDER BY updated_at DESC, todo_id DESC
-		LIMIT $2 OFFSET $3
-	`, userID, limit, offset)
+		LIMIT `+pageParameters(len(args))+`
+	`, append(args, limit, offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("query deleted todos: %w", err)
 	}
@@ -55,17 +57,19 @@ func (r *TrashSearchRepository) ListDeletedTodos(ctx context.Context, userID int
 
 // ListDeletedPages mengambil Pages terhapus milik user beserta jumlah totalnya.
 func (r *TrashSearchRepository) ListDeletedPages(ctx context.Context, userID int64, limit, offset int) ([]models.DeletedPage, int, error) {
+	owner, scopeArgs := ownerPredicate(ctx, "user_id", 1, 2)
+	args := append([]any{userID}, scopeArgs...)
 	var total int
-	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.pages WHERE user_id=$1 AND is_deleted=TRUE`, userID).Scan(&total); err != nil {
+	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.pages WHERE `+owner+` AND is_deleted=TRUE`, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count deleted pages: %w", err)
 	}
 	rows, err := r.db.Query(ctx, `
 		SELECT page_id, title, updated_at
 		FROM public.pages
-		WHERE user_id=$1 AND is_deleted=TRUE
+		WHERE `+owner+` AND is_deleted=TRUE
 		ORDER BY updated_at DESC, page_id DESC
-		LIMIT $2 OFFSET $3
-	`, userID, limit, offset)
+		LIMIT `+pageParameters(len(args))+`
+	`, append(args, limit, offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("query deleted pages: %w", err)
 	}

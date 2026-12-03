@@ -150,6 +150,11 @@ definitions:
         example: 12
         type: integer
     type: object
+  models.AssignRoleRequest:
+    properties:
+      role_id:
+        type: integer
+    type: object
   models.AuditLog:
     properties:
       action:
@@ -302,6 +307,26 @@ definitions:
       title:
         example: Siapkan environment development
         type: string
+    type: object
+  models.DashboardPage:
+    properties:
+      page_id:
+        type: integer
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  models.DashboardSummary:
+    properties:
+      pages:
+        items:
+          $ref: '#/definitions/models.DashboardPage'
+        type: array
+      todos:
+        items:
+          $ref: '#/definitions/models.Todo'
+        type: array
     type: object
   models.DeletedPage:
     properties:
@@ -641,6 +666,19 @@ definitions:
         example: 27
         type: integer
     type: object
+  models.Permission:
+    properties:
+      action:
+        type: string
+      feature:
+        type: string
+      scope:
+        type: string
+      target_role_ids:
+        items:
+          type: integer
+        type: array
+    type: object
   models.Photo:
     properties:
       album_id:
@@ -718,6 +756,52 @@ definitions:
       role_name:
         type: string
     type: object
+  models.RoleAccess:
+    properties:
+      permissions:
+        items:
+          $ref: '#/definitions/models.Permission'
+        type: array
+      role_description:
+        type: string
+      role_id:
+        type: integer
+      role_name:
+        type: string
+    type: object
+  models.RoleAssignee:
+    properties:
+      role_name:
+        type: string
+      user_id:
+        type: integer
+      username:
+        type: string
+    type: object
+  models.RolePermissionInput:
+    properties:
+      action:
+        type: string
+      feature:
+        type: string
+      scope:
+        type: string
+      target_role_ids:
+        items:
+          type: integer
+        type: array
+    type: object
+  models.SaveRoleRequest:
+    properties:
+      permissions:
+        items:
+          $ref: '#/definitions/models.RolePermissionInput'
+        type: array
+      role_description:
+        type: string
+      role_name:
+        type: string
+    type: object
   models.SearchPageResult:
     properties:
       linked_todos:
@@ -777,6 +861,8 @@ definitions:
       description:
         example: Run all package tests.
         type: string
+      is_deletable:
+        type: boolean
       is_editable:
         example: true
         type: boolean
@@ -1644,6 +1730,24 @@ paths:
       summary: Get photo
       tags:
       - Album photos
+  /api/dashboard/summary:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.DashboardSummary'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get scoped dashboard summary
+      tags:
+      - Dashboard
   /api/health:
     get:
       description: Checks that the API process is responding. This endpoint still
@@ -1664,9 +1768,28 @@ paths:
       summary: Health check
       tags:
       - System
+  /api/health/frontend:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ServiceHealth'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Check Frontend availability
+      tags:
+      - System
   /api/health/minio:
     get:
-      description: Checks configured MinIO connectivity and bucket access. Admin only.
+      description: Checks configured MinIO connectivity and bucket access. Requires
+        service-specific read permission.
       produces:
       - application/json
       responses:
@@ -1687,10 +1810,28 @@ paths:
       summary: Health check MinIO
       tags:
       - System
+  /api/health/nginx:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ServiceHealth'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Check Nginx availability
+      tags:
+      - System
   /api/health/wazuh:
     get:
       description: Checks TCP connectivity to the configured Wazuh probe address.
-        Admin only.
+        Requires service-specific read permission.
       produces:
       - application/json
       responses:
@@ -1711,6 +1852,192 @@ paths:
       summary: Health check Wazuh
       tags:
       - System
+  /api/rbac/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Permission'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: List current user permissions
+      tags:
+      - RBAC
+  /api/rbac/permissions:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Permission'
+            type: array
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List the permission catalog
+      tags:
+      - RBAC
+  /api/rbac/roles:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.RoleAccess'
+            type: array
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List or manage application roles
+      tags:
+      - RBAC
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Metadata dan izin
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/models.SaveRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: integer
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a role and its permissions
+      tags:
+      - RBAC
+  /api/rbac/roles/{role_id}:
+    delete:
+      parameters:
+      - description: ID role
+        in: path
+        name: role_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Disable an unused custom role
+      tags:
+      - RBAC
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID role
+        in: path
+        name: role_id
+        required: true
+        type: integer
+      - description: Metadata dan izin lengkap
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/models.SaveRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: integer
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Replace the permissions of a custom role
+      tags:
+      - RBAC
+  /api/rbac/users:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.RoleAssignee'
+            type: array
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List users eligible for role assignment
+      tags:
+      - RBAC
+  /api/rbac/users/{user_id}/role:
+    patch:
+      description: Only an existing administrator may assign the Administrator role.
+      parameters:
+      - description: ID pengguna
+        in: path
+        name: user_id
+        required: true
+        type: integer
+      - description: Role tujuan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/models.AssignRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Assign a role to a user
+      tags:
+      - RBAC
   /audit-logs:
     get:
       description: Shows request metadata such as actor, action, route, source IP,
@@ -3258,7 +3585,8 @@ paths:
       - Trash
   /user:
     get:
-      description: Returns all user accounts and their profile information.
+      description: Returns all user accounts and their profile information for the
+        built-in administrator.
       produces:
       - application/json
       responses:
@@ -3270,6 +3598,10 @@ paths:
             type: array
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/api.ErrorResponse'
         "500":
@@ -3327,8 +3659,8 @@ paths:
       - Users
   /user/{identifier}:
     get:
-      description: The path identifier can be a numeric user_id or username. The response
-        includes profile information.
+      description: Users can read their own profile by ID or username. The built-in
+        administrator can read other profiles.
       parameters:
       - description: User ID or username
         example: "1"

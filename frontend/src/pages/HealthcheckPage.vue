@@ -1,46 +1,36 @@
 <script setup>
-// Halaman ini hanya digunakan oleh admin; route dan API sama-sama memeriksa peran tersebut.
+// Tampilkan kartu sesuai izin tiap service.
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { getBackendHealth, getMinioHealth, getWazuhHealth } from "../services/systemService.js";
+import { can } from "../stores/permissions.js";
+import { requestJson } from "../services/apiClient.js";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 
 const router = useRouter();
 const checkedAt = ref("");
-const isAdmin = computed(() => authSession.user?.role?.role_name === "admin");
+
 
 // Setiap service menyimpan hasilnya sendiri agar kegagalan satu dependency tidak menutupi hasil lain.
-const serviceStates = reactive({
-  frontend: { status: "online", message: "Antarmuka KevInside berhasil dimuat di browser." },
-  backend: { status: "checking", message: "Memeriksa koneksi backend Go…" },
-  minio: { status: "checking", message: "Memeriksa koneksi MinIO…" },
-  wazuh: { status: "checking", message: "Memeriksa koneksi Wazuh…" },
-});
-
-// Kartu dibentuk dari daftar supaya service tambahan dapat ditampilkan tanpa menggandakan markup.
-const healthCards = [
+const cards = [
   { key: "frontend", label: "FRONTEND", title: "Vue.js", icon: "V" },
   { key: "backend", label: "BACKEND", title: "Go API", icon: "Go" },
   { key: "minio", label: "OBJECT STORAGE", title: "MinIO", icon: "S3" },
   { key: "wazuh", label: "SECURITY MONITORING", title: "Wazuh", icon: "W" },
+  { key: "nginx", label: "REVERSE PROXY", title: "Nginx", icon: "N" },
 ];
-const isChecking = computed(() => Object.values(serviceStates).some((item) => item.status === "checking"));
+const healthCards = computed(() => cards.filter(({ key }) => can(`healthcheck_${key}`)));
+const serviceStates = reactive(Object.fromEntries(cards.map(({key}) => [key, {status: "idle", message: ""}])));
+const isChecking = computed(() => healthCards.value.some(({key}) => serviceStates[key].status === "checking"));
 let redirectingToLogin = false;
 
 // Refresh menjalankan API healthcheck secara terpisah agar setiap dependency punya endpoint sendiri.
 async function refreshHealthcheck() {
-  if (!isAdmin.value) return;
-
   checkedAt.value = "";
-  for (const service of ["backend", "minio", "wazuh"]) {
-    serviceStates[service].status = "checking";
-  }
-
-  await Promise.all([
-    loadService("backend", getBackendHealth, "Memeriksa koneksi backend Go…"),
-    loadService("minio", getMinioHealth, "Memeriksa koneksi MinIO…"),
-    loadService("wazuh", getWazuhHealth, "Memeriksa koneksi Wazuh…"),
-  ]);
+  await Promise.all(healthCards.value.map(({key, title}) => {
+    serviceStates[key].status = "checking";
+    const path = key === "backend" ? "/api/health" : `/api/health/${key}`;
+    return loadService(key, () => requestJson(path), `Memeriksa ${title}…`);
+  }));
 
   // Tampilkan waktu setelah seluruh permintaan selesai, termasuk saat service sedang offline.
   checkedAt.value = new Intl.DateTimeFormat("id-ID", {
@@ -73,17 +63,14 @@ async function loadService(service, request, checkingMessage) {
   }
 }
 
-// Healthcheck tidak dijalankan pada Home user agar status dependency tetap khusus admin.
-onMounted(() => {
-  if (isAdmin.value) refreshHealthcheck();
-});
+onMounted(refreshHealthcheck);
 </script>
 
 <template>
   <main class="dashboard-page healthcheck-page">
     <section class="content-width dashboard-welcome">
       <div>
-        <p class="dashboard-eyebrow"><span class="dashboard-eyebrow-mark"></span> ADMIN · SYSTEM HEALTH</p>
+        <p class="dashboard-eyebrow"><span class="dashboard-eyebrow-mark"></span> SYSTEM HEALTH</p>
         <h1>Halo, {{ authSession.user?.username || "Admin" }}<span>.</span></h1>
         <p class="dashboard-lead">Status backend, object storage, dan security monitoring yang terhubung ke KevInside.</p>
       </div>

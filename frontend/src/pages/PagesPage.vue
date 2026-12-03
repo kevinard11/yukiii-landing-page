@@ -1,4 +1,5 @@
 <script setup>
+import { can } from "../stores/permissions.js";
 // onMounted memuat daftar dokumen dan task yang dapat ditautkan ke halaman.
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -468,7 +469,7 @@ onMounted(() => {
       <header class="pages-library-header">
         <div><p class="pages-eyebrow">KEVINSIDE WORKSPACE</p><h1>Pages</h1></div>
         <button class="pages-collapse-button" type="button" :aria-expanded="!libraryCollapsed" :aria-label="libraryCollapsed ? 'Perluas daftar halaman' : 'Ringkas daftar halaman'" :title="libraryCollapsed ? 'Perluas daftar halaman' : 'Ringkas daftar halaman'" @click="libraryCollapsed = !libraryCollapsed">{{ libraryCollapsed ? '›' : '‹' }}</button>
-        <button class="pages-create-button" type="button" aria-label="Buat halaman baru" title="Buat halaman baru" @click="openEditor()">＋</button>
+        <button v-if="can('pages', 'create')" class="pages-create-button" type="button" aria-label="Buat halaman baru" title="Buat halaman baru" @click="openEditor()">＋</button>
       </header>
 
       <label class="pages-search"><span aria-hidden="true">⌕</span><input v-model="searchText" type="search" placeholder="Cari halaman" aria-label="Cari halaman" /></label>
@@ -476,7 +477,7 @@ onMounted(() => {
       <div class="pages-library-title"><span>HALAMAN SAYA</span><span>{{ filteredPages.length }}</span></div>
 
       <div v-if="loadingPages && pages.length === 0" class="pages-library-loading">Memuat halaman…</div>
-      <div v-else-if="filteredPages.length === 0" class="pages-library-empty">Belum ada halaman.<button type="button" @click="openEditor()">Buat halaman pertama</button></div>
+      <div v-else-if="filteredPages.length === 0" class="pages-library-empty">Belum ada halaman.<button v-if="can('pages', 'create')" type="button" @click="openEditor()">Buat halaman pertama</button></div>
       <nav v-else class="pages-library-list">
         <button
           v-for="page in filteredPages"
@@ -505,16 +506,16 @@ onMounted(() => {
         <p class="pages-eyebrow">YOUR KNOWLEDGE SPACE</p>
         <h2>Catat ide dan susun pengetahuan Anda.</h2>
         <p>Buat halaman pertama untuk menyimpan catatan, daftar, tabel, dan gambar.</p>
-        <button class="pages-primary-button" type="button" @click="openEditor()">＋ Buat halaman</button>
+        <button v-if="can('pages', 'create')" class="pages-primary-button" type="button" @click="openEditor()">＋ Buat halaman</button>
       </div>
 
       <article v-else class="page-document">
         <header class="page-document-header">
           <div class="page-document-title-wrap"><p class="pages-eyebrow">HALAMAN · {{ selectedPage.page_id }}</p><h2>{{ selectedPage.title }}</h2><p class="page-document-updated">Diperbarui {{ formatDate(selectedPage.updated_at) }}</p></div>
           <div class="page-document-actions">
-            <button class="pages-secondary-button" type="button" :aria-pressed="selectedPage.is_favorite" @click="togglePageFavorite(selectedPage)">{{ selectedPage.is_favorite ? "★ Favorit" : "☆ Favorit" }}</button>
-            <button class="pages-secondary-button" type="button" @click="openEditor(selectedPage)">Edit</button>
-            <button class="pages-delete-button" type="button" @click="removeSelectedPage">Hapus</button>
+            <button v-if="can('pages', 'edit')" class="pages-secondary-button" type="button" :aria-pressed="selectedPage.is_favorite" @click="togglePageFavorite(selectedPage)">{{ selectedPage.is_favorite ? "★ Favorit" : "☆ Favorit" }}</button>
+            <button v-if="can('pages', 'edit')" class="pages-secondary-button" type="button" @click="openEditor(selectedPage)">Edit</button>
+            <button v-if="can('pages', 'delete')" class="pages-delete-button" type="button" @click="removeSelectedPage">Hapus</button>
           </div>
         </header>
 
@@ -617,7 +618,7 @@ onMounted(() => {
                 <span v-else>Gambar tersimpan (ID {{ block.imageID }}).</span>
                 <label v-if="!block.imageID || block.pendingFile" class="pages-image-file"><input type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.svg,image/jpeg,image/png,image/gif,image/webp,image/svg+xml" @change="selectImageForBlock(block, $event)" /><span>{{ block.pendingFile ? 'Ganti gambar' : '＋ Pilih gambar' }}</span></label>
                 <input v-model="block.altText" maxlength="500" aria-label="Teks alternatif gambar" placeholder="Teks alternatif gambar" />
-                <button v-if="block.imageID && !block.pendingFile" class="pages-delete-button" type="button" :disabled="deletingImageID === block.imageID" @click="removeImage({ image_id: block.imageID })">{{ deletingImageID === block.imageID ? "Menghapus…" : "Hapus gambar" }}</button>
+                <button v-if="can('pages', 'delete') && (block.imageID && !block.pendingFile)" class="pages-delete-button" type="button" :disabled="deletingImageID === block.imageID" @click="removeImage({ image_id: block.imageID })">{{ deletingImageID === block.imageID ? "Menghapus…" : "Hapus gambar" }}</button>
               </div>
               <div v-else-if="block.type === 'divider'" class="pages-divider-preview"><span></span>Pemisah bagian<span></span></div>
             </article>

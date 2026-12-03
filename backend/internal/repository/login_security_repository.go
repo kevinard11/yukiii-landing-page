@@ -203,14 +203,16 @@ func (r *LoginSecurityRepository) UpdateLoginSecurityPolicy(ctx context.Context,
 
 // ListLockedAccounts Mengambil daftar akun yang sedang terkunci.
 func (r *LoginSecurityRepository) ListLockedAccounts(ctx context.Context) ([]models.LockedAccount, error) {
+	scope := models.RequestAccessScope(ctx)
+	owner, scopeArgs := ownerPredicate(ctx, "u.user_id", 1, 2)
 	rows, err := r.db.Query(ctx, `
 		SELECT u.user_id, u.username, state.failed_attempts, state.locked_at, state.lock_expires_at, state.updated_at
 		FROM public.user_login_security state
 	JOIN public."user" u ON u.user_id = state.user_id
 	JOIN public.role role ON role.role_id=u.role_id
-	WHERE state.is_locked AND state.is_deleted=FALSE AND u.is_deleted=FALSE AND role.is_deleted=FALSE
+	WHERE state.is_locked AND state.is_deleted=FALSE AND u.is_deleted=FALSE AND role.is_deleted=FALSE AND `+owner+`
 	ORDER BY state.locked_at DESC, u.user_id
-	`)
+	`, append([]any{scope.ActorID}, scopeArgs...)...)
 	if err != nil {
 		return nil, fmt.Errorf("query locked accounts: %w", err)
 	}
@@ -241,8 +243,12 @@ func (r *LoginSecurityRepository) UnlockAccount(ctx context.Context, userID, adm
 	// Rollback membersihkan transaksi bila fungsi keluar sebelum commit; setelah commit tidak ada perubahan lagi.
 	defer tx.Rollback(ctx)
 
+	// Cakupan diperiksa di transaksi yang sama sebelum akun diubah.
+	scope := models.RequestAccessScope(ctx)
+	owner, scopeArgs := ownerPredicate(ctx, "user_id", 2, 3)
+	args := append([]any{userID, scope.ActorID}, scopeArgs...)
 	var username string
-	if err := tx.QueryRow(ctx, `SELECT username FROM public."user" WHERE user_id = $1 AND is_deleted=FALSE`, userID).Scan(&username); errors.Is(err, pgx.ErrNoRows) {
+	if err := tx.QueryRow(ctx, `SELECT username FROM public."user" WHERE user_id=$1 AND NOT is_deleted AND `+owner+` FOR UPDATE`, args...).Scan(&username); errors.Is(err, pgx.ErrNoRows) {
 		return models.ErrUserNotFound
 	} else if err != nil {
 		return fmt.Errorf("load locked account: %w", err)

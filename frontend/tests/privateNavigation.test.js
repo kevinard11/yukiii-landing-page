@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { can, canOpen, clearPermissions, loadPermissions } from "../src/stores/permissions.js";
+import { mayOpenRoute, navigationFor, workspaceHome } from "../src/router/privateNavigation.js";
+
+test("izin sesi menentukan sidebar, tujuan awal, akses URL langsung, dan tombol aksi", async (t) => {
+  const permission = (feature, action = "read") => ({ feature, action });
+  let response = [permission("todos"), permission("healthcheck_nginx")];
+  t.mock.method(globalThis, "fetch", async (path) => {
+    assert.equal(path, "/api/rbac/me");
+    return new Response(JSON.stringify(response), { status: 200 });
+  });
+  await loadPermissions();
+  const visible = () => navigationFor(canOpen).flatMap(({ items }) => items.map(({ label }) => label));
+  assert.deepEqual(visible(), ["Healthcheck", "To-Do"]);
+  assert.equal(workspaceHome(canOpen), "dashboard-healthcheck");
+  assert.equal(mayOpenRoute("dashboard-todo", canOpen), true);
+  assert.equal(mayOpenRoute("dashboard-pages", canOpen), false);
+  assert.equal(can("todos", "edit"), false);
+  assert.equal(can("healthcheck_minio"), false);
+
+  response = [permission("roles"), permission("roles", "edit")];
+  await loadPermissions();
+  assert.deepEqual(visible(), ["Role dan akses"]);
+  assert.equal(workspaceHome(canOpen), "dashboard-roles");
+  assert.equal(mayOpenRoute("dashboard-todo", canOpen), false);
+  assert.equal(mayOpenRoute("dashboard-roles", canOpen), true);
+  assert.equal(can("roles", "edit"), true);
+  clearPermissions();
+  assert.deepEqual(visible(), []);
+});

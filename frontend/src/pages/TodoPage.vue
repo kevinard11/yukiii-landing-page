@@ -1,4 +1,5 @@
 <script setup>
+import { can } from "../stores/permissions.js";
 // onMounted memuat board dari backend saat user membuka halaman To-Do.
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -310,7 +311,7 @@ onUnmounted(() => window.clearInterval(clockTimer));
         <h1>To-Do <span>board</span></h1>
         <p class="todo-page-description">Atur pekerjaan, pecah menjadi subtask, dan gerakkan task sesuai progresnya.</p>
       </div>
-      <button class="todo-primary-button" type="button" @click="openCreateForm()">
+      <button v-if="can('todos', 'create')" class="todo-primary-button" type="button" @click="openCreateForm()">
         <span aria-hidden="true">＋</span> Buat task
       </button>
     </header>
@@ -337,7 +338,7 @@ onUnmounted(() => window.clearInterval(clockTimer));
       <div class="todo-empty-icon" aria-hidden="true">✓</div>
       <h2>Board Anda masih kosong</h2>
       <p>Buat task pertama, lalu tambahkan subtask bila perlu.</p>
-      <button class="todo-primary-button" type="button" @click="openCreateForm()">＋ Buat task pertama</button>
+      <button v-if="can('todos', 'create')" class="todo-primary-button" type="button" @click="openCreateForm()">＋ Buat task pertama</button>
     </div>
 
     <div v-else-if="filteredTodos.length === 0" class="todo-empty-search">Tidak ada task yang cocok dengan pencarian.</div>
@@ -361,13 +362,13 @@ onUnmounted(() => window.clearInterval(clockTimer));
 
         <div class="todo-column-cards">
           <!-- Tombol selalu muncul sebelum daftar kartu pada setiap kolom status. -->
-          <button class="todo-add-card" type="button" @click="openCreateForm(null, column.status)">＋ Tambah task</button>
+          <button v-if="can('todos', 'create')" class="todo-add-card" type="button" @click="openCreateForm(null, column.status)">＋ Tambah task</button>
           <article
             v-for="todo in visibleTodos.filter((item) => item.status === column.status)"
             :key="todo.todo_id"
             class="todo-card"
             :class="{ 'todo-card-subtask': todo.parent_todo_id, 'todo-card-dragging': draggedTodoId === todo.todo_id, 'todo-card-search-target': Number(route.query.todoId) === todo.todo_id }"
-            draggable="true"
+            :draggable="can('todos', 'edit')"
             @dragstart="draggedTodoId = todo.todo_id"
             @dragend="draggedTodoId = null"
           >
@@ -393,9 +394,9 @@ onUnmounted(() => window.clearInterval(clockTimer));
             </div>
 
             <footer class="todo-card-actions">
-              <button type="button" @click="openEditForm(todo)">Edit</button>
-              <button v-if="!todo.parent_todo_id" type="button" @click="openCreateForm(todo)">＋ Subtask</button>
-              <button class="todo-delete-action" type="button" :disabled="deletingTodoId === todo.todo_id" @click="removeTodo(todo)">{{ deletingTodoId === todo.todo_id ? "Menghapus…" : "Hapus" }}</button>
+              <button v-if="can('todos', 'edit')" type="button" @click="openEditForm(todo)">Edit</button>
+              <button v-if="can('todos', 'create') && (!todo.parent_todo_id)" type="button" @click="openCreateForm(todo)">＋ Subtask</button>
+              <button v-if="can('todos', 'delete')" class="todo-delete-action" type="button" :disabled="deletingTodoId === todo.todo_id" @click="removeTodo(todo)">{{ deletingTodoId === todo.todo_id ? "Menghapus…" : "Hapus" }}</button>
               <span class="todo-drag-hint" aria-label="Seret untuk memindahkan task">⠿</span>
             </footer>
           </article>

@@ -39,6 +39,8 @@ spec:
             - secretRef:
                 name: kevinside-secrets
           env:
+            - name: FRONTEND_HEALTHCHECK_URL
+              value: http://frontend:5173/
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:

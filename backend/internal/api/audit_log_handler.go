@@ -55,10 +55,6 @@ func (h *AuditLogHandler) List(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Token tidak valid atau tidak tersedia"})
 		return
 	}
-	if principal.Role.RoleName != "admin" {
-		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "Hanya admin yang dapat melihat audit log"})
-		return
-	}
 	filter, err := parseAuditLogFilter(r)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Filter audit log tidak valid"})

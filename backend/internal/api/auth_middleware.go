@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"example.com/starter/backend/internal/audit"
 	"example.com/starter/backend/internal/logging"
@@ -25,8 +26,11 @@ func AuthenticatedPrincipal(ctx context.Context) (models.AuthPrincipal, bool) {
 }
 
 // RequireAuth validates a bearer token or browser cookie and adds the authenticated principal to the request context.
-func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handler) http.Handler {
+func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handler, users ...interface {
+	GetUserByID(context.Context, int64) (models.User, error)
+}) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cookie := cookie.ForRequest(r)
 		if r.Method == http.MethodOptions {
 			next.ServeHTTP(w, r)
 			return
@@ -74,6 +78,17 @@ func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handl
 			}
 			writeUnauthorized(w)
 			return
+		}
+		// Token membuktikan identitas; role aktif selalu berasal dari catatan pengguna terbaru.
+		if len(users) > 0 {
+			ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+			user, err := users[0].GetUserByID(ctx, principal.UserID)
+			cancel()
+			if err != nil || !user.IsActive {
+				writeUnauthorized(w)
+				return
+			}
+			principal.Role, principal.Username = user.Role, user.Username
 		}
 		// Identitas dari token yang sudah valid tetap dicatat jika pemeriksaan origin menolak request.
 		audit.SetAuthenticatedActor(r.Context(), principal.UserID, principal.Username)

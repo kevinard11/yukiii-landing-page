@@ -2,8 +2,8 @@
 // Dashboard user merangkum pekerjaan dan catatan tanpa menampilkan panel healthcheck admin.
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
-import { getRecentPages } from "../services/pageService.js";
-import { listTodos } from "../services/todoService.js";
+import { can } from "../stores/permissions.js";
+import { requestJson } from "../services/apiClient.js";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 
 const router = useRouter();
@@ -42,32 +42,23 @@ const statusLabels = {
   blocked: "Terhambat",
 };
 
-// loadDashboard meminta To-Do dan Pages terpisah agar kegagalan satu layanan tidak menghilangkan data lainnya.
+// Ringkasan menggunakan izin dan cakupan Dashboard di backend.
 async function loadDashboard() {
   loading.value = true;
   todoError.value = "";
   pageError.value = "";
 
-  const [todoResult, pageResult] = await Promise.allSettled([
-    listTodos(),
-    getRecentPages(5),
-  ]);
-
-  if (todoResult.status === "fulfilled") {
-    todos.value = todoResult.value;
-  } else {
-    todoError.value = todoResult.reason?.message || "Daftar To-Do tidak dapat dimuat.";
-    handleUnauthorized(todoResult.reason);
+  try {
+    if (!can("dashboard")) return;
+    const summary = await requestJson("/api/dashboard/summary");
+    todos.value = summary.todos;
+    recentPages.value = summary.pages;
+  } catch (error) {
+    todoError.value = pageError.value = error.message;
+    handleUnauthorized(error);
+  } finally {
+    loading.value = false;
   }
-
-  if (pageResult.status === "fulfilled") {
-    recentPages.value = Array.isArray(pageResult.value.items) ? pageResult.value.items : [];
-  } else {
-    pageError.value = pageResult.reason?.message || "Daftar Pages tidak dapat dimuat.";
-    handleUnauthorized(pageResult.reason);
-  }
-
-  loading.value = false;
 }
 
 // Sesi yang ditolak backend dibersihkan agar dashboard tidak terus menampilkan error autentikasi.

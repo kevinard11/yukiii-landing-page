@@ -79,15 +79,31 @@ func TCPHealthCheck(address string) HealthCheckFunc {
 }
 
 // HTTPSHealthCheck memeriksa dashboard melalui proxy dengan verifikasi sertifikat.
-func HTTPSHealthCheck(endpoint string) HealthCheckFunc {
+func HTTPSHealthCheck(endpoint string) HealthCheckFunc { return HTTPHealthCheck(endpoint, true) }
+
+// HTTPHealthCheck memakai target dari konfigurasi operator dan mengikuti timeout request.
+func HTTPHealthCheck(endpoint string, requireTLS bool) HealthCheckFunc {
+	return HTTPHealthCheckAt(endpoint, requireTLS, "")
+}
+
+// HTTPHealthCheckAt dapat memakai alias jaringan untuk proxy sambil mempertahankan Host dan SNI URL.
+func HTTPHealthCheckAt(endpoint string, requireTLS bool, dialAddress string) HealthCheckFunc {
 	client := &http.Client{
 		// Redirect dashboard ke login berarti origin sudah merespons.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
+	if dialAddress != "" {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.Proxy = nil
+		transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, dialAddress)
+		}
+		client.Transport = transport
+	}
 	return func(ctx context.Context) error {
 		target, err := url.Parse(endpoint)
-		if err != nil || target.Scheme != "https" || target.Host == "" {
-			return fmt.Errorf("URL pemeriksaan Wazuh harus memakai HTTPS")
+		if err != nil || (target.Scheme != "https" && (requireTLS || target.Scheme != "http")) || target.Host == "" {
+			return fmt.Errorf("URL pemeriksaan tidak valid")
 		}
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 		if err != nil {
@@ -101,6 +117,6 @@ func HTTPSHealthCheck(endpoint string) HealthCheckFunc {
 		if response.StatusCode >= 200 && response.StatusCode < 400 {
 			return nil
 		}
-		return fmt.Errorf("dashboard Wazuh merespons dengan HTTP %d", response.StatusCode)
+		return fmt.Errorf("layanan merespons dengan HTTP %d", response.StatusCode)
 	}
 }

@@ -48,10 +48,15 @@ export default defineConfig({
     port: 5173,
     // Domain HTTPS diteruskan oleh reverse proxy.
     allowedHosts: ['yukiii-kevinside.com'],
-    // Susun proxy dari daftar prefix supaya API service baru dapat ditambahkan di satu tempat.
+    // Pertahankan Host browser pada semua request agar login dan pembacaan sesi memilih cookie yang sama.
+    // Sintaks target string Vite memakai changeOrigin: true, sehingga Host berubah menjadi alamat backend.
     proxy: Object.fromEntries(backendApiPaths.map((path) => [
       path,
-      authPagePaths.has(path) ? { target: backendTarget, bypass: bypassAuthNavigation } : backendTarget,
+      {
+        target: backendTarget,
+        changeOrigin: false,
+        ...(authPagePaths.has(path) ? { bypass: bypassAuthNavigation } : {}),
+      },
     ])),
   },
 })

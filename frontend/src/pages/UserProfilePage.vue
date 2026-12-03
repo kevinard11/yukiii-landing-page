@@ -2,6 +2,7 @@
 // onMounted memuat profil penuh dari API karena sesi browser hanya menyimpan identitas ringkas.
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
+import ChangePasswordCard from "../components/ChangePasswordCard.vue";
 import { getUser } from "../services/userService.js";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 
@@ -102,6 +103,7 @@ onMounted(loadProfile);
         </section>
       </template>
       <p v-else class="user-profile-state" role="status">Data profil belum tersedia.</p>
+      <ChangePasswordCard />
     </div>
   </main>
 </template>

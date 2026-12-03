@@ -55,7 +55,7 @@ func (h *AlbumHandler) GetAlbum(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	detail, err := h.albums.GetAlbumDetail(ctx, principal.UserID, albumID)
+	detail, err := h.albums.GetAlbumDetail(ctx, resourceOwnerID(ctx, principal.UserID), albumID)
 	if err != nil {
 		if errors.Is(err, business.ErrAlbumNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Album tidak ditemukan"})
@@ -107,7 +107,7 @@ func (h *AlbumHandler) UpdateAlbum(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	album, err := h.albums.UpdateAlbum(ctx, principal.UserID, albumID, business.AlbumUpdateInput{Title: request.Title, Description: request.Description})
+	album, err := h.albums.UpdateAlbum(ctx, resourceOwnerID(ctx, principal.UserID), albumID, business.AlbumUpdateInput{Title: request.Title, Description: request.Description})
 	if err != nil {
 		if errors.Is(err, business.ErrInvalidAlbumInput) {
 			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Isi title dan/atau description yang valid; title maksimal 160 karakter, description maksimal 5000 karakter"})
@@ -147,7 +147,7 @@ func (h *AlbumHandler) DeleteAlbum(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	if err := h.albums.DeleteAlbum(ctx, principal.UserID, albumID); err != nil {
+	if err := h.albums.DeleteAlbum(ctx, resourceOwnerID(ctx, principal.UserID), albumID); err != nil {
 		if errors.Is(err, business.ErrAlbumNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Album tidak ditemukan"})
 			return

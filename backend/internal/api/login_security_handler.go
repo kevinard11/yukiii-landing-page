@@ -44,7 +44,7 @@ func NewLoginSecurityHandler(security loginSecurityService) *LoginSecurityHandle
 // @Failure 500 {object} ErrorResponse
 // @Router /admin/login-security/config [get]
 func (h *LoginSecurityHandler) GetPolicy(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireAdmin(w, r); !ok {
+	if _, ok := requireSystemPrincipal(w, r); !ok {
 		return
 	}
 	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
@@ -75,7 +75,7 @@ func (h *LoginSecurityHandler) GetPolicy(w http.ResponseWriter, r *http.Request)
 // @Failure 500 {object} ErrorResponse
 // @Router /admin/login-security/config [patch]
 func (h *LoginSecurityHandler) UpdatePolicy(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireAdmin(w, r); !ok {
+	if _, ok := requireSystemPrincipal(w, r); !ok {
 		return
 	}
 	var request models.UpdateLoginSecurityPolicyRequest
@@ -116,7 +116,7 @@ func (h *LoginSecurityHandler) UpdatePolicy(w http.ResponseWriter, r *http.Reque
 // ListLockedAccounts Mengambil daftar akun yang sedang terkunci.
 // @Router /admin/login-security/locked-users [get]
 func (h *LoginSecurityHandler) ListLockedAccounts(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireAdmin(w, r); !ok {
+	if _, ok := requireSystemPrincipal(w, r); !ok {
 		return
 	}
 	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
@@ -149,7 +149,7 @@ func (h *LoginSecurityHandler) ListLockedAccounts(w http.ResponseWriter, r *http
 // UnlockAccount Membuka lock akun dan mencatat admin yang melakukannya.
 // @Router /admin/login-security/users/{user_id}/unlock [post]
 func (h *LoginSecurityHandler) UnlockAccount(w http.ResponseWriter, r *http.Request) {
-	admin, ok := requireAdmin(w, r)
+	admin, ok := requireSystemPrincipal(w, r)
 	if !ok {
 		return
 	}
@@ -177,15 +177,11 @@ func (h *LoginSecurityHandler) UnlockAccount(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, MessageResponse{Message: "Kunci akun berhasil dibuka"})
 }
 
-// requireAdmin Memastikan principal memiliki role admin sebelum mengakses operasi khusus admin.
-func requireAdmin(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, bool) {
+// requireSystemPrincipal membaca pelaku setelah middleware memeriksa izin System.
+func requireSystemPrincipal(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, bool) {
 	principal, ok := AuthenticatedPrincipal(r.Context())
 	if !ok {
 		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Token tidak valid atau tidak tersedia"})
-		return models.AuthPrincipal{}, false
-	}
-	if principal.Role.RoleName != "admin" {
-		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "Hanya admin yang dapat mengakses layanan ini"})
 		return models.AuthPrincipal{}, false
 	}
 	return principal, true

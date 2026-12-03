@@ -39,6 +39,7 @@ type Snippet struct {
 	Tags        []string          `json:"tags"`
 	IsFavorite  bool              `json:"is_favorite" example:"false"`
 	IsEditable  bool              `json:"is_editable" example:"true"`
+	IsDeletable bool              `json:"is_deletable"`
 	CreatedAt   time.Time         `json:"created_at"`
 	UpdatedAt   time.Time         `json:"updated_at"`
 }

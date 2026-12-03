@@ -63,7 +63,7 @@ func shouldRecord(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/api/health", "/api/health/minio", "/api/health/wazuh", "/session":
+	case "/api/health", "/api/health/minio", "/api/health/wazuh", "/api/health/frontend", "/api/health/nginx", "/api/rbac/me", "/session":
 		return false
 	}
 	return r.URL.Path != "/swagger" && !strings.HasPrefix(r.URL.Path, "/swagger/") && !strings.HasPrefix(r.URL.Path, "/swagger-")
@@ -167,6 +167,24 @@ func requestEntity(path string) (string, *int64) {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	if len(parts) == 0 || parts[0] == "" {
 		return "", nil
+	}
+	// API role memakai prefix /api/rbac. Simpan ID target dari route untuk penelusuran audit.
+	if len(parts) >= 3 && parts[0] == "api" && parts[1] == "rbac" {
+		switch parts[2] {
+		case "roles":
+			if len(parts) == 4 {
+				if id, err := strconv.ParseInt(parts[3], 10, 64); err == nil && id > 0 {
+					return "roles", &id
+				}
+			}
+			return "roles", nil
+		case "users":
+			if len(parts) == 5 && parts[4] == "role" {
+				if id, err := strconv.ParseInt(parts[3], 10, 64); err == nil && id > 0 {
+					return "user_roles", &id
+				}
+			}
+		}
 	}
 	resourceIndex := 0
 	if parts[0] == "trash" && len(parts) > 1 {

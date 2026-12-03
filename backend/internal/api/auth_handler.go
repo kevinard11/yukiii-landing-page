@@ -118,7 +118,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	logging.SetUsername(r.Context(), user.Username)
 	audit.SetAuthenticatedActor(r.Context(), user.UserID, user.Username)
 	// Simpan JWT di cookie HttpOnly agar skrip frontend tidak dapat membaca credential sesi.
-	h.sessionCookie.Set(w, token)
+	h.sessionCookie.ForRequest(r).Set(w, token)
 	// Kembalikan profil user; token hanya tersedia bagi browser melalui Set-Cookie.
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user": user,

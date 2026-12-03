@@ -1,4 +1,5 @@
 <script setup>
+import { can } from "../stores/permissions.js";
 // SnippetPage presents shared and private command/code snippets for the signed-in user.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
@@ -223,7 +224,7 @@ onBeforeUnmount(() => window.clearTimeout(searchTimer));
           <p class="snippet-eyebrow">KEVINSIDE WORKSPACE</p>
           <h1>Snippets</h1>
         </div>
-        <button class="snippet-create-button" type="button" aria-label="Buat snippet" title="Buat snippet" @click="openEditor()">＋</button>
+        <button v-if="can('snippets', 'create')" class="snippet-create-button" type="button" aria-label="Buat snippet" title="Buat snippet" @click="openEditor()">＋</button>
       </header>
 
       <label class="snippet-search">
@@ -231,7 +232,7 @@ onBeforeUnmount(() => window.clearTimeout(searchTimer));
         <input v-model="searchText" type="search" placeholder="Cari command, kode, atau tag" aria-label="Cari snippet" />
       </label>
 
-      <button class="snippet-add-language" type="button" title="Tambah bahasa untuk semua user" aria-label="Tambah bahasa untuk semua user" @click="languageDialogOpen = true">＋ Bahasa</button>
+      <button v-if="can('snippets', 'create')" class="snippet-add-language" type="button" title="Tambah bahasa untuk semua user" aria-label="Tambah bahasa untuk semua user" @click="languageDialogOpen = true">＋ Bahasa</button>
       <div class="snippet-filter-row">
         <select v-model="languageFilter" aria-label="Filter bahasa">
           <option value="">Semua bahasa</option>
@@ -251,7 +252,7 @@ onBeforeUnmount(() => window.clearTimeout(searchTimer));
       <div v-if="loading && !snippets.length" class="snippet-list-state">Memuat snippets…</div>
       <div v-else-if="!snippets.length" class="snippet-list-state">
         Tidak ada snippet yang cocok.
-        <button type="button" @click="openEditor()">Buat snippet pertama</button>
+        <button v-if="can('snippets', 'create')" type="button" @click="openEditor()">Buat snippet pertama</button>
       </div>
       <nav v-else class="snippet-list" aria-label="Hasil snippet">
         <button
@@ -283,11 +284,11 @@ onBeforeUnmount(() => window.clearTimeout(searchTimer));
             <h2>{{ selectedSnippet.title }}</h2>
           </div>
           <div class="snippet-actions">
-            <button class="snippet-action-button" type="button" :aria-pressed="selectedSnippet.is_favorite" :title="selectedSnippet.is_favorite ? 'Hapus dari favorit' : 'Tambahkan ke favorit'" @click="toggleFavorite(selectedSnippet)">
+            <button v-if="can('snippets', 'edit')" class="snippet-action-button" type="button" :aria-pressed="selectedSnippet.is_favorite" :title="selectedSnippet.is_favorite ? 'Hapus dari favorit' : 'Tambahkan ke favorit'" @click="toggleFavorite(selectedSnippet)">
               {{ selectedSnippet.is_favorite ? "★ Favorit" : "☆ Favorit" }}
             </button>
-            <button v-if="selectedSnippet.is_editable" class="snippet-action-button" type="button" @click="openEditor(selectedSnippet)">Edit</button>
-            <button v-if="selectedSnippet.is_editable" class="snippet-action-button is-danger" type="button" @click="removeSnippet(selectedSnippet)">Hapus</button>
+            <button v-if="can('snippets', 'edit') && (selectedSnippet.is_editable)" class="snippet-action-button" type="button" @click="openEditor(selectedSnippet)">Edit</button>
+            <button v-if="can('snippets', 'delete') && selectedSnippet.is_deletable" class="snippet-action-button is-danger" type="button" @click="removeSnippet(selectedSnippet)">Hapus</button>
           </div>
         </header>
 
@@ -295,7 +296,7 @@ onBeforeUnmount(() => window.clearTimeout(searchTimer));
           <span class="snippet-visibility-badge" :class="{ 'is-shared': selectedSnippet.visibility === 'shared' }">
             {{ selectedSnippet.visibility === "shared" ? "Dapat dilihat semua user" : "Pribadi untuk saya" }}
           </span>
-          <span v-if="!selectedSnippet.is_editable && selectedSnippet.visibility === 'shared'" class="snippet-readonly-label">Snippet bersama · hanya pemilik yang dapat mengedit</span>
+          <span v-if="!selectedSnippet.is_editable && selectedSnippet.visibility === 'shared'" class="snippet-readonly-label">Snippet bersama · akses baca</span>
           <div class="snippet-tags">
             <span v-for="tag in selectedSnippet.tags" :key="tag">#{{ tag }}</span>
           </div>
@@ -317,7 +318,7 @@ onBeforeUnmount(() => window.clearTimeout(searchTimer));
         <p class="snippet-eyebrow">SNIPPET LIBRARY</p>
         <h2>Simpan hal yang ingin kamu pakai lagi.</h2>
         <p>Command umum dan snippet milikmu tersedia dalam satu tempat yang bisa dicari dan disalin.</p>
-        <button type="button" @click="openEditor()">Buat snippet</button>
+        <button v-if="can('snippets', 'create')" type="button" @click="openEditor()">Buat snippet</button>
       </div>
     </section>
 

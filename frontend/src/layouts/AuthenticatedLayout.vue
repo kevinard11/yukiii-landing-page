@@ -5,47 +5,16 @@ import { useRouter } from "vue-router";
 import GlobalSearch from "../components/GlobalSearch.vue";
 import NotificationBell from "../components/NotificationBell.vue";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
+import { canOpen } from "../stores/permissions.js";
+import { navigationFor } from "../router/privateNavigation.js";
 import { logoutSession } from "../services/authService.js";
 
 const router = useRouter();
 const sidebarExpanded = ref(window.innerWidth > 760);
 const expandedMenuGroups = ref({ Home: true, Fitur: true, Admin: true });
 
-// Menu dashboard memiliki route sendiri agar fiturnya terpisah dari navigasi landing page.
-const isAdmin = computed(() => authSession.user?.role?.role_name === "admin");
-
-// Menu dikelompokkan menjadi area Home, Fitur, dan Admin agar navigasi mudah dipindai.
-const menuGroups = computed(() => {
-  const groups = [
-    {
-      label: "Home",
-      items: [
-        { label: "Dashboard", route: "/dashboard", icon: "⌂" },
-        ...(isAdmin.value ? [{ label: "Healthcheck", route: "/dashboard/healthcheck", icon: "◉" }] : []),
-      ],
-    },
-    {
-      label: "Fitur",
-      items: [
-        { label: "To-Do", route: "/dashboard/todo", icon: "✓" },
-        { label: "Pages", route: "/dashboard/pages", icon: "▤" },
-        { label: "Snippet", route: "/dashboard/snippets", icon: "⌘" },
-        { label: "Album", route: "/dashboard/album", icon: "▧" },
-      ],
-    },
-  ];
-  if (isAdmin.value) {
-    groups.push({
-      label: "Admin",
-      items: [
-        { label: "Audit Log", route: "/dashboard/audit-logs", icon: "≡" },
-        { label: "System", route: "/dashboard/settings", icon: "⚙" },
-        { label: "Trash", route: "/dashboard/trash", icon: "♲" },
-      ],
-    });
-  }
-  return groups;
-});
+// Perubahan izin mengubah menu karena canOpen membaca store reaktif.
+const menuGroups = computed(() => navigationFor(canOpen));
 
 // Toggle mengubah sidebar antara mode logo saja dan logo beserta label menu.
 function toggleSidebar() {
@@ -136,7 +105,7 @@ async function logout() {
 
     <div class="authenticated-main">
       <header class="authenticated-topbar">
-        <GlobalSearch />
+        <GlobalSearch v-if="canOpen('todos') && canOpen('pages')" />
         <span class="authenticated-topbar-user">Masuk sebagai <strong>{{ authSession.user?.username || "User" }}</strong></span>
         <NotificationBell />
       </header>

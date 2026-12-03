@@ -40,9 +40,9 @@ func (h *AuthSessionHandler) Session(w http.ResponseWriter, r *http.Request) {
 // @Tags Authentication
 // @Success 204 "Session cleared"
 // @Router /logout [post]
-func (h *AuthSessionHandler) Logout(w http.ResponseWriter, _ *http.Request) {
+func (h *AuthSessionHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	h.sessionCookie.Clear(w)
+	h.sessionCookie.ForRequest(r).Clear(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 
