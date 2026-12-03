@@ -18,6 +18,9 @@ import UserProfilePage from "../pages/UserProfilePage.vue";
 import TrashPage from "../pages/TrashPage.vue";
 import SnippetPage from "../pages/SnippetPage.vue";
 import AuditLogPage from "../pages/AuditLogPage.vue";
+import RolesPage from "../pages/RolesPage.vue";
+import { mayOpenRoute, workspaceHome } from "./privateNavigation.js";
+import { canOpen, loadPermissions } from "../stores/permissions.js";
 import AuthenticatedLayout from "../layouts/AuthenticatedLayout.vue";
 import { authSession, authSessionReady, isAuthenticated, restoreAuthSession } from "../stores/authSession.js";
 
@@ -62,15 +65,16 @@ const routes = [
     meta: { requiresAuth: true },
     children: [
       { path: "", name: "dashboard", component: DashboardPage, meta: { title: "Home — KevInside" } },
-      { path: "healthcheck", name: "dashboard-healthcheck", component: HealthcheckPage, meta: { title: "Healthcheck — KevInside", requiresAdmin: true } },
+      { path: "healthcheck", name: "dashboard-healthcheck", component: HealthcheckPage, meta: { title: "Healthcheck — KevInside" } },
       { path: "todo", name: "dashboard-todo", component: TodoPage, meta: { title: "To-Do — KevInside" } },
       { path: "pages", name: "dashboard-pages", component: PagesPage, meta: { title: "Pages — KevInside" } },
       { path: "trash", name: "dashboard-trash", component: TrashPage, meta: { title: "Trash — KevInside" } },
       { path: "snippets", name: "dashboard-snippets", component: SnippetPage, meta: { title: "Snippets — KevInside" } },
       { path: "album", name: "dashboard-album", component: AlbumPage, meta: { title: "Album — KevInside" } },
       { path: "profile", name: "dashboard-profile", component: UserProfilePage, meta: { title: "Profil saya — KevInside" } },
-      { path: "audit-logs", name: "dashboard-audit-logs", component: AuditLogPage, meta: { title: "Audit Log — KevInside", requiresAdmin: true } },
-      { path: "settings", name: "dashboard-settings", component: AdminSettingsPage, meta: { title: "Settings — KevInside", requiresAdmin: true } },
+      { path: "audit-logs", name: "dashboard-audit-logs", component: AuditLogPage, meta: { title: "Audit Log — KevInside" } },
+      { path: "roles", name: "dashboard-roles", component: RolesPage, meta: { title: "Role — KevInside", feature: "roles" } },
+      { path: "settings", name: "dashboard-settings", component: AdminSettingsPage, meta: { title: "Settings — KevInside" } },
     ],
   },
   { path: "/:pathMatch(.*)*", redirect: { name: "home" } },
@@ -96,9 +100,12 @@ router.beforeEach(async (to) => {
     return { name: "login", query: { redirect: to.fullPath } };
   }
 
-  // Route admin tetap terkunci di sisi frontend selain pemeriksaan otorisasi backend.
-  if (to.meta.requiresAdmin && authSession.user?.role?.role_name !== "admin") {
-    return { name: "dashboard" };
+  // Ambil izin terbaru saat berpindah halaman. API sendiri tetap memeriksa setiap request.
+  if (to.meta.requiresAuth) await loadPermissions();
+  // Gunakan pemeriksaan yang juga menyusun sidebar, termasuk saat URL dibuka langsung.
+  if (to.meta.requiresAuth && !mayOpenRoute(to.name, canOpen)) {
+    const home = workspaceHome(canOpen);
+    if (home !== to.name) return { name: home };
   }
 
   // Pengguna yang masih memiliki sesi diarahkan ke workspace saat membuka alamat root aplikasi.

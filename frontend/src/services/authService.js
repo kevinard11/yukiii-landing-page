@@ -1,14 +1,24 @@
 // Fungsi service memetakan alur autentikasi frontend ke endpoint backend.
-import { checkBackendHealth, requestJson } from "./apiClient.js";
+import { ApiError, checkBackendHealth, requestJson } from "./apiClient.js";
 
 // Login mengirim tepat satu field identitas sesuai pilihan username atau email.
 export async function login({ identityType, identifier, password }) {
   await checkBackendHealth();
 
-  return requestJson("/login", {
+  await requestJson("/login", {
     method: "POST",
     body: { [identityType]: identifier, password },
   });
+
+  // Periksa cookie sebelum router membuka dashboard agar sesi gagal tidak memicu login berulang.
+  try {
+    return await requestJson("/session");
+  } catch (error) {
+    if (error.status === 401) {
+      throw new ApiError("Login diterima, tetapi sesi tidak dapat dibuka. Periksa alamat aplikasi dan izin cookie browser.", 401);
+    }
+    throw error;
+  }
 }
 
 // logoutSession meminta backend menghapus cookie sesi dari browser.

@@ -34,16 +34,27 @@ func NewUserHandler(users userService) *UserHandler {
 
 // GetAllUser returns every user with its profile.
 // @Summary List users
-// @Description Returns all user accounts and their profile information.
+// @Description Returns all user accounts and their profile information for the built-in administrator.
 // @Tags Users
 // @Produce json
 // @Security BearerAuth
 // @Success 200 {array} models.User
 // @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // GetAllUser Mengambil daftar user beserta data profil dan role.
 // @Router /user [get]
 func (h *UserHandler) GetAllUser(w http.ResponseWriter, r *http.Request) {
+	// Daftar lengkap memuat profil dan email; pengelola role memakai endpoint ringkas /api/rbac/users.
+	principal, ok := AuthenticatedPrincipal(r.Context())
+	if !ok {
+		writeUnauthorized(w)
+		return
+	}
+	if principal.Role.RoleName != "admin" {
+		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "Daftar profil hanya tersedia untuk admin"})
+		return
+	}
 	// Context ini dibatalkan bersama request pemanggil atau saat batas waktu tercapai.
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
@@ -60,7 +71,7 @@ func (h *UserHandler) GetAllUser(w http.ResponseWriter, r *http.Request) {
 
 // GetUser returns one user by numeric ID or username.
 // @Summary Get user details
-// @Description The path identifier can be a numeric user_id or username. The response includes profile information.
+// @Description Users can read their own profile by ID or username. The built-in administrator can read other profiles.
 // @Tags Users
 // @Produce json
 // @Security BearerAuth
@@ -81,6 +92,17 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 		writeUserServiceError(w, "Gagal mengambil user", err)
 		return
 	}
+	// Profil personal tetap bisa dibuka. ID profil orang lain tidak memberi akses lintas pengguna.
+	principal, ok := AuthenticatedPrincipal(r.Context())
+	if !ok {
+		writeUnauthorized(w)
+		return
+	}
+	if principal.UserID != user.UserID && principal.Role.RoleName != "admin" {
+		writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Pengguna tidak ditemukan"})
+		return
+	}
+
 	writeJSON(w, http.StatusOK, user)
 }
 

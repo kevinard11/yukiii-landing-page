@@ -63,12 +63,12 @@ func (r *TodoRepository) CreateTodo(ctx context.Context, todo models.Todo, posit
 			position, start_at, due_at, completed_at
 		)
 		VALUES (
-			$1, $2, $3, $4, $5, $6,
+			$1, $2, $3, $4, $5::varchar(20), $6,
 			COALESCE($7::bigint, (
 				SELECT COALESCE(MAX(position), 0) + 1024
 				FROM public.todos
 				WHERE user_id = $1 AND is_deleted = FALSE
-				  AND status = $5
+				  AND status = $5::varchar(20)
 				  AND parent_todo_id IS NOT DISTINCT FROM $2
 			)), $8, $9, $10
 		)
@@ -102,8 +102,8 @@ func (r *TodoRepository) ListTodos(ctx context.Context, userID int64, filter mod
 	if filter.Priority != nil {
 		priority = string(*filter.Priority)
 	}
-	const filters = `
-		user_id = $1
+	owner, scopeArgs := ownerPredicate(ctx, "user_id", 1, 8)
+	filters := owner + `
 		AND is_deleted = FALSE
 		AND ($2::text IS NULL OR status = $2)
 		AND ($3::text IS NULL OR priority = $3)
@@ -112,9 +112,10 @@ func (r *TodoRepository) ListTodos(ctx context.Context, userID int64, filter mod
 		AND ($6::timestamptz IS NULL OR due_at <= $6)
 		AND ($7 = '' OR title ILIKE '%' || $7 || '%' OR description ILIKE '%' || $7 || '%')
 	`
+	args := append([]any{userID, status, priority, filter.ParentTodoID, filter.DueAfter, filter.DueBefore, filter.Search}, scopeArgs...)
 	var total int64
 	if err := r.db.QueryRow(ctx, "SELECT COUNT(*) FROM public.todos WHERE "+filters,
-		userID, status, priority, filter.ParentTodoID, filter.DueAfter, filter.DueBefore, filter.Search,
+		args...,
 	).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count todos: %w", err)
 	}
@@ -131,8 +132,7 @@ func (r *TodoRepository) ListTodos(ctx context.Context, userID int64, filter mod
 			WHEN 'done' THEN 4
 			ELSE 5
 		END, position, todo_id
-		LIMIT $8 OFFSET $9
-	`, userID, status, priority, filter.ParentTodoID, filter.DueAfter, filter.DueBefore, filter.Search, filter.Limit, filter.Offset)
+		LIMIT `+pageParameters(len(args)), append(args, filter.Limit, filter.Offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("query todos: %w", err)
 	}
@@ -447,6 +447,11 @@ func getTodoLinks(ctx context.Context, queryer todoLinkQueryer, userID int64, to
 	if len(todoIDs) == 0 {
 		return linksByTodo, nil
 	}
+	actorID := models.RequestAccessScope(ctx).ActorID
+	if actorID == 0 {
+		actorID = userID
+	}
+	owner, scopeArgs := relatedOwnerPredicate(ctx, "pages", "p.user_id", 1, 4)
 	rows, err := queryer.Query(ctx, `
 		SELECT l.todo_id, l.todo_link_id,
 		       CASE WHEN l.page_id IS NOT NULL THEN 'page' ELSE 'url' END,
@@ -456,9 +461,10 @@ func getTodoLinks(ctx context.Context, queryer todoLinkQueryer, userID int64, to
 		       l.position
 		FROM public.todo_links l
 		LEFT JOIN public.pages p ON p.page_id = l.page_id AND p.user_id = l.user_id
-		WHERE l.user_id = $1 AND l.todo_id = ANY($2::bigint[]) AND l.is_deleted=FALSE AND (l.page_id IS NULL OR p.is_deleted=FALSE)
+		WHERE l.todo_id = ANY($2::bigint[]) AND l.is_deleted=FALSE AND $3::bigint > 0
+		  AND (l.page_id IS NULL OR (p.is_deleted=FALSE AND `+owner+`)) AND $1::bigint > 0
 		ORDER BY l.todo_id, l.position, l.todo_link_id
-	`, userID, todoIDs)
+	`, append([]any{actorID, todoIDs, userID}, scopeArgs...)...)
 	if err != nil {
 		return nil, fmt.Errorf("query todo links: %w", err)
 	}

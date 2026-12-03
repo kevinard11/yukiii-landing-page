@@ -153,6 +153,7 @@ backend-start:
 	@if [ -f "$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env)" ]; then set -a; . ./$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env); set +a; fi; \
 	export MINIO_ENDPOINT=yukiii-minio.com:443 MINIO_PUBLIC_ENDPOINT=yukiii-minio.com:443 MINIO_USE_SSL=true; \
 	export AUTH_COOKIE_SECURE=true AUTH_ALLOWED_ORIGINS=https://yukiii-kevinside.com PASSWORD_RESET_URL=https://yukiii-kevinside.com/reset-password; \
+	export AUTH_LOCAL_HTTP_ORIGINS=http://localhost:5173,http://127.0.0.1:5173; \
 	export WAZUH_HEALTHCHECK_URL=https://yukiii-wazuh.com/ WAZUH_SYSLOG_ADDRESS=127.0.0.1:514 WAZUH_SYSLOG_ENABLED=true; \
 	if [ -s "$(EDGE_AUDIT_TOKEN_FILE)" ]; then export AUDIT_PROXY_TOKEN_FILE="$(EDGE_AUDIT_TOKEN_FILE)"; fi; \
 	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" AUTH_COOKIE_NAME="$${AUTH_COOKIE_NAME:-kevinside_dev_session}" AUTH_COOKIE_SECURE="$${AUTH_COOKIE_SECURE:-}" AUTH_COOKIE_SAME_SITE="$${AUTH_COOKIE_SAME_SITE:-lax}" AUTH_ALLOWED_ORIGINS="$${AUTH_ALLOWED_ORIGINS:-}" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED="$${WAZUH_SYSLOG_ENABLED:-false}" WAZUH_HEALTHCHECK_ADDRESS="$${WAZUH_LOCAL_HEALTHCHECK_ADDRESS:-$(WAZUH_LOCAL_HEALTHCHECK_ADDRESS)}" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi

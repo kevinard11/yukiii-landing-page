@@ -40,6 +40,8 @@ services:
       MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
       WAZUH_SYSLOG_ENABLED: ${WAZUH_SYSLOG_ENABLED:-true}
       WAZUH_SYSLOG_ADDRESS: ${WAZUH_SYSLOG_ADDRESS:-wazuh-syslog:514}
+      FRONTEND_HEALTHCHECK_URL: http://frontend:5173/
+      NGINX_HEALTHCHECK_URL: ${NGINX_HEALTHCHECK_URL:-https://yukiii-kevinside.com/}
       WAZUH_HEALTHCHECK_ADDRESS: ${WAZUH_HEALTHCHECK_ADDRESS:-wazuh-syslog:55000}
       WAZUH_SYSLOG_QUEUE_PATH: /var/lib/kevinside/wazuh-syslog-queue.log
     volumes:

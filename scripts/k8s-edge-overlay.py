@@ -17,6 +17,7 @@ def main():
     # Domain yang sama menjaga SNI dan tanda tangan S3 antara browser dan Pod.
     settings = {
         "AUTH_COOKIE_SECURE": "true",
+        "AUTH_LOCAL_HTTP_ORIGINS": "http://localhost:5174,http://127.0.0.1:5174",
         "AUTH_ALLOWED_ORIGINS": "https://yukiii-kevinside.com",
         "PASSWORD_RESET_URL": "https://yukiii-kevinside.com/reset-password",
         "MINIO_ENDPOINT": "yukiii-minio.com:443",
@@ -31,7 +32,7 @@ def main():
     patch = {
         "apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "backend"},
         "spec": {"template": {"spec": {
-            "hostAliases": [{"ip": edge_ip, "hostnames": ["yukiii-minio.com", "yukiii-wazuh.com"]}],
+            "hostAliases": [{"ip": edge_ip, "hostnames": ["yukiii-minio.com", "yukiii-wazuh.com", "yukiii-kevinside.com"]}],
             "volumes": [
                 {"name": "edge-ca", "configMap": {"name": "kevinside-edge-ca"}},
                 {"name": "edge-audit", "secret": {"secretName": "kevinside-edge-audit", "defaultMode": 256}},

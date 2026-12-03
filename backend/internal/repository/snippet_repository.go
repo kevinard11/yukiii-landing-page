@@ -64,8 +64,10 @@ func (r *SnippetRepository) LanguageExists(ctx context.Context, code string) (bo
 // ListSnippets hanya mengembalikan snippet shared dan private milik user peminta.
 func (r *SnippetRepository) ListSnippets(ctx context.Context, userID int64, filter models.SnippetFilter) ([]models.Snippet, int, error) {
 	var total int
+	owner, scopeArgs := ownerPredicate(ctx, "s.user_id", 1, 6)
+	args := append([]any{userID, filter.Query, nullableLanguage(filter.Language), nullableVisibility(filter.Visibility), filter.FavoriteOnly}, scopeArgs...)
 	where := `s.is_deleted=FALSE
-		AND (s.visibility='shared' OR s.user_id=$1)
+		AND (` + sharedSnippetPredicate(ctx) + ` OR ` + owner + `)
 		AND ($2='' OR strpos(lower(s.title),lower($2))>0 OR strpos(lower(s.description),lower($2))>0
 			OR strpos(lower(s.content),lower($2))>0 OR strpos(lower(array_to_string(s.tags,' ')),lower($2))>0)
 		AND ($3::text IS NULL OR s.language=$3)
@@ -73,21 +75,22 @@ func (r *SnippetRepository) ListSnippets(ctx context.Context, userID int64, filt
 		AND (NOT $5 OR EXISTS (SELECT 1 FROM public.snippet_favorites f
 			WHERE f.snippet_id=s.snippet_id AND f.user_id=$1 AND f.is_deleted=FALSE))`
 	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.snippets s WHERE `+where,
-		userID, filter.Query, nullableLanguage(filter.Language), nullableVisibility(filter.Visibility), filter.FavoriteOnly).Scan(&total); err != nil {
+		args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count visible snippets: %w", err)
 	}
+	editable, deletable, accessArgs := snippetActions(ctx, len(args)+1)
+	rowArgs := append(append([]any{}, args...), accessArgs...)
 	rows, err := r.db.Query(ctx, `
 		SELECT s.snippet_id, s.visibility, s.language, s.title, s.description, s.content, s.tags,
 		       EXISTS (SELECT 1 FROM public.snippet_favorites f
 		               WHERE f.snippet_id=s.snippet_id AND f.user_id=$1 AND f.is_deleted=FALSE),
-		       COALESCE(s.user_id=$1,FALSE), s.created_at, s.updated_at
+		       `+editable+`, `+deletable+`, s.created_at, s.updated_at
 		FROM public.snippets s
 		WHERE `+where+`
 		ORDER BY EXISTS (SELECT 1 FROM public.snippet_favorites f
 		                 WHERE f.snippet_id=s.snippet_id AND f.user_id=$1 AND f.is_deleted=FALSE) DESC,
 		         s.updated_at DESC, s.snippet_id DESC
-		LIMIT $6 OFFSET $7
-	`, userID, filter.Query, nullableLanguage(filter.Language), nullableVisibility(filter.Visibility), filter.FavoriteOnly, filter.Limit, filter.Offset)
+		LIMIT `+pageParameters(len(rowArgs)), append(rowArgs, filter.Limit, filter.Offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("query visible snippets: %w", err)
 	}
@@ -108,15 +111,18 @@ func (r *SnippetRepository) ListSnippets(ctx context.Context, userID int64, filt
 
 // GetSnippetByID mengambil snippet yang boleh dilihat user, termasuk snippet bawaan bersama.
 func (r *SnippetRepository) GetSnippetByID(ctx context.Context, userID, snippetID int64) (models.Snippet, error) {
+	owner, scopeArgs := ownerPredicate(ctx, "s.user_id", 1, 3)
+	args := append([]any{userID, snippetID}, scopeArgs...)
+	editable, deletable, accessArgs := snippetActions(ctx, len(args)+1)
 	item, err := scanSnippet(r.db.QueryRow(ctx, `
 		SELECT s.snippet_id, s.visibility, s.language, s.title, s.description, s.content, s.tags,
 		       EXISTS (SELECT 1 FROM public.snippet_favorites f
 		               WHERE f.snippet_id=s.snippet_id AND f.user_id=$1 AND f.is_deleted=FALSE),
-		       COALESCE(s.user_id=$1,FALSE), s.created_at, s.updated_at
+		       `+editable+`, `+deletable+`, s.created_at, s.updated_at
 		FROM public.snippets s
 		WHERE s.snippet_id=$2 AND s.is_deleted=FALSE
-		  AND (s.visibility='shared' OR s.user_id=$1)
-	`, userID, snippetID))
+		  AND (`+sharedSnippetPredicate(ctx)+` OR `+owner+`)
+	`, append(args, accessArgs...)...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.Snippet{}, models.ErrSnippetNotFound
 	}
@@ -186,15 +192,17 @@ func (r *SnippetRepository) DeleteSnippet(ctx context.Context, userID, snippetID
 
 // ListDeletedSnippets hanya mengambil snippet terhapus milik user peminta.
 func (r *SnippetRepository) ListDeletedSnippets(ctx context.Context, userID int64, limit, offset int) ([]models.DeletedSnippet, int, error) {
+	owner, scopeArgs := ownerPredicate(ctx, "user_id", 1, 2)
+	args := append([]any{userID}, scopeArgs...)
 	var total int
-	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.snippets WHERE user_id=$1 AND is_deleted=TRUE`, userID).Scan(&total); err != nil {
+	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.snippets WHERE `+owner+` AND is_deleted=TRUE`, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count deleted snippets: %w", err)
 	}
 	rows, err := r.db.Query(ctx, `
 		SELECT snippet_id, visibility, language, title, updated_at
-		FROM public.snippets WHERE user_id=$1 AND is_deleted=TRUE
-		ORDER BY updated_at DESC, snippet_id DESC LIMIT $2 OFFSET $3
-	`, userID, limit, offset)
+		FROM public.snippets WHERE `+owner+` AND is_deleted=TRUE
+		ORDER BY updated_at DESC, snippet_id DESC LIMIT `+pageParameters(len(args))+`
+	`, append(args, limit, offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("query deleted snippets: %w", err)
 	}
@@ -280,7 +288,7 @@ func scanSnippet(row rowScanner) (models.Snippet, error) {
 	item := models.Snippet{Tags: []string{}}
 	var visibility, language string
 	err := row.Scan(&item.SnippetID, &visibility, &language, &item.Title, &item.Description,
-		&item.Content, &item.Tags, &item.IsFavorite, &item.IsEditable, &item.CreatedAt, &item.UpdatedAt)
+		&item.Content, &item.Tags, &item.IsFavorite, &item.IsEditable, &item.IsDeletable, &item.CreatedAt, &item.UpdatedAt)
 	if err != nil {
 		return models.Snippet{}, err
 	}
@@ -314,4 +322,35 @@ func dereferenceTags(value *[]string) []string {
 		return []string{}
 	}
 	return *value
+}
+
+// sharedSnippetPredicate mempertahankan publikasi snippet sesuai izin eksplisit role.
+func sharedSnippetPredicate(ctx context.Context) string {
+	for _, permission := range models.RequestAccessScope(ctx).Permissions {
+		if permission.Feature == "snippets" && permission.Action == "read_shared" {
+			return "s.visibility='shared'"
+		}
+	}
+	return "(s.visibility='shared' AND s.user_id IS NULL)"
+}
+
+// snippetActions membuat indikator UI dari kebijakan edit dan hapus yang dapat memiliki cakupan berbeda.
+func snippetActions(ctx context.Context, nextArg int) (string, string, []any) {
+	scope := models.RequestAccessScope(ctx)
+	if scope.Feature == "" {
+		const own = "COALESCE(s.user_id=$1,FALSE)"
+		return own, own, nil
+	}
+	actions := map[string]string{"edit": "FALSE", "delete": "FALSE"}
+	var args []any
+	for _, permission := range scope.Permissions {
+		if _, tracked := actions[permission.Action]; !tracked || permission.Feature != "snippets" {
+			continue
+		}
+		scope.Permission = permission
+		clause, extra := ownerPredicate(models.WithAccessScope(ctx, scope), "s.user_id", 1, nextArg+len(args))
+		actions[permission.Action] = "COALESCE(s.user_id IS NOT NULL AND (" + clause + "),FALSE)"
+		args = append(args, extra...)
+	}
+	return actions["edit"], actions["delete"], args
 }

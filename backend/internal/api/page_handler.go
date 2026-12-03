@@ -150,7 +150,7 @@ func (h *PageHandler) GetPage(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	page, err := h.pages.GetPage(ctx, principal.UserID, pageID)
+	page, err := h.pages.GetPage(ctx, resourceOwnerID(ctx, principal.UserID), pageID)
 	if err != nil {
 		if errors.Is(err, business.ErrPageNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Halaman tidak ditemukan"})
@@ -251,7 +251,7 @@ func (h *PageHandler) UpdatePage(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	page, err := h.pages.UpdatePage(ctx, principal.UserID, pageID, request)
+	page, err := h.pages.UpdatePage(ctx, resourceOwnerID(ctx, principal.UserID), pageID, request)
 	if err != nil {
 		if errors.Is(err, business.ErrInvalidPageInput) {
 			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Data halaman atau format dokumen blok tidak valid"})
@@ -295,7 +295,7 @@ func (h *PageHandler) DeletePage(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	if err := h.pages.DeletePage(ctx, principal.UserID, pageID); err != nil {
+	if err := h.pages.DeletePage(ctx, resourceOwnerID(ctx, principal.UserID), pageID); err != nil {
 		if errors.Is(err, business.ErrPageNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Halaman tidak ditemukan"})
 			return
@@ -370,7 +370,7 @@ func (h *PageHandler) UploadPageImage(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	image, err := h.pages.UploadPageImage(ctx, principal.UserID, pageID, header.Filename, r.FormValue("alt_text"), data)
+	image, err := h.pages.UploadPageImage(ctx, resourceOwnerID(ctx, principal.UserID), pageID, header.Filename, r.FormValue("alt_text"), data)
 	if err != nil {
 		if errors.Is(err, business.ErrInvalidPageInput) {
 			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Format gambar tidak didukung atau tidak valid; alt_text maksimal 500 karakter"})
@@ -417,7 +417,7 @@ func (h *PageHandler) GetPageImage(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	image, err := h.pages.GetPageImage(ctx, principal.UserID, pageID, imageID)
+	image, err := h.pages.GetPageImage(ctx, resourceOwnerID(ctx, principal.UserID), pageID, imageID)
 	if err != nil {
 		if errors.Is(err, business.ErrPageImageNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Gambar halaman tidak ditemukan"})
@@ -459,7 +459,7 @@ func (h *PageHandler) DeletePageImage(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	if err := h.pages.DeletePageImage(ctx, principal.UserID, pageID, imageID); err != nil {
+	if err := h.pages.DeletePageImage(ctx, resourceOwnerID(ctx, principal.UserID), pageID, imageID); err != nil {
 		if errors.Is(err, business.ErrPageImageNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Gambar halaman tidak ditemukan"})
 			return

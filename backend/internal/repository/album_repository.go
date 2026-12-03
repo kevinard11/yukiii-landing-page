@@ -43,12 +43,13 @@ func (r *AlbumRepository) CreateAlbum(ctx context.Context, userID int64, title, 
 
 // GetAlbumsByUserID mengambil album milik user di PostgreSQL.
 func (r *AlbumRepository) GetAlbumsByUserID(ctx context.Context, userID int64) ([]models.Album, error) {
+	owner, scopeArgs := ownerPredicate(ctx, "user_id", 1, 2)
 	rows, err := r.db.Query(ctx, `
 		SELECT album_id, user_id, title, description, created_at, updated_at
 		FROM public.albums
-		WHERE user_id = $1 AND is_deleted=FALSE
+		WHERE `+owner+` AND is_deleted=FALSE
 		ORDER BY created_at DESC, album_id DESC
-	`, userID)
+	`, append([]any{userID}, scopeArgs...)...)
 	if err != nil {
 		return nil, fmt.Errorf("query albums for user: %w", err)
 	}

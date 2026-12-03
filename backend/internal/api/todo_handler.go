@@ -166,7 +166,7 @@ func (h *TodoHandler) GetTodo(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	detail, err := h.todos.GetTodoDetail(ctx, principal.UserID, todoID)
+	detail, err := h.todos.GetTodoDetail(ctx, resourceOwnerID(ctx, principal.UserID), todoID)
 	if err != nil {
 		if errors.Is(err, business.ErrTodoNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Task tidak ditemukan"})
@@ -209,7 +209,7 @@ func (h *TodoHandler) UpdateTodo(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	todo, err := h.todos.UpdateTodo(ctx, principal.UserID, todoID, business.UpdateTodoInput{
+	todo, err := h.todos.UpdateTodo(ctx, resourceOwnerID(ctx, principal.UserID), todoID, business.UpdateTodoInput{
 		Title: request.Title, Description: request.Description, Status: request.Status,
 		Priority: request.Priority, Position: request.Position,
 		StartAtSet: request.StartAt.Set, StartAt: request.StartAt.Value,
@@ -280,7 +280,7 @@ func (h *TodoHandler) DeleteTodo(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	if err := h.todos.DeleteTodo(ctx, principal.UserID, todoID); err != nil {
+	if err := h.todos.DeleteTodo(ctx, resourceOwnerID(ctx, principal.UserID), todoID); err != nil {
 		if errors.Is(err, business.ErrInvalidTodoInput) {
 			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "ID task tidak valid"})
 			return

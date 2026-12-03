@@ -36,17 +36,20 @@ func (r *AuditLogRepository) Record(ctx context.Context, event models.AuditEvent
 
 // List mengambil audit terbaru dengan filter yang sudah divalidasi business layer.
 func (r *AuditLogRepository) List(ctx context.Context, filter models.AuditLogFilter) (models.AuditLogList, error) {
-	const where = `
+	scope := models.RequestAccessScope(ctx)
+	owner, scopeArgs := ownerPredicate(ctx, "actor_user_id", 8, 9)
+	where := `
 		($1::bigint IS NULL OR actor_user_id=$1)
 		AND ($2='' OR COALESCE(actor_username,'') ILIKE '%' || $2 || '%' OR COALESCE(actor_identifier,'') ILIKE '%' || $2 || '%')
 		AND ($3='' OR action=$3)
 		AND ($4::integer IS NULL OR response_status=$4)
 		AND ($5::timestamptz IS NULL OR occurred_at >= $5)
 		AND ($6::timestamptz IS NULL OR occurred_at <= $6)
-		AND ($7='' OR source_ip=$7)`
+		AND ($7='' OR source_ip=$7) AND ` + owner
+	args := append([]any{filter.UserID, filter.Actor, filter.Action, filter.Status, filter.From, filter.To, filter.SourceIP, scope.ActorID}, scopeArgs...)
 	var total int64
 	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM public.audit_logs WHERE `+where,
-		filter.UserID, filter.Actor, filter.Action, filter.Status, filter.From, filter.To, filter.SourceIP).Scan(&total); err != nil {
+		args...).Scan(&total); err != nil {
 		return models.AuditLogList{}, fmt.Errorf("count audit logs: %w", err)
 	}
 	rows, err := r.db.Query(ctx, `
@@ -56,8 +59,7 @@ func (r *AuditLogRepository) List(ctx context.Context, filter models.AuditLogFil
 		FROM public.audit_logs
 		WHERE `+where+`
 		ORDER BY occurred_at DESC, audit_log_id DESC
-		LIMIT $8 OFFSET $9
-	`, filter.UserID, filter.Actor, filter.Action, filter.Status, filter.From, filter.To, filter.SourceIP, filter.Limit, filter.Offset)
+		LIMIT `+pageParameters(len(args)), append(args, filter.Limit, filter.Offset)...)
 	if err != nil {
 		return models.AuditLogList{}, fmt.Errorf("query audit logs: %w", err)
 	}

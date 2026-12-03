@@ -117,7 +117,7 @@ func (h *TrashSearchHandler) RestoreTodo(w http.ResponseWriter, r *http.Request)
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
-	if err := h.service.RestoreTodo(ctx, principal.UserID, todoID); err != nil {
+	if err := h.service.RestoreTodo(ctx, resourceOwnerID(ctx, principal.UserID), todoID); err != nil {
 		if errors.Is(err, models.ErrTrashItemNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "To-Do tidak ditemukan di Trash"})
 			return
@@ -156,7 +156,7 @@ func (h *TrashSearchHandler) RestorePage(w http.ResponseWriter, r *http.Request)
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
-	if err := h.service.RestorePage(ctx, principal.UserID, pageID); err != nil {
+	if err := h.service.RestorePage(ctx, resourceOwnerID(ctx, principal.UserID), pageID); err != nil {
 		if errors.Is(err, models.ErrTrashItemNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Pages tidak ditemukan di Trash"})
 			return

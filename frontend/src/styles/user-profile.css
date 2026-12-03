@@ -36,3 +36,61 @@
   .user-profile-status { margin-left: 74px; }
   .user-profile-fields { grid-template-columns: 1fr; }
 }
+
+.profile-password h2 {
+  margin: 0 0 .5rem;
+  color: #273751;
+  font-size: 1.2rem;
+}
+
+.profile-password p {
+  margin: 0 0 1rem;
+  color: #455671;
+  font-size: .95rem;
+  line-height: 1.55;
+}
+
+.profile-password fieldset {
+  display: grid;
+  gap: .5rem;
+  max-width: 28rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profile-password label {
+  font-size: .95rem;
+  font-weight: 650;
+}
+
+.profile-password input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-bottom: .45rem;
+  padding: .55rem .75rem;
+  border: 1px solid #aebdd0;
+  border-radius: .5rem;
+  background: #fff;
+  color: #273751;
+  font: inherit;
+}
+
+.profile-password button {
+  justify-self: start;
+  padding: .7rem 1rem;
+  border: 0;
+  border-radius: .5rem;
+  background: #2057a6;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.profile-password button:not(:disabled):hover { background: #184685; }
+.profile-password button:disabled { opacity: .7; cursor: wait; }
+.profile-password :focus-visible { outline: 2px solid #2667b7; outline-offset: 2px; }
+.profile-password .profile-password-error { margin: .8rem 0 0; color: #9b2727; }
+.profile-password .profile-password-success { margin: .8rem 0 0; color: #216343; }

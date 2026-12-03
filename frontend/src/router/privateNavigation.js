@@ -1,0 +1,38 @@
+// Sidebar dan route guard memakai daftar fitur yang sama agar akses menu konsisten.
+const menu = [
+  { label: "Home", items: [
+    { name: "dashboard", feature: "dashboard", label: "Dashboard", route: "/dashboard", icon: "⌂" },
+    { name: "dashboard-healthcheck", feature: "healthcheck", label: "Healthcheck", route: "/dashboard/healthcheck", icon: "◉" },
+  ] },
+  { label: "Fitur", items: [
+    { name: "dashboard-todo", feature: "todos", label: "To-Do", route: "/dashboard/todo", icon: "✓" },
+    { name: "dashboard-pages", feature: "pages", label: "Pages", route: "/dashboard/pages", icon: "▤" },
+    { name: "dashboard-snippets", feature: "snippets", label: "Snippet", route: "/dashboard/snippets", icon: "⌘" },
+    { name: "dashboard-album", feature: "albums", label: "Album", route: "/dashboard/album", icon: "▧" },
+  ] },
+  { label: "Admin", items: [
+    { name: "dashboard-audit-logs", feature: "audit_logs", label: "Audit Log", route: "/dashboard/audit-logs", icon: "≡" },
+    { name: "dashboard-settings", feature: "system", label: "System", route: "/dashboard/settings", icon: "⚙" },
+    { name: "dashboard-trash", feature: "trash", label: "Trash", route: "/dashboard/trash", icon: "♲" },
+    { name: "dashboard-roles", feature: "roles", label: "Role dan akses", route: "/dashboard/roles", icon: "⚿" },
+  ] },
+];
+
+const byRoute = new Map(menu.flatMap(({ items }) => items.map(({ name, feature }) => [name, feature])));
+
+export function navigationFor(canOpen) {
+  return menu.map((group) => ({
+    ...group, items: group.items.filter(({ feature }) => canOpen(feature)),
+  })).filter(({ items }) => items.length);
+}
+
+// Gunakan halaman pertama yang diizinkan sebagai tujuan awal, termasuk untuk role khusus.
+export function workspaceHome(canOpen) {
+  return navigationFor(canOpen)[0]?.items[0]?.name ?? "dashboard";
+}
+
+export function mayOpenRoute(name, canOpen) {
+  const feature = byRoute.get(name);
+  if (!feature) return true; // Profil dan halaman publik tidak memiliki izin fitur.
+  return canOpen(feature);
+}

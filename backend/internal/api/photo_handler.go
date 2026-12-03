@@ -94,7 +94,7 @@ func (h *PhotoHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	photo, err := h.photos.UploadPhoto(ctx, principal.UserID, albumID, header.Filename, r.FormValue("notes"), data)
+	photo, err := h.photos.UploadPhoto(ctx, resourceOwnerID(ctx, principal.UserID), albumID, header.Filename, r.FormValue("notes"), data)
 	if err != nil {
 		if errors.Is(err, business.ErrInvalidPhotoInput) {
 			writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "Format gambar tidak didukung atau tidak valid, atau notes melebihi 2000 karakter"})
@@ -141,7 +141,7 @@ func (h *PhotoHandler) GetPhoto(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	photo, err := h.photos.GetPhoto(ctx, principal.UserID, albumID, photoID)
+	photo, err := h.photos.GetPhoto(ctx, resourceOwnerID(ctx, principal.UserID), albumID, photoID)
 	if err != nil {
 		if errors.Is(err, business.ErrPhotoNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Foto tidak ditemukan"})
@@ -184,7 +184,7 @@ func (h *PhotoHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
 	defer cancel()
-	if err := h.photos.DeletePhoto(ctx, principal.UserID, albumID, photoID); err != nil {
+	if err := h.photos.DeletePhoto(ctx, resourceOwnerID(ctx, principal.UserID), albumID, photoID); err != nil {
 		if errors.Is(err, business.ErrPhotoNotFound) {
 			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "Foto tidak ditemukan"})
 			return

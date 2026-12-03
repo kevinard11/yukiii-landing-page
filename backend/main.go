@@ -73,6 +73,11 @@ func main() {
 	}
 
 	userRepository := repository.NewUserRepository(dbPool)
+	// Izin selalu dibaca dari database agar perubahan role tidak menunggu token kedaluwarsa.
+	permissionRepository := repository.NewPermissionRepository(dbPool)
+	permissionService := business.NewPermissionService(permissionRepository)
+	permissionHandler := api.NewPermissionHandler(permissionService)
+	rbacHandler := api.NewRBACHandler(repository.NewRBACRepository(dbPool))
 	serviceHealth := business.NewServiceHealthService(map[string]business.HealthCheckFunc{
 		"minio": func(ctx context.Context) error {
 			if albumObjectStore == nil {
@@ -80,7 +85,9 @@ func main() {
 			}
 			return albumObjectStore.CheckBucket(ctx)
 		},
-		"wazuh": wazuhHealthCheck(),
+		"wazuh":    wazuhHealthCheck(),
+		"nginx":    business.HTTPHealthCheckAt(envOr("NGINX_HEALTHCHECK_URL", "https://yukiii-kevinside.com/"), true, strings.TrimSpace(os.Getenv("NGINX_HEALTHCHECK_DIAL_ADDRESS"))),
+		"frontend": business.HTTPHealthCheck(envOr("FRONTEND_HEALTHCHECK_URL", "http://localhost:5173/"), false),
 	})
 	serviceHealthHandler := api.NewServiceHealthHandler(serviceHealth)
 	userService := business.NewUserService(userRepository)
@@ -157,68 +164,84 @@ func main() {
 	passwordHandler := api.NewPasswordHandler(passwordService)
 
 	apiMux := http.NewServeMux()
+	// Izin dipetakan dari pola yang terdaftar agar path mentah tidak mengubah aturan.
+	register := func(pattern string, handler http.HandlerFunc) {
+		apiMux.HandleFunc(pattern, api.RequireFeaturePermission(permissionService, permissionRepository, pattern, handler))
+	}
+	register("GET /api/rbac/roles", rbacHandler.Roles)
+	register("POST /api/rbac/roles", rbacHandler.Create)
+	register("PATCH /api/rbac/roles/{role_id}", rbacHandler.Update)
+	register("DELETE /api/rbac/roles/{role_id}", rbacHandler.Delete)
+	register("GET /api/rbac/users", rbacHandler.Assignees)
+	register("PATCH /api/rbac/users/{user_id}/role", rbacHandler.Assign)
+	register("GET /api/rbac/permissions", rbacHandler.Permissions)
+	register("GET /api/rbac/me", permissionHandler.Mine)
+	register("GET /permissions/me", permissionHandler.Mine)
 
-	apiMux.HandleFunc("GET /api/health", api.Health)
-	apiMux.HandleFunc("GET /api/health/minio", serviceHealthHandler.MinIO)
-	apiMux.HandleFunc("GET /api/health/wazuh", serviceHealthHandler.Wazuh)
-	apiMux.HandleFunc("GET /user", userHandler.GetAllUser)
-	apiMux.HandleFunc("POST /albums", albumHandler.CreateAlbum)
-	apiMux.HandleFunc("GET /albums", albumHandler.GetAlbums)
-	apiMux.HandleFunc("GET /albums/{album_id}", albumHandler.GetAlbum)
-	apiMux.HandleFunc("PATCH /albums/{album_id}", albumHandler.UpdateAlbum)
-	apiMux.HandleFunc("DELETE /albums/{album_id}", albumHandler.DeleteAlbum)
-	apiMux.HandleFunc("POST /albums/{album_id}/photos", photoHandler.UploadPhoto)
-	apiMux.HandleFunc("GET /albums/{album_id}/photos/{photo_id}", photoHandler.GetPhoto)
-	apiMux.HandleFunc("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
-	apiMux.HandleFunc("POST /todos", todoHandler.CreateTodo)
-	apiMux.HandleFunc("GET /todos", todoHandler.ListTodos)
-	apiMux.HandleFunc("GET /todos/{todo_id}", todoHandler.GetTodo)
-	apiMux.HandleFunc("PATCH /todos/{todo_id}", todoHandler.UpdateTodo)
-	apiMux.HandleFunc("DELETE /todos/{todo_id}", todoHandler.DeleteTodo)
-	apiMux.HandleFunc("GET /trash/todos", trashSearchHandler.ListDeletedTodos)
-	apiMux.HandleFunc("POST /trash/todos/{todo_id}/restore", trashSearchHandler.RestoreTodo)
-	apiMux.HandleFunc("GET /trash/pages", trashSearchHandler.ListDeletedPages)
-	apiMux.HandleFunc("POST /trash/pages/{page_id}/restore", trashSearchHandler.RestorePage)
-	apiMux.HandleFunc("GET /search", trashSearchHandler.Search)
+	register("GET /api/health", api.Health)
+	register("GET /api/health/minio", serviceHealthHandler.MinIO)
+	register("GET /api/health/wazuh", serviceHealthHandler.Wazuh)
+	register("GET /api/health/frontend", serviceHealthHandler.Frontend)
+	register("GET /api/health/nginx", serviceHealthHandler.Nginx)
+	register("GET /api/dashboard/summary", api.NewDashboardHandler(repository.NewDashboardRepository(dbPool)).Summary)
+	register("GET /user", userHandler.GetAllUser)
+	register("POST /albums", albumHandler.CreateAlbum)
+	register("GET /albums", albumHandler.GetAlbums)
+	register("GET /albums/{album_id}", albumHandler.GetAlbum)
+	register("PATCH /albums/{album_id}", albumHandler.UpdateAlbum)
+	register("DELETE /albums/{album_id}", albumHandler.DeleteAlbum)
+	register("POST /albums/{album_id}/photos", photoHandler.UploadPhoto)
+	register("GET /albums/{album_id}/photos/{photo_id}", photoHandler.GetPhoto)
+	register("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
+	register("POST /todos", todoHandler.CreateTodo)
+	register("GET /todos", todoHandler.ListTodos)
+	register("GET /todos/{todo_id}", todoHandler.GetTodo)
+	register("PATCH /todos/{todo_id}", todoHandler.UpdateTodo)
+	register("DELETE /todos/{todo_id}", todoHandler.DeleteTodo)
+	register("GET /trash/todos", trashSearchHandler.ListDeletedTodos)
+	register("POST /trash/todos/{todo_id}/restore", trashSearchHandler.RestoreTodo)
+	register("GET /trash/pages", trashSearchHandler.ListDeletedPages)
+	register("POST /trash/pages/{page_id}/restore", trashSearchHandler.RestorePage)
+	register("GET /search", trashSearchHandler.Search)
 	// Semua route snippet tetap berada di middleware autentikasi global.
-	apiMux.HandleFunc("GET /snippet-languages", snippetHandler.ListLanguages)
-	apiMux.HandleFunc("POST /snippet-languages", snippetHandler.CreateLanguage)
-	apiMux.HandleFunc("GET /snippets", snippetHandler.List)
-	apiMux.HandleFunc("POST /snippets", snippetHandler.Create)
-	apiMux.HandleFunc("GET /snippets/{snippet_id}", snippetHandler.Get)
-	apiMux.HandleFunc("PATCH /snippets/{snippet_id}", snippetHandler.Update)
-	apiMux.HandleFunc("DELETE /snippets/{snippet_id}", snippetHandler.Delete)
-	apiMux.HandleFunc("PUT /snippets/{snippet_id}/favorite", snippetHandler.SetFavorite)
-	apiMux.HandleFunc("DELETE /snippets/{snippet_id}/favorite", snippetHandler.RemoveFavorite)
-	apiMux.HandleFunc("GET /trash/snippets", snippetHandler.ListTrash)
-	apiMux.HandleFunc("POST /trash/snippets/{snippet_id}/restore", snippetHandler.Restore)
-	apiMux.HandleFunc("POST /pages", pageHandler.CreatePage)
-	apiMux.HandleFunc("GET /pages", pageHandler.ListPages)
-	apiMux.HandleFunc("PUT /pages/{page_id}/favorite", pageHandler.SetFavorite)
-	apiMux.HandleFunc("DELETE /pages/{page_id}/favorite", pageHandler.RemoveFavorite)
-	apiMux.HandleFunc("GET /pages/{page_id}", pageHandler.GetPage)
-	apiMux.HandleFunc("PATCH /pages/{page_id}", pageHandler.UpdatePage)
-	apiMux.HandleFunc("DELETE /pages/{page_id}", pageHandler.DeletePage)
-	apiMux.HandleFunc("POST /pages/{page_id}/images", pageHandler.UploadPageImage)
-	apiMux.HandleFunc("GET /pages/{page_id}/images/{image_id}", pageHandler.GetPageImage)
-	apiMux.HandleFunc("DELETE /pages/{page_id}/images/{image_id}", pageHandler.DeletePageImage)
-	apiMux.HandleFunc("GET /user/{identifier}", userHandler.GetUser)
-	apiMux.HandleFunc("POST /user", userHandler.CreateUserAsAdmin)
-	apiMux.HandleFunc("PATCH /user/{identifier}", userHandler.UpdateUser)
-	apiMux.HandleFunc("POST /signup", userHandler.Signup)
-	apiMux.HandleFunc("POST /login", authHandler.Login)
-	apiMux.HandleFunc("GET /session", authSessionHandler.Session)
-	apiMux.HandleFunc("POST /logout", authSessionHandler.Logout)
-	apiMux.HandleFunc("PATCH /password/change", passwordHandler.ChangePassword)
-	apiMux.HandleFunc("POST /reset-password", passwordHandler.RequestReset)
-	apiMux.HandleFunc("PATCH /reset-password", passwordHandler.ConfirmReset)
-	apiMux.HandleFunc("GET /admin/login-security/config", loginSecurityHandler.GetPolicy)
-	apiMux.HandleFunc("PATCH /admin/login-security/config", loginSecurityHandler.UpdatePolicy)
-	apiMux.HandleFunc("GET /admin/login-security/locked-users", loginSecurityHandler.ListLockedAccounts)
-	apiMux.HandleFunc("POST /admin/login-security/users/{user_id}/unlock", loginSecurityHandler.UnlockAccount)
-	apiMux.HandleFunc("GET /notifications", notificationHandler.ListNotifications)
-	apiMux.HandleFunc("PATCH /notifications/{notification_id}/read", notificationHandler.MarkNotificationRead)
-	apiMux.HandleFunc("GET /audit-logs", auditLogHandler.List)
+	register("GET /snippet-languages", snippetHandler.ListLanguages)
+	register("POST /snippet-languages", snippetHandler.CreateLanguage)
+	register("GET /snippets", snippetHandler.List)
+	register("POST /snippets", snippetHandler.Create)
+	register("GET /snippets/{snippet_id}", snippetHandler.Get)
+	register("PATCH /snippets/{snippet_id}", snippetHandler.Update)
+	register("DELETE /snippets/{snippet_id}", snippetHandler.Delete)
+	register("PUT /snippets/{snippet_id}/favorite", snippetHandler.SetFavorite)
+	register("DELETE /snippets/{snippet_id}/favorite", snippetHandler.RemoveFavorite)
+	register("GET /trash/snippets", snippetHandler.ListTrash)
+	register("POST /trash/snippets/{snippet_id}/restore", snippetHandler.Restore)
+	register("POST /pages", pageHandler.CreatePage)
+	register("GET /pages", pageHandler.ListPages)
+	register("PUT /pages/{page_id}/favorite", pageHandler.SetFavorite)
+	register("DELETE /pages/{page_id}/favorite", pageHandler.RemoveFavorite)
+	register("GET /pages/{page_id}", pageHandler.GetPage)
+	register("PATCH /pages/{page_id}", pageHandler.UpdatePage)
+	register("DELETE /pages/{page_id}", pageHandler.DeletePage)
+	register("POST /pages/{page_id}/images", pageHandler.UploadPageImage)
+	register("GET /pages/{page_id}/images/{image_id}", pageHandler.GetPageImage)
+	register("DELETE /pages/{page_id}/images/{image_id}", pageHandler.DeletePageImage)
+	register("GET /user/{identifier}", userHandler.GetUser)
+	register("POST /user", userHandler.CreateUserAsAdmin)
+	register("PATCH /user/{identifier}", userHandler.UpdateUser)
+	register("POST /signup", userHandler.Signup)
+	register("POST /login", authHandler.Login)
+	register("GET /session", authSessionHandler.Session)
+	register("POST /logout", authSessionHandler.Logout)
+	register("PATCH /password/change", passwordHandler.ChangePassword)
+	register("POST /reset-password", passwordHandler.RequestReset)
+	register("PATCH /reset-password", passwordHandler.ConfirmReset)
+	register("GET /admin/login-security/config", loginSecurityHandler.GetPolicy)
+	register("PATCH /admin/login-security/config", loginSecurityHandler.UpdatePolicy)
+	register("GET /admin/login-security/locked-users", loginSecurityHandler.ListLockedAccounts)
+	register("POST /admin/login-security/users/{user_id}/unlock", loginSecurityHandler.UnlockAccount)
+	register("GET /notifications", notificationHandler.ListNotifications)
+	register("PATCH /notifications/{notification_id}/read", notificationHandler.MarkNotificationRead)
+	register("GET /audit-logs", auditLogHandler.List)
 
 	rootMux := http.NewServeMux()
 	apidocs.Register(rootMux)
@@ -237,11 +260,12 @@ func main() {
 		log.Fatalf("Konfigurasi request logger tidak valid: %v", err)
 	}
 	// Audit mengelilingi autentikasi agar principal tersedia dan mencatat status akhir response.
-	rootMux.Handle("/", audit.Middleware(auditLogService, requestLogger.ClientIP)(api.RequireAuth(authTokenService, authCookieConfig, apiMux)))
+	rootMux.Handle("/", audit.Middleware(auditLogService, requestLogger.ClientIP)(api.RequireAuth(authTokenService, authCookieConfig, apiMux, userRepository)))
 
-	log.Println("Backend berjalan di http://localhost:8080")
+	address := ":" + envOr("BACKEND_PORT", "8080")
+	log.Printf("Backend berjalan pada alamat %s", address)
 	server := &http.Server{
-		Addr:              ":8080",
+		Addr:              address,
 		Handler:           requestLogger.Middleware(withCORS(rootMux, authCookieConfig.AllowedOrigins)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -339,4 +363,11 @@ func containsAllowedOrigin(allowedOrigins []string, origin string) bool {
 		}
 	}
 	return false
+}
+
+func envOr(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
+	}
+	return fallback
 }

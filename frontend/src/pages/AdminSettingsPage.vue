@@ -1,4 +1,5 @@
 <script setup>
+import { can } from "../stores/permissions.js";
 // onMounted membaca konfigurasi admin dan daftar lock dari endpoint khusus administrator.
 import { onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
@@ -153,7 +154,7 @@ onMounted(loadSettings);
             </label>
             <footer class="admin-policy-actions">
               <p>Durasi lock dimulai saat akun dikunci. Setelah durasi lewat, akun terbuka otomatis pada login dengan password yang benar.</p>
-              <button type="submit" :disabled="saving">{{ saving ? "Menyimpan…" : "Simpan kebijakan" }}</button>
+              <button v-if="can('system', 'edit')" type="submit" :disabled="saving">{{ saving ? "Menyimpan…" : "Simpan kebijakan" }}</button>
             </footer>
           </form>
         </section>
@@ -177,7 +178,7 @@ onMounted(loadSettings);
                   <td>{{ account.failed_attempts }}</td>
                   <td>{{ formatDate(account.locked_at) }}</td>
                   <td><span :class="isLockExpired(account.lock_expires_at) ? 'admin-lock-expired' : ''">{{ formatDate(account.lock_expires_at) }}</span><small v-if="isLockExpired(account.lock_expires_at)">Durasi lewat; menunggu login benar</small></td>
-                  <td><button type="button" :disabled="unlockingUserID === account.user_id" @click="unlockUser(account)">{{ unlockingUserID === account.user_id ? "Membuka…" : "Buka kunci" }}</button></td>
+                  <td><button v-if="can('system', 'edit')" type="button" :disabled="unlockingUserID === account.user_id" @click="unlockUser(account)">{{ unlockingUserID === account.user_id ? "Membuka…" : "Buka kunci" }}</button></td>
                 </tr>
               </tbody>
             </table>

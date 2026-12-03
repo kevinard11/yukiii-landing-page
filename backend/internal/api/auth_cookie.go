@@ -21,6 +21,7 @@ type AuthCookieConfig struct {
 	Secure         bool
 	SameSite       http.SameSite
 	AllowedOrigins []string
+	localHTTP      bool
 }
 
 // AuthCookieConfigFromEnv reads explicit proxy-safe cookie and browser-origin settings.
@@ -64,7 +65,19 @@ func AuthCookieConfigFromEnv(appEnv string) (AuthCookieConfig, error) {
 	if err != nil {
 		return AuthCookieConfig{}, err
 	}
-	return AuthCookieConfig{Name: name, Secure: secure, SameSite: sameSite, AllowedOrigins: origins}, nil
+	// Hanya mode development yang dapat mengizinkan origin HTTP khusus untuk loopback.
+	if strings.EqualFold(strings.TrimSpace(appEnv), "development") {
+		for _, item := range strings.Split(os.Getenv("AUTH_LOCAL_HTTP_ORIGINS"), ",") {
+			origin := strings.ToLower(strings.TrimSpace(item))
+			switch origin {
+			case "http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174":
+				if !containsOrigin(origins, origin) {
+					origins = append(origins, origin)
+				}
+			}
+		}
+	}
+	return AuthCookieConfig{Name: name, Secure: secure, SameSite: sameSite, AllowedOrigins: origins, localHTTP: strings.EqualFold(strings.TrimSpace(appEnv), "development")}, nil
 }
 
 // allowedOriginsFromEnv validates exact browser origins used by CORS and cookie CSRF checks.
@@ -93,6 +106,32 @@ func allowedOriginsFromEnv(appEnv string) ([]string, error) {
 		return nil, errors.New("AUTH_ALLOWED_ORIGINS tidak boleh kosong")
 	}
 	return origins, nil
+}
+
+// ForRequest memilih cookie HTTP khusus untuk origin loopback yang dikonfigurasi.
+func (c AuthCookieConfig) ForRequest(r *http.Request) AuthCookieConfig {
+	if !c.localHTTP || !c.Secure {
+		return c
+	}
+	// Cocokkan host beserta port. Cookie ini tetap host-only dan tidak dipakai pada domain HTTPS.
+	host := strings.ToLower(r.Host)
+	origin := "http://" + host
+	if !containsOrigin(c.AllowedOrigins, origin) {
+		return c
+	}
+	switch host {
+	case "localhost:5173", "127.0.0.1:5173", "localhost:5174", "127.0.0.1:5174":
+		if r.Method == http.MethodPost && r.Header.Get("Origin") != origin {
+			return c
+		}
+		c.Name += "_loopback"
+		c.Secure = false
+		// Browser melarang SameSite=None tanpa Secure.
+		if c.SameSite == http.SameSiteNoneMode {
+			c.SameSite = http.SameSiteLaxMode
+		}
+	}
+	return c
 }
 
 // Set writes the JWT as a host-only HttpOnly cookie; Secure is configured for the public deployment edge.

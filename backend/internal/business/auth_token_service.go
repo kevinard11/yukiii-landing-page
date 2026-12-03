@@ -74,7 +74,7 @@ func (s *AuthTokenService) ValidateToken(tokenString string) (models.AuthPrincip
 	}
 
 	userID, err := strconv.ParseInt(claims.Subject, 10, 64)
-	if err != nil || userID <= 0 || claims.Username == "" || claims.Role.RoleID <= 0 || claims.Role.RoleDescription == "" || (claims.Role.RoleName != "admin" && claims.Role.RoleName != "user") {
+	if err != nil || userID <= 0 || claims.Username == "" || claims.Role.RoleID <= 0 || claims.Role.RoleDescription == "" || claims.Role.RoleName == "" {
 		return models.AuthPrincipal{}, ErrInvalidToken
 	}
 	return models.AuthPrincipal{
