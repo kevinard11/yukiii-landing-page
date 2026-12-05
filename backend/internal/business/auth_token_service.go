@@ -6,6 +6,7 @@ import (
 
 	"example.com/starter/backend/internal/models"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 )
 
 var ErrInvalidToken = errors.New("token tidak valid")
@@ -73,13 +74,19 @@ func (s *AuthTokenService) ValidateToken(tokenString string) (models.AuthPrincip
 		return models.AuthPrincipal{}, ErrInvalidToken
 	}
 
+	// JWT sebelum migrasi tidak memiliki ID sesi dan perlu login ulang.
+	id, idErr := uuid.Parse(claims.ID)
+	if idErr != nil || id.Version() != 4 || id.String() != claims.ID {
+		return models.AuthPrincipal{}, ErrInvalidToken
+	}
 	userID, err := strconv.ParseInt(claims.Subject, 10, 64)
 	if err != nil || userID <= 0 || claims.Username == "" || claims.Role.RoleID <= 0 || claims.Role.RoleDescription == "" || claims.Role.RoleName == "" {
 		return models.AuthPrincipal{}, ErrInvalidToken
 	}
 	return models.AuthPrincipal{
-		UserID:   userID,
-		Username: claims.Username,
+		UserID:    userID,
+		SessionID: claims.ID,
+		Username:  claims.Username,
 		Role: models.Role{
 			RoleID:          claims.Role.RoleID,
 			RoleName:        claims.Role.RoleName,

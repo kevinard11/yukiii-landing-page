@@ -84,7 +84,7 @@ func (s *AuditLogService) List(ctx context.Context, filter models.AuditLogFilter
 func validAuditAction(action string) bool {
 	switch action {
 	case "login", "logout", "signup", "read", "create", "update", "delete", "restore",
-		"change_password", "request_password_reset", "reset_password":
+		"change_password", "request_password_reset", "reset_password", "revoke_session", "revoke_all_sessions":
 		return true
 	default:
 		return false

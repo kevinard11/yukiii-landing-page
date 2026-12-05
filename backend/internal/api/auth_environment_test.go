@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,7 +13,11 @@ import (
 type validatorForEnvironment struct{}
 
 func (validatorForEnvironment) ValidateToken(token string) (models.AuthPrincipal, error) {
-	return models.AuthPrincipal{UserID: 1, Username: "admin"}, nil
+	return models.AuthPrincipal{UserID: 1, Username: "admin", SessionID: "test-id"}, nil
+}
+
+func (validatorForEnvironment) Check(context.Context, int64, string) (bool, error) {
+	return true, nil
 }
 
 // Setiap mode mengizinkan origin sendiri, namun tetap menolak origin lain untuk cookie.
@@ -31,9 +36,11 @@ func TestCookieOriginsPerEnvironment(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			handler := RequireAuth(validatorForEnvironment{}, AuthCookieConfig{Name: "session", AllowedOrigins: tc.allowed}, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+			cookie := AuthCookieConfig{Name: "session", AllowedOrigins: tc.allowed, CSRFSecret: []byte("test")}
+			handler := RequireAuth(validatorForEnvironment{}, cookie, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }), nil, validatorForEnvironment{})
 			request := httptest.NewRequest(http.MethodPatch, "/todos/1", nil)
 			request.Header.Set("Origin", tc.origin)
+			request.Header.Set("X-CSRF-Token", cookie.csrfToken("test-id"))
 			request.AddCookie(&http.Cookie{Name: "session", Value: "test"})
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
@@ -87,8 +94,8 @@ func TestDevelopmentLoopbackSessionWithHTTPSGateway(t *testing.T) {
 			session := httptest.NewRequest(http.MethodGet, tc.origin+"/session", nil)
 			session.AddCookie(cookie)
 			sessionResponse := httptest.NewRecorder()
-			handler := NewAuthSessionHandler(config)
-			RequireAuth(validatorForEnvironment{}, config, http.HandlerFunc(handler.Session)).ServeHTTP(sessionResponse, session)
+			handler := NewAuthSessionHandler(config, nil, nil)
+			RequireAuth(validatorForEnvironment{}, config, http.HandlerFunc(handler.Session), nil, validatorForEnvironment{}).ServeHTTP(sessionResponse, session)
 			if sessionResponse.Code != http.StatusOK {
 				t.Fatalf("status sesi = %d, ingin 200", sessionResponse.Code)
 			}

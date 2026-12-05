@@ -753,6 +753,40 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/users/{user_id}/sessions": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Requires the sessions:revoke permission and access to the target user.",
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Revoke sessions for a user",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Required when using a browser session cookie",
+                        "name": "X-CSRF-Token",
+                        "in": "header"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "User ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Sessions revoked"
+                    }
+                }
+            }
+        },
         "/api/dashboard/summary": {
             "get": {
                 "security": [
@@ -1286,7 +1320,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Filter by action: login, logout, signup, read, create, update, delete, restore, change_password, request_password_reset, reset_password",
+                        "description": "Filter by action: login, logout, signup, read, create, update, delete, restore, change_password, request_password_reset, reset_password, revoke_session, revoke_all_sessions",
                         "name": "action",
                         "in": "query"
                     },
@@ -1415,14 +1449,26 @@ const docTemplate = `{
         },
         "/logout": {
             "post": {
-                "description": "Clears the KevInside browser session cookie.",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "tags": [
                     "Authentication"
                 ],
                 "summary": "Log out",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Required when using a browser session cookie",
+                        "name": "X-CSRF-Token",
+                        "in": "header"
+                    }
+                ],
                 "responses": {
                     "204": {
-                        "description": "Session cleared"
+                        "description": "Session revoked"
                     }
                 }
             }
@@ -2392,7 +2438,7 @@ const docTemplate = `{
         },
         "/session": {
             "get": {
-                "description": "Returns the user and role associated with the HttpOnly session cookie.",
+                "description": "Cookie clients receive their session-bound CSRF token. Bearer clients receive only their identity.",
                 "produces": [
                     "application/json"
                 ],
@@ -2412,6 +2458,84 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
+                    }
+                }
+            }
+        },
+        "/sessions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "List active sessions",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/api.SessionListResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Revoke all own sessions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Required when using a browser session cookie",
+                        "name": "X-CSRF-Token",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Sessions revoked"
+                    }
+                }
+            }
+        },
+        "/sessions/{session_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Revoke one own session",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Required when using a browser session cookie",
+                        "name": "X-CSRF-Token",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Session UUID",
+                        "name": "session_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Session revoked"
                     }
                 }
             }
@@ -3836,6 +3960,9 @@ const docTemplate = `{
         "api.AuthSessionResponse": {
             "type": "object",
             "properties": {
+                "csrf_token": {
+                    "type": "string"
+                },
                 "user": {
                     "$ref": "#/definitions/models.AuthPrincipal"
                 }
@@ -3957,6 +4084,17 @@ const docTemplate = `{
                 "email": {
                     "type": "string",
                     "example": "kevin@example.com"
+                }
+            }
+        },
+        "api.SessionListResponse": {
+            "type": "object",
+            "properties": {
+                "sessions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.AuthSession"
+                    }
                 }
             }
         },
@@ -4143,6 +4281,32 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.AuthSession": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "current": {
+                    "type": "boolean"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "last_seen_at": {
+                    "type": "string"
+                },
+                "session_id": {
+                    "type": "string"
+                },
+                "source_ip": {
+                    "type": "string"
+                },
+                "user_agent": {
                     "type": "string"
                 }
             }

@@ -133,6 +133,7 @@ func (h *PhotoHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 // GetPhoto Mengambil metadata foto dan URL akses sementara dari MinIO.
 // @Router /albums/{album_id}/photos/{photo_id} [get]
 func (h *PhotoHandler) GetPhoto(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	principal, albumID, photoID, ok := h.requestIdentity(w, r, true)
 	if !ok {
 		return

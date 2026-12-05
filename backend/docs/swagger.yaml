@@ -2,6 +2,8 @@ basePath: /
 definitions:
   api.AuthSessionResponse:
     properties:
+      csrf_token:
+        type: string
       user:
         $ref: '#/definitions/models.AuthPrincipal'
     type: object
@@ -86,6 +88,13 @@ definitions:
       email:
         example: kevin@example.com
         type: string
+    type: object
+  api.SessionListResponse:
+    properties:
+      sessions:
+        items:
+          $ref: '#/definitions/models.AuthSession'
+        type: array
     type: object
   api.UpdateUserRequest:
     properties:
@@ -216,6 +225,23 @@ definitions:
       user_id:
         type: integer
       username:
+        type: string
+    type: object
+  models.AuthSession:
+    properties:
+      created_at:
+        type: string
+      current:
+        type: boolean
+      expires_at:
+        type: string
+      last_seen_at:
+        type: string
+      session_id:
+        type: string
+      source_ip:
+        type: string
+      user_agent:
         type: string
     type: object
   models.CreateAlbumRequest:
@@ -1730,6 +1756,28 @@ paths:
       summary: Get photo
       tags:
       - Album photos
+  /api/admin/users/{user_id}/sessions:
+    delete:
+      description: Requires the sessions:revoke permission and access to the target
+        user.
+      parameters:
+      - description: Required when using a browser session cookie
+        in: header
+        name: X-CSRF-Token
+        type: string
+      - description: User ID
+        in: path
+        name: user_id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: Sessions revoked
+      security:
+      - BearerAuth: []
+      summary: Revoke sessions for a user
+      tags:
+      - Authentication
   /api/dashboard/summary:
     get:
       produces:
@@ -2057,7 +2105,8 @@ paths:
         name: ip
         type: string
       - description: 'Filter by action: login, logout, signup, read, create, update,
-          delete, restore, change_password, request_password_reset, reset_password'
+          delete, restore, change_password, request_password_reset, reset_password,
+          revoke_session, revoke_all_sessions'
         in: query
         name: action
         type: string
@@ -2153,10 +2202,16 @@ paths:
       - Authentication
   /logout:
     post:
-      description: Clears the KevInside browser session cookie.
+      parameters:
+      - description: Required when using a browser session cookie
+        in: header
+        name: X-CSRF-Token
+        type: string
       responses:
         "204":
-          description: Session cleared
+          description: Session revoked
+      security:
+      - BearerAuth: []
       summary: Log out
       tags:
       - Authentication
@@ -2804,8 +2859,8 @@ paths:
       - Search
   /session:
     get:
-      description: Returns the user and role associated with the HttpOnly session
-        cookie.
+      description: Cookie clients receive their session-bound CSRF token. Bearer clients
+        receive only their identity.
       produces:
       - application/json
       responses:
@@ -2818,6 +2873,52 @@ paths:
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       summary: Get current session
+      tags:
+      - Authentication
+  /sessions:
+    delete:
+      parameters:
+      - description: Required when using a browser session cookie
+        in: header
+        name: X-CSRF-Token
+        type: string
+      responses:
+        "204":
+          description: Sessions revoked
+      security:
+      - BearerAuth: []
+      summary: Revoke all own sessions
+      tags:
+      - Authentication
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.SessionListResponse'
+      security:
+      - BearerAuth: []
+      summary: List active sessions
+      tags:
+      - Authentication
+  /sessions/{session_id}:
+    delete:
+      parameters:
+      - description: Required when using a browser session cookie
+        in: header
+        name: X-CSRF-Token
+        type: string
+      - description: Session UUID
+        in: path
+        name: session_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: Session revoked
+      security:
+      - BearerAuth: []
+      summary: Revoke one own session
       tags:
       - Authentication
   /signup:

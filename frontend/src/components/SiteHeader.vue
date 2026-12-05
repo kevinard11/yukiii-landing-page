@@ -8,6 +8,7 @@ import { logoutSession } from "../services/authService.js";
 
 const menuOpen = ref(false);
 const router = useRouter();
+const logoutError = ref("");
 const navigationItems = [
   { label: "Home", route: "/" },
   { label: "Profile", route: "/profile" },
@@ -24,13 +25,16 @@ function closeMenu() {
 // Logout meminta backend menghapus cookie, lalu mengembalikan header ke status publik.
 async function logout() {
   closeMenu();
+  logoutError.value = "";
   try {
     await logoutSession();
-  } catch {
-    // State frontend tetap dibersihkan saat backend sedang tidak terjangkau.
-  } finally {
-    clearAuthSession();
+  } catch (error) {
+    if (error.status !== 401) {
+      logoutError.value = "Logout belum berhasil. Silakan coba lagi.";
+      return;
+    }
   }
+  clearAuthSession();
   // Kembali ke landing page publik agar user tidak tertahan di dashboard setelah logout.
   await router.push("/");
 }
@@ -75,6 +79,7 @@ async function logout() {
           <button class="login-button" type="button" @click="logout">Logout</button>
         </template>
       </nav>
+      <p v-if="logoutError" class="auth-error" role="alert">{{ logoutError }}</p>
     </div>
   </header>
 </template>

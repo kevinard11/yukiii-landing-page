@@ -74,6 +74,25 @@ func (c *Client) CheckBucket(ctx context.Context) error {
 	if !exists {
 		return fmt.Errorf("bucket MinIO %q tidak ditemukan; buat bucket melalui MinIO Console terlebih dahulu", c.bucket)
 	}
+	return c.checkPrivateBucket(ctx)
+}
+
+// checkPrivateBucket mewajibkan bucket aplikasi tidak memiliki bucket policy.
+// Izin service account tetap dikonfigurasi melalui kebijakan IAM pengguna MinIO.
+func (c *Client) checkPrivateBucket(ctx context.Context) error {
+	// Saat MinIO mati, batasi waktu tunggu agar UI dapat segera menampilkan status gambar.
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	policy, err := (miniosdk.Core{Client: c.client}).GetBucketPolicy(ctx, c.bucket)
+	if miniosdk.ToErrorResponse(err).Code == "NoSuchBucketPolicy" {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("periksa policy bucket MinIO %q: %w", c.bucket, err)
+	}
+	if strings.TrimSpace(policy) != "" {
+		return fmt.Errorf("bucket MinIO %q harus privat tanpa bucket policy", c.bucket)
+	}
 	return nil
 }
 
@@ -108,6 +127,9 @@ func (c *Client) Put(ctx context.Context, objectKey, contentType string, size in
 		contentType = "application/octet-stream"
 	}
 
+	if err := c.checkPrivateBucket(ctx); err != nil {
+		return storage.ObjectInfo{}, err
+	}
 	info, err := c.client.PutObject(ctx, c.bucket, objectKey, body, size, miniosdk.PutObjectOptions{
 		ContentType: contentType,
 	})
@@ -156,6 +178,9 @@ func (c *Client) PresignGet(ctx context.Context, objectKey string, expiry time.D
 		return nil, fmt.Errorf("masa berlaku presigned URL harus antara 0 dan 7 hari")
 	}
 
+	if err := c.checkPrivateBucket(ctx); err != nil {
+		return nil, err
+	}
 	// URL ditandatangani dengan host yang akan dipakai browser, agar signature
 	// tetap valid tanpa mengganti host URL setelah proses signing.
 	presignedURL, err := c.presignClient.PresignedGetObject(ctx, c.bucket, objectKey, expiry, nil)

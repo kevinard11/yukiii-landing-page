@@ -10,6 +10,7 @@ import { navigationFor } from "../router/privateNavigation.js";
 import { logoutSession } from "../services/authService.js";
 
 const router = useRouter();
+const logoutError = ref("");
 const sidebarExpanded = ref(window.innerWidth > 760);
 const expandedMenuGroups = ref({ Home: true, Fitur: true, Admin: true });
 
@@ -33,13 +34,16 @@ function scrollToTop() {
 
 // Logout menghapus cookie di backend dan profil sementara sebelum kembali ke halaman publik.
 async function logout() {
+  logoutError.value = "";
   try {
     await logoutSession();
-  } catch {
-    // State frontend tetap dibersihkan saat backend sedang tidak terjangkau.
-  } finally {
-    clearAuthSession();
+  } catch (error) {
+    if (error.status !== 401) {
+      logoutError.value = "Logout belum berhasil. Silakan coba lagi.";
+      return;
+    }
   }
+  clearAuthSession();
   await router.replace("/");
 }
 </script>
@@ -109,6 +113,7 @@ async function logout() {
         <span class="authenticated-topbar-user">Masuk sebagai <strong>{{ authSession.user?.username || "User" }}</strong></span>
         <NotificationBell />
       </header>
+      <p v-if="logoutError" class="profile-password-error" role="alert">{{ logoutError }}</p>
       <RouterView />
       <footer class="authenticated-footer">
         <div class="authenticated-footer-main">

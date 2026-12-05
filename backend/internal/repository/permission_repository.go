@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"example.com/starter/backend/internal/models"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -18,7 +19,15 @@ func NewPermissionRepository(db *pgxpool.Pool) *PermissionRepository {
 
 // ListForUser mengambil role aktif langsung dari database, bukan dari klaim token lama.
 func (r *PermissionRepository) ListForUser(ctx context.Context, userID int64) ([]models.Permission, error) {
-	rows, err := r.db.Query(ctx, `
+	return listUserPermissions(ctx, r.db, userID)
+}
+
+type permissionQuerier interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+func listUserPermissions(ctx context.Context, query permissionQuerier, userID int64) ([]models.Permission, error) {
+	rows, err := query.Query(ctx, `
 		SELECT p.feature, p.action, rp.scope,
 		       COALESCE(array_agg(sr.target_role_id ORDER BY sr.target_role_id)
 		         FILTER (WHERE sr.target_role_id IS NOT NULL), ARRAY[]::smallint[])

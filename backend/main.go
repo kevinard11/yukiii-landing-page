@@ -85,8 +85,12 @@ func main() {
 			}
 			return albumObjectStore.CheckBucket(ctx)
 		},
-		"wazuh":    wazuhHealthCheck(),
-		"nginx":    business.HTTPHealthCheckAt(envOr("NGINX_HEALTHCHECK_URL", "https://yukiii-kevinside.com/"), true, strings.TrimSpace(os.Getenv("NGINX_HEALTHCHECK_DIAL_ADDRESS"))),
+		"wazuh": wazuhHealthCheck(),
+		"nginx": business.NginxHealthCheck(
+			envOr("NGINX_HEALTHCHECK_URL", "https://yukiii-kevinside.com/"),
+			os.Getenv("NGINX_HEALTHCHECK_DIAL_ADDRESS"),
+			strings.TrimSpace(os.Getenv("NGINX_HEALTHCHECK_CA_FILE")),
+		),
 		"frontend": business.HTTPHealthCheck(envOr("FRONTEND_HEALTHCHECK_URL", "http://localhost:5173/"), false),
 	})
 	serviceHealthHandler := api.NewServiceHealthHandler(serviceHealth)
@@ -152,10 +156,26 @@ func main() {
 	} else {
 		log.Println("Token development dinonaktifkan melalui konfigurasi")
 	}
-	authService := business.NewAuthService(userRepository, loginSecurityRepository, jwtSecret)
+	wazuhSink := wazuhLogSink()
+	if closer, ok := wazuhSink.(interface{ Close() }); ok {
+		// Tutup server HTTP setelah proses shutdown selesai.
+		defer closer.Close()
+	}
+	requestLogger, err := logging.NewRequestLogger(logging.Config{
+		ApplicationName:  "kevinside-api",
+		TrustedProxies:   os.Getenv("TRUSTED_PROXIES"),
+		GatewayTokenFile: os.Getenv("AUDIT_PROXY_TOKEN_FILE"),
+		BufferSize:       50,
+	}, os.Stdout, wazuhSink)
+	if err != nil {
+		log.Fatalf("Konfigurasi request logger tidak valid: %v", err)
+	}
+	authCookieConfig.CSRFSecret = []byte(jwtSecret)
+	sessionRepository := repository.NewAuthSessionRepository(dbPool)
+	authService := business.NewAuthService(userRepository, loginSecurityRepository, jwtSecret, sessionRepository)
 	authTokenService := business.NewAuthTokenService(jwtSecret, devTokensEnabled, developmentPrincipals)
-	authHandler := api.NewAuthHandler(authService, authCookieConfig)
-	authSessionHandler := api.NewAuthSessionHandler(authCookieConfig)
+	authHandler := api.NewAuthHandler(authService, authCookieConfig, requestLogger.ClientIP)
+	authSessionHandler := api.NewAuthSessionHandler(authCookieConfig, sessionRepository, userRepository)
 	passwordResetURL := os.Getenv("PASSWORD_RESET_URL")
 	if passwordResetURL == "" {
 		passwordResetURL = "http://localhost:5173/reset-password"
@@ -232,6 +252,10 @@ func main() {
 	register("POST /login", authHandler.Login)
 	register("GET /session", authSessionHandler.Session)
 	register("POST /logout", authSessionHandler.Logout)
+	register("GET /sessions", authSessionHandler.List)
+	register("DELETE /sessions", authSessionHandler.RevokeAll)
+	register("DELETE /sessions/{session_id}", authSessionHandler.RevokeOne)
+	register("DELETE /api/admin/users/{user_id}/sessions", authSessionHandler.RevokeForUser)
 	register("PATCH /password/change", passwordHandler.ChangePassword)
 	register("POST /reset-password", passwordHandler.RequestReset)
 	register("PATCH /reset-password", passwordHandler.ConfirmReset)
@@ -245,22 +269,8 @@ func main() {
 
 	rootMux := http.NewServeMux()
 	apidocs.Register(rootMux)
-	wazuhSink := wazuhLogSink()
-	if closer, ok := wazuhSink.(interface{ Close() }); ok {
-		// Tutup server HTTP setelah proses shutdown selesai.
-		defer closer.Close()
-	}
-	requestLogger, err := logging.NewRequestLogger(logging.Config{
-		ApplicationName:  "kevinside-api",
-		TrustedProxies:   os.Getenv("TRUSTED_PROXIES"),
-		GatewayTokenFile: os.Getenv("AUDIT_PROXY_TOKEN_FILE"),
-		BufferSize:       50,
-	}, os.Stdout, wazuhSink)
-	if err != nil {
-		log.Fatalf("Konfigurasi request logger tidak valid: %v", err)
-	}
 	// Audit mengelilingi autentikasi agar principal tersedia dan mencatat status akhir response.
-	rootMux.Handle("/", audit.Middleware(auditLogService, requestLogger.ClientIP)(api.RequireAuth(authTokenService, authCookieConfig, apiMux, userRepository)))
+	rootMux.Handle("/", audit.Middleware(auditLogService, requestLogger.ClientIP)(api.RequireAuth(authTokenService, authCookieConfig, apiMux, userRepository, sessionRepository)))
 
 	address := ":" + envOr("BACKEND_PORT", "8080")
 	log.Printf("Backend berjalan pada alamat %s", address)
@@ -322,9 +332,12 @@ func wazuhLogSink() logging.LogSink {
 
 // developmentTokensEnabled Menentukan apakah token development aktif berdasarkan environment dan konfigurasi.
 func developmentTokensEnabled() (bool, error) {
+	if !strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "development") {
+		return false, nil
+	}
 	configured := strings.TrimSpace(os.Getenv("DEV_TOKENS_ENABLED"))
 	if configured == "" {
-		return !strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production"), nil
+		return true, nil
 	}
 	enabled, err := strconv.ParseBool(configured)
 	if err != nil {
@@ -346,7 +359,7 @@ func withCORS(next http.Handler, allowedOrigins []string) http.Handler {
 			return
 		}
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CSRF-Token")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

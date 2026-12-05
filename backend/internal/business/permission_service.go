@@ -74,3 +74,31 @@ func ValidPermissionScope(p models.RolePermissionInput) bool {
 		return false
 	}
 }
+
+// CanDelegatePermission mencegah pengelola memberi aksi atau cakupan yang melebihi izinnya.
+func CanDelegatePermission(owned []models.Permission, target models.RolePermissionInput) bool {
+	if target.Feature == "roles" || !ValidPermissionScope(target) {
+		return false
+	}
+	for _, permission := range owned {
+		if permission.Feature != target.Feature || permission.Action != target.Action {
+			continue
+		}
+		if permission.Scope == "all" || (target.Scope == "own" && permission.Scope == "own") {
+			return true
+		}
+		if permission.Scope == "role" && target.Scope == "role" {
+			allowed := make(map[int16]bool, len(permission.TargetRoleIDs))
+			for _, role := range permission.TargetRoleIDs {
+				allowed[role] = true
+			}
+			for _, role := range target.TargetRoleIDs {
+				if !allowed[role] {
+					return false
+				}
+			}
+			return true
+		}
+	}
+	return false
+}

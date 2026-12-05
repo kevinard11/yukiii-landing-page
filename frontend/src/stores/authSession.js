@@ -1,7 +1,7 @@
 // reactive menyimpan profil sesi di memori; credential autentikasi tetap berada di cookie HttpOnly.
 import { computed, reactive, ref } from "vue";
 import { clearPermissions } from "./permissions.js";
-import { requestJson } from "../services/apiClient.js";
+import { clearCSRFToken, requestJson } from "../services/apiClient.js";
 
 // Hapus credential lama yang pernah tersimpan di Web Storage setelah versi cookie mulai digunakan.
 try {
@@ -50,6 +50,7 @@ export function saveAuthSession(user) {
 
 // clearAuthSession menghapus state tampilan setelah logout atau response 401.
 export function clearAuthSession() {
+  clearCSRFToken();
   clearPermissions();
   authSession.user = null;
   authSessionReady.value = true;

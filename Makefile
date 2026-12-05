@@ -132,7 +132,7 @@ dev-pgadmin-logs:
 
 # Membangkitkan ulang dokumen Swagger dari anotasi API Go.
 api-docs:
-	cd backend && go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g main.go -o docs --parseInternal
+	cd backend && GOWORK=off go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g main.go -o docs --parseInternal
 
 # Menghentikan service lokal dan seluruh container development.
 dev-stop:
@@ -159,9 +159,10 @@ backend-start:
 	sh scripts/reload-dev-on-domain-change.sh backend "$$origins" || exit 1; \
 	export AUTH_COOKIE_SECURE=true AUTH_ALLOWED_ORIGINS="$$origins" PASSWORD_RESET_URL=https://yukiii-kevinside.com/reset-password; \
 	export AUTH_LOCAL_HTTP_ORIGINS=http://localhost:5173,http://127.0.0.1:5173; \
+	export NGINX_HEALTHCHECK_DIAL_ADDRESS="$${NGINX_HEALTHCHECK_DIAL_ADDRESS:-127.0.0.1:443}" NGINX_HEALTHCHECK_CA_FILE="$${NGINX_HEALTHCHECK_CA_FILE:-$(EDGE_CA_FILE)}"; \
 	export WAZUH_HEALTHCHECK_URL=https://yukiii-wazuh.com/ WAZUH_SYSLOG_ADDRESS=127.0.0.1:514 WAZUH_SYSLOG_ENABLED=true; \
 	if [ -s "$(EDGE_AUDIT_TOKEN_FILE)" ]; then export AUDIT_PROXY_TOKEN_FILE="$(EDGE_AUDIT_TOKEN_FILE)"; fi; \
-	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" AUTH_COOKIE_NAME="$${AUTH_COOKIE_NAME:-kevinside_dev_session}" AUTH_COOKIE_SECURE="$${AUTH_COOKIE_SECURE:-}" AUTH_COOKIE_SAME_SITE="$${AUTH_COOKIE_SAME_SITE:-lax}" AUTH_ALLOWED_ORIGINS="$${AUTH_ALLOWED_ORIGINS:-}" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED="$${WAZUH_SYSLOG_ENABLED:-false}" WAZUH_HEALTHCHECK_ADDRESS="$${WAZUH_LOCAL_HEALTHCHECK_ADDRESS:-$(WAZUH_LOCAL_HEALTHCHECK_ADDRESS)}" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & pid=$$!; echo "$$pid" >tmp/backend.pid && printf '%s:%s\n' "$$pid" "$$origins" >tmp/edge-domains) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
+	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && GOWORK=off go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" AUTH_COOKIE_NAME="$${AUTH_COOKIE_NAME:-kevinside_dev_session}" AUTH_COOKIE_SECURE="$${AUTH_COOKIE_SECURE:-}" AUTH_COOKIE_SAME_SITE="$${AUTH_COOKIE_SAME_SITE:-lax}" AUTH_ALLOWED_ORIGINS="$${AUTH_ALLOWED_ORIGINS:-}" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED="$${WAZUH_SYSLOG_ENABLED:-false}" WAZUH_HEALTHCHECK_ADDRESS="$${WAZUH_LOCAL_HEALTHCHECK_ADDRESS:-$(WAZUH_LOCAL_HEALTHCHECK_ADDRESS)}" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & pid=$$!; echo "$$pid" >tmp/backend.pid && printf '%s:%s\n' "$$pid" "$$origins" >tmp/edge-domains) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
 
 # Menghentikan backend lokal milik project ini.
 backend-stop:
@@ -338,3 +339,9 @@ dev-vm:
 
 up-vm:
 	$(MAKE) up COMPOSE_ENV_FILE=.env.vm
+
+.PHONY: test-security
+test-security:
+	cd backend && GOWORK=off go test ./...
+	cd frontend && node --test tests/*.test.js
+	sh scripts/test-security.sh
