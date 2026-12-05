@@ -21,7 +21,7 @@ test("izin sesi menentukan sidebar, tujuan awal, akses URL langsung, dan tombol 
 
   response = [permission("roles"), permission("roles", "edit")];
   await loadPermissions();
-  assert.deepEqual(visible(), ["Role dan akses"]);
+  assert.deepEqual(visible(), ["RBAC"]);
   assert.equal(workspaceHome(canOpen), "dashboard-roles");
   assert.equal(mayOpenRoute("dashboard-todo", canOpen), false);
   assert.equal(mayOpenRoute("dashboard-roles", canOpen), true);

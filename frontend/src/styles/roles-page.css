@@ -154,3 +154,26 @@
 .roles-button:not(:disabled):hover { filter: brightness(.94); }
 .roles-page :focus-visible { outline: 2px solid #2a65bd; outline-offset: 2px; }
 .roles-page :disabled { cursor: not-allowed; opacity: .7; }
+
+/* Pemilih role dan tombol buka tetap terlihat saat isi panel diciutkan. */
+.roles-permission-controls {
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+
+.roles-permission-controls > label {
+  display: grid;
+  flex: 1 1 13rem;
+  max-width: 22rem;
+  gap: .45rem;
+  font-weight: 650;
+}
+
+.roles-permission-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}

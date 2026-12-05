@@ -8,7 +8,9 @@ import "../styles/roles-page.css";
 const roles = ref([]);
 const users = ref([]);
 const catalog = ref([]);
-const selected = ref(0);
+// null berarti belum memilih role, sementara 0 hanya dipakai saat membuat role baru.
+const selected = ref(null);
+const permissionsExpanded = ref(false);
 const assignment = ref({ userID: "", roleID: "" });
 const form = ref({ role_name: "", role_description: "", permissions: [] });
 const busy = ref(false);
@@ -18,7 +20,7 @@ const isAdmin = computed(() => authSession.user?.role?.role_name === "admin");
 const selectedRole = computed(() => roles.value.find((role) => role.role_id === selected.value));
 const actionLabels = { revoke: "Cabut sesi", read: "Baca", create: "Buat", edit: "Edit", delete: "Hapus", assign: "Tetapkan role", restore: "Pulihkan", read_shared: "Baca snippet bersama" };
 const featureLabels = {
-  roles: "Role dan akses", todos: "To-Do", pages: "Pages", albums: "Album", snippets: "Snippet",
+  roles: "RBAC", todos: "To-Do", pages: "Pages", albums: "Album", snippets: "Snippet",
   dashboard: "Dashboard", audit_logs: "Audit Log", healthcheck_backend: "Healthcheck · Backend",
   sessions: "Sesi pengguna",
   healthcheck_frontend: "Healthcheck · Frontend", healthcheck_nginx: "Healthcheck · Nginx",
@@ -32,7 +34,8 @@ function managesAccess(role) {
 
 // UI meniru batas delegasi untuk menghindari tombol yang pasti ditolak backend.
 const editable = computed(() => {
-  if (!selected.value) return can("roles", "create");
+  if (selected.value === null) return false;
+  if (selected.value === 0) return can("roles", "create");
   if (selectedRole.value?.role_name === "admin") return false;
   if (!isAdmin.value && (selectedRole.value?.role_name === "user" || managesAccess(selectedRole.value))) return false;
   return can("roles", "edit");
@@ -54,10 +57,16 @@ function keyFor(item) {
 // Salin daftar target supaya perubahan pada form tidak mengubah data yang sudah tersimpan.
 function selectRole(id) {
   selected.value = id;
+  permissionsExpanded.value = id !== null;
   const role = roles.value.find((entry) => entry.role_id === id);
   form.value = role
     ? { role_name: role.role_name, role_description: role.role_description, permissions: role.permissions.map((item) => ({ ...item, target_role_ids: [...item.target_role_ids] })) }
     : { role_name: "", role_description: "", permissions: [] };
+}
+
+function selectExistingRole(event) {
+  const value = event.target.value;
+  selectRole(value === "" ? null : Number(value));
 }
 
 function togglePermission(choice, checked) {
@@ -96,7 +105,6 @@ onMounted(() => run(async () => {
   [roles.value, catalog.value, users.value] = await Promise.all([
     listRoles(), listPermissions(), can("roles", "assign") ? listRoleAssignees() : Promise.resolve([]),
   ]);
-  selectRole(roles.value.find((role) => role.role_name === "user")?.role_id ?? roles.value[0]?.role_id ?? 0);
 }));
 
 function submit() {
@@ -120,7 +128,7 @@ function remove() {
   return run(async () => {
     await deleteRole(selected.value);
     roles.value = await listRoles();
-    selectRole(roles.value.find((role) => role.role_name === "user")?.role_id ?? 0);
+    selectRole(null);
     message.value = "Role dinonaktifkan.";
   });
 }
@@ -145,7 +153,7 @@ function assign() {
   <main class="admin-settings-page roles-page">
     <div class="admin-settings-content">
       <header class="admin-settings-heading">
-        <div><h1>Role dan akses</h1><p>Atur tindakan dan data yang dapat diakses tiap role.</p></div>
+        <div><h1>RBAC</h1><p>Atur tindakan dan data yang dapat diakses tiap role.</p></div>
       </header>
       <p v-if="error" class="admin-settings-alert is-error" role="alert">{{ error }}</p>
       <p v-if="message" class="admin-settings-alert is-success" role="status">{{ message }}</p>
@@ -155,14 +163,24 @@ function assign() {
           <div><h2>Izin role</h2><p>Ubah akses role yang ada atau buat role untuk kebutuhan tertentu.</p></div>
           <button v-if="can('roles', 'create')" type="button" class="roles-button roles-button-secondary" :disabled="busy" @click="selectRole(0)">＋ Buat role</button>
         </header>
-        <form @submit.prevent="submit">
+        <div class="roles-card-heading roles-permission-controls">
+          <label for="role-to-edit">Role
+            <select id="role-to-edit" class="roles-select" :value="selected ?? ''" :disabled="busy" @change="selectExistingRole">
+              <option value="">Pilih role</option>
+              <option v-if="selected === 0" :value="0">Role baru</option>
+              <option v-for="role in roles" :key="role.role_id" :value="role.role_id">{{ role.role_name }}</option>
+            </select>
+          </label>
+          <button v-if="selected !== null" type="button" class="roles-button roles-button-secondary roles-permission-toggle"
+            :aria-expanded="permissionsExpanded" aria-controls="role-permissions-editor"
+            :aria-label="permissionsExpanded ? 'Ciutkan izin' : 'Tampilkan izin'"
+            @click="permissionsExpanded = !permissionsExpanded">
+            <span aria-hidden="true">{{ permissionsExpanded ? "↑" : "↓" }}</span>
+          </button>
+        </div>
+        <p v-if="selected === null" class="roles-note">Pilih role untuk melihat izinnya.</p>
+        <form v-else v-show="permissionsExpanded" id="role-permissions-editor" @submit.prevent="submit">
           <div class="roles-field-grid">
-            <label>Role
-              <select class="roles-select" :value="selected" :disabled="busy" @change="selectRole(Number($event.target.value))">
-                <option v-if="!selected" :value="0">Role baru</option>
-                <option v-for="role in roles" :key="role.role_id" :value="role.role_id">{{ role.role_name }}</option>
-              </select>
-            </label>
             <label>Nama <input v-model.trim="form.role_name" required maxlength="64" :readonly="!editable || selectedRole?.role_name === 'user'" /></label>
             <label>Deskripsi <input v-model.trim="form.role_description" required maxlength="500" :readonly="!editable" /></label>
           </div>

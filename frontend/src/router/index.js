@@ -73,7 +73,7 @@ const routes = [
       { path: "album", name: "dashboard-album", component: AlbumPage, meta: { title: "Album — KevInside" } },
       { path: "profile", name: "dashboard-profile", component: UserProfilePage, meta: { title: "Profil saya — KevInside" } },
       { path: "audit-logs", name: "dashboard-audit-logs", component: AuditLogPage, meta: { title: "Audit Log — KevInside" } },
-      { path: "roles", name: "dashboard-roles", component: RolesPage, meta: { title: "Role — KevInside", feature: "roles" } },
+      { path: "roles", name: "dashboard-roles", component: RolesPage, meta: { title: "RBAC — KevInside", feature: "roles" } },
       { path: "settings", name: "dashboard-settings", component: AdminSettingsPage, meta: { title: "Settings — KevInside" } },
     ],
   },

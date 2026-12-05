@@ -14,7 +14,7 @@ const menu = [
     { name: "dashboard-audit-logs", feature: "audit_logs", label: "Audit Log", route: "/dashboard/audit-logs", icon: "≡" },
     { name: "dashboard-settings", feature: "system", label: "System", route: "/dashboard/settings", icon: "⚙" },
     { name: "dashboard-trash", feature: "trash", label: "Trash", route: "/dashboard/trash", icon: "♲" },
-    { name: "dashboard-roles", feature: "roles", label: "Role dan akses", route: "/dashboard/roles", icon: "⚿" },
+    { name: "dashboard-roles", feature: "roles", label: "RBAC", route: "/dashboard/roles", icon: "⚿" },
   ] },
 ];
 
