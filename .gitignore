@@ -14,3 +14,7 @@ kubernetes/kubeconfig.local.yaml
 kubernetes/config.vm.env
 
 /kubernetes/overlays/.edge.*/
+
+# Daftar domain yang dimuat proses Dev saat startup.
+/backend/tmp/edge-domains
+/frontend/tmp/edge-domains

@@ -47,7 +47,7 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     // Domain HTTPS diteruskan oleh reverse proxy.
-    allowedHosts: ['yukiii-kevinside.com'],
+    allowedHosts: ['yukiii-kevinside.com', ...(process.env.EDGE_VITE_HOSTS || '').split(',').filter(Boolean)],
     // Pertahankan Host browser pada semua request agar login dan pembacaan sesi memilih cookie yang sama.
     // Sintaks target string Vite memakai changeOrigin: true, sehingga Host berubah menjadi alamat backend.
     proxy: Object.fromEntries(backendApiPaths.map((path) => [

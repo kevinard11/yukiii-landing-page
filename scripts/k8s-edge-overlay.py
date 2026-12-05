@@ -8,7 +8,7 @@ import sys
 
 
 def main():
-    overlay, ca, audit_token, edge_ip, wazuh_ip = sys.argv[1:]
+    overlay, ca, audit_token, edge_ip, wazuh_ip, origins, vite_hosts = sys.argv[1:]
     root = Path(overlay)
     edge_ip = str(ipaddress.IPv4Address(edge_ip))
     wazuh_ip = str(ipaddress.IPv4Address(wazuh_ip))
@@ -18,7 +18,7 @@ def main():
     settings = {
         "AUTH_COOKIE_SECURE": "true",
         "AUTH_LOCAL_HTTP_ORIGINS": "http://localhost:5174,http://127.0.0.1:5174",
-        "AUTH_ALLOWED_ORIGINS": "https://yukiii-kevinside.com",
+        "AUTH_ALLOWED_ORIGINS": origins,
         "PASSWORD_RESET_URL": "https://yukiii-kevinside.com/reset-password",
         "MINIO_ENDPOINT": "yukiii-minio.com:443",
         "MINIO_PUBLIC_ENDPOINT": "yukiii-minio.com:443",
@@ -46,6 +46,12 @@ def main():
             }],
         }}},
     }
+    frontend_patch = {
+        "apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "frontend"},
+        "spec": {"template": {"spec": {"containers": [
+            {"name": "frontend", "env": [{"name": "EDGE_VITE_HOSTS", "value": vite_hosts}]}
+        ]}}},
+    }
     manifest = {
         "apiVersion": "kustomize.config.k8s.io/v1beta1",
         "kind": "Kustomization",
@@ -58,7 +64,7 @@ def main():
             {"name": "kevinside-edge-ca", "files": ["ca.crt"]},
         ],
         "secretGenerator": [{"name": "kevinside-edge-audit", "files": ["token=audit-proxy.token"]}],
-        "patches": [{"patch": json.dumps(patch)}],
+        "patches": [{"patch": json.dumps(patch)}, {"patch": json.dumps(frontend_patch)}],
     }
     (root / "kustomization.yaml").write_text(json.dumps(manifest, indent=2) + "\n")
 
