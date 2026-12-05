@@ -20,7 +20,10 @@ up: wazuh-network
 	$(MAKE) -C "$(NGINX_DIR)" local-up APP_MODE=compose
 	docker compose $(COMPOSE_ENV_ARGS) up --build -d --force-recreate postgres
 	$(MAKE) dev-postgres-ensure COMPOSE_ENV_FILE="$(COMPOSE_ENV_FILE)"
-	@if [ "$(APP_ENV)" = "production" ]; then \
+	@set -e; \
+	export EDGE_AUTH_ORIGINS=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" origins compose); \
+	export EDGE_VITE_HOSTS=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" vite-hosts compose); \
+	if [ "$(APP_ENV)" = "production" ]; then \
 		$(APP_COMPOSE) up --build -d backend frontend; \
 	else \
 		$(APP_COMPOSE) --profile dev up --build -d backend frontend pgadmin; \
@@ -152,11 +155,13 @@ dev-app-logs:
 backend-start:
 	@if [ -f "$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env)" ]; then set -a; . ./$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env); set +a; fi; \
 	export MINIO_ENDPOINT=yukiii-minio.com:443 MINIO_PUBLIC_ENDPOINT=yukiii-minio.com:443 MINIO_USE_SSL=true; \
-	export AUTH_COOKIE_SECURE=true AUTH_ALLOWED_ORIGINS=https://yukiii-kevinside.com PASSWORD_RESET_URL=https://yukiii-kevinside.com/reset-password; \
+	origins=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" origins dev) || exit 1; \
+	sh scripts/reload-dev-on-domain-change.sh backend "$$origins" || exit 1; \
+	export AUTH_COOKIE_SECURE=true AUTH_ALLOWED_ORIGINS="$$origins" PASSWORD_RESET_URL=https://yukiii-kevinside.com/reset-password; \
 	export AUTH_LOCAL_HTTP_ORIGINS=http://localhost:5173,http://127.0.0.1:5173; \
 	export WAZUH_HEALTHCHECK_URL=https://yukiii-wazuh.com/ WAZUH_SYSLOG_ADDRESS=127.0.0.1:514 WAZUH_SYSLOG_ENABLED=true; \
 	if [ -s "$(EDGE_AUDIT_TOKEN_FILE)" ]; then export AUDIT_PROXY_TOKEN_FILE="$(EDGE_AUDIT_TOKEN_FILE)"; fi; \
-	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" AUTH_COOKIE_NAME="$${AUTH_COOKIE_NAME:-kevinside_dev_session}" AUTH_COOKIE_SECURE="$${AUTH_COOKIE_SECURE:-}" AUTH_COOKIE_SAME_SITE="$${AUTH_COOKIE_SAME_SITE:-lax}" AUTH_ALLOWED_ORIGINS="$${AUTH_ALLOWED_ORIGINS:-}" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED="$${WAZUH_SYSLOG_ENABLED:-false}" WAZUH_HEALTHCHECK_ADDRESS="$${WAZUH_LOCAL_HEALTHCHECK_ADDRESS:-$(WAZUH_LOCAL_HEALTHCHECK_ADDRESS)}" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & echo $$! >tmp/backend.pid) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
+	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" AUTH_COOKIE_NAME="$${AUTH_COOKIE_NAME:-kevinside_dev_session}" AUTH_COOKIE_SECURE="$${AUTH_COOKIE_SECURE:-}" AUTH_COOKIE_SAME_SITE="$${AUTH_COOKIE_SAME_SITE:-lax}" AUTH_ALLOWED_ORIGINS="$${AUTH_ALLOWED_ORIGINS:-}" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED="$${WAZUH_SYSLOG_ENABLED:-false}" WAZUH_HEALTHCHECK_ADDRESS="$${WAZUH_LOCAL_HEALTHCHECK_ADDRESS:-$(WAZUH_LOCAL_HEALTHCHECK_ADDRESS)}" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & pid=$$!; echo "$$pid" >tmp/backend.pid && printf '%s:%s\n' "$$pid" "$$origins" >tmp/edge-domains) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
 
 # Menghentikan backend lokal milik project ini.
 backend-stop:
@@ -173,7 +178,9 @@ backend-logs:
 
 # Memasang dependency bila perlu lalu menjalankan frontend di background.
 frontend-start:
-	@if [ -f frontend/tmp/frontend.pid ] && kill -0 "$$(cat frontend/tmp/frontend.pid)" 2>/dev/null; then echo "Frontend sudah berjalan (PID $$(cat frontend/tmp/frontend.pid))."; else cd frontend && if [ ! -x node_modules/.bin/vite ]; then npm install; fi && mkdir -p tmp && (nohup ./node_modules/.bin/vite --host 0.0.0.0 >tmp/frontend.log 2>&1 </dev/null & echo $$! >tmp/frontend.pid) && echo "Frontend berjalan di background. Log: frontend/tmp/frontend.log"; fi
+	@hosts=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" vite-hosts dev) || exit 1; \
+	sh scripts/reload-dev-on-domain-change.sh frontend "$$hosts" || exit 1; \
+	if [ -f frontend/tmp/frontend.pid ] && kill -0 "$$(cat frontend/tmp/frontend.pid)" 2>/dev/null; then echo "Frontend sudah berjalan (PID $$(cat frontend/tmp/frontend.pid))."; else cd frontend && if [ ! -x node_modules/.bin/vite ]; then npm install; fi && mkdir -p tmp && (nohup env EDGE_VITE_HOSTS="$$hosts" ./node_modules/.bin/vite --host 0.0.0.0 --strictPort >tmp/frontend.log 2>&1 </dev/null & pid=$$!; echo "$$pid" >tmp/frontend.pid && printf '%s:%s\n' "$$pid" "$$hosts" >tmp/edge-domains) && echo "Frontend berjalan di background. Log: frontend/tmp/frontend.log"; fi
 
 # Menghentikan frontend lokal milik project ini.
 frontend-stop:
@@ -310,9 +317,9 @@ k8s-two-node-hosts:
 	multipass start "$$vm"; \
 	ip=$$(sh "$(TERRAFORM_DIR)/scripts/vm-ip.sh" "$$vm"); \
 	hosts_script="$(NGINX_DIR)/scripts/hosts.sh"; \
-	if ! sh "$$hosts_script" --check "$$ip"; then \
+	if ! sh "$$hosts_script" --check "$$ip" k3s; then \
 		echo "Arahkan domain ke VM proxy $$ip. Masukkan password admin Mac jika diminta."; \
-		sudo sh "$$hosts_script" "$$ip"; \
+		sudo sh "$$hosts_script" "$$ip" k3s; \
 	fi
 
 k8s-two-node: k8s-two-node-hosts

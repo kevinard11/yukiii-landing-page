@@ -57,7 +57,9 @@ if [ "${EDGE_VM:-0}" = 1 ]; then
   edge_ip=$(sh "$terraform_dir/scripts/vm-ip.sh" "${EDGE_VM_NAME:-yukiii-nginx}")
   wazuh_ip=$(sh "$terraform_dir/scripts/vm-ip.sh" "${WAZUH_VM_NAME:-yukiii-wazuh}")
   edge_overlay=$(mktemp -d kubernetes/overlays/.edge.XXXXXX)
-  python3 scripts/k8s-edge-overlay.py "$edge_overlay" "$nginx_dir/runtime/pki/ca.crt" "$nginx_dir/runtime/audit-proxy.token" "$edge_ip" "$wazuh_ip"
+  origins=$(python3 "$nginx_dir/scripts/profiles.py" origins k3s)
+  vite_hosts=$(python3 "$nginx_dir/scripts/profiles.py" vite-hosts k3s)
+  python3 scripts/k8s-edge-overlay.py "$edge_overlay" "$nginx_dir/runtime/pki/ca.crt" "$nginx_dir/runtime/audit-proxy.token" "$edge_ip" "$wazuh_ip" "$origins" "$vite_hosts"
   overlay=$edge_overlay
 fi
 
