@@ -1,0 +1,215 @@
+/* Tombol tema berada dekat logo dan tetap dapat dijangkau saat navigasi mobile ditutup. */
+.site-brand-group {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: clamp(.65rem, 2vw, 1.25rem);
+}
+
+.site-brand-group .brand { min-width: 0; }
+
+.site-theme-toggle {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #cdd6e6;
+  border-radius: 50%;
+  background: #f5f7ff;
+  color: #263b66;
+  cursor: pointer;
+}
+
+.site-theme-toggle:hover { background: #e9eeff; }
+
+.site-theme-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Batasi palet ke route publik dan layar agar hasil cetak CV tetap memakai palet terang. */
+@media screen {
+  /* Pastikan teks kecil tetap terbaca juga pada bidang terang dan ilustrasi pastel. */
+  [data-public-theme] :is(.project-visual-caption, .sheet-task small, .sheet-task.done span, .album-label small) {
+    color: #4e5a70;
+  }
+  [data-public-theme] .paper-label { color: #745950; }
+
+  [data-public-theme="light"] :is(
+    .footer-heading, .footer-bottom, .footer-brand-column > p, .footer-note p, .feature-number,
+    .profile-side-note p, .highlight-caption, .resume-section-heading > span, .experience-heading > span,
+    .education-period, .education-gpa, .card-kicker, .project-overview > span, .project-contribution span,
+    .password-guidance
+  ) { color: #59677e; }
+
+  [data-public-theme="light"] .auth-input::placeholder { color: #59677e; }
+  [data-public-theme="light"] .password-guidance-valid { color: #35724d; }
+
+  .site-shell[data-public-theme="dark"] {
+    color-scheme: dark;
+    --ink: #edf2ff;
+    --muted: #b9c6dc;
+    --blue: #adc0ff;
+    --blue-dark: #d2deff;
+    --line: #35455d;
+    --paper: #172237;
+    --public-bg: #0f1828;
+    --public-surface: #182439;
+    --public-raised: #202f48;
+    --public-control: #263852;
+    --public-control-border: #627696;
+    background: var(--public-bg);
+    color: var(--ink);
+  }
+
+  /* Header, navigasi, footer, dan kontrol carousel. */
+  [data-public-theme="dark"] .site-header {
+    background: rgb(20 30 49 / 97%);
+    border-color: var(--line);
+  }
+
+  [data-public-theme="dark"] :is(.brand-name, .main-nav > a, .signed-in-name) { color: var(--ink); }
+
+  /* Latar kecil menjaga dua logo asli tetap kontras tanpa memfilter gambar. */
+  [data-public-theme="dark"] .brand-logo {
+    padding: 3px;
+    border-radius: .4rem;
+    background: #edf2ff;
+  }
+
+  [data-public-theme="dark"] :is(.site-theme-toggle, .menu-toggle, .login-button, .carousel-arrow, .resume-print-button) {
+    border-color: var(--public-control-border);
+    background: var(--public-control);
+    color: var(--ink);
+  }
+
+  [data-public-theme="dark"] :is(.main-nav > a:hover, .main-nav > a.is-active) {
+    color: var(--blue-dark);
+  }
+
+  [data-public-theme="dark"] :is(.site-theme-toggle:hover, .login-button:hover, .main-nav > a.login-button.is-active, .carousel-arrow:hover, .resume-print-button:hover) {
+    background: #334d72;
+    color: var(--ink);
+  }
+
+  [data-public-theme="dark"] .menu-toggle span { background: var(--ink); }
+  [data-public-theme="dark"] .site-footer { background: var(--public-surface); }
+
+  [data-public-theme="dark"] :is(.footer-brand-column > p, .footer-heading, .footer-column a, .footer-note p, .footer-bottom) {
+    color: var(--muted);
+  }
+
+  [data-public-theme="dark"] .footer-bottom { border-color: var(--line); }
+
+  /* Hero dan ilustrasi layar. Gradien foto, potret, dan kartu visual tetap utuh. */
+  [data-public-theme="dark"] .hero-frame { background: var(--public-surface); }
+  [data-public-theme="dark"] .tone-lavender { background: linear-gradient(115deg, #202b46, #172138 65%, #29274b); }
+  [data-public-theme="dark"] .tone-blue { background: linear-gradient(115deg, #162b40, #1c3048 65%, #1b344d); }
+  [data-public-theme="dark"] .tone-peach { background: linear-gradient(115deg, #372a40, #28263b 65%, #252c4a); }
+  [data-public-theme="dark"] .art-glow { background: radial-gradient(circle, #708fe34d, #708fe307 68%, transparent 70%); }
+  [data-public-theme="dark"] .workspace-window { box-shadow: 0 20px 42px #080f205c; }
+
+  [data-public-theme="dark"] :is(.workspace-window, .window-topbar, .workspace-sidebar, .mini-card, .floating-note) {
+    border-color: var(--line);
+    background: var(--public-surface);
+  }
+
+  [data-public-theme="dark"] :is(.workspace-sidebar span, .progress-track, .note-lines i) { background: var(--line); }
+  [data-public-theme="dark"] .workspace-sidebar .sidebar-active { background: #314e85; }
+  [data-public-theme="dark"] .carousel-dots button { background: #7083a2; }
+  [data-public-theme="dark"] .carousel-dots button.active { background: var(--blue); }
+  [data-public-theme="dark"] .index-rule { background: var(--public-control-border); }
+
+  [data-public-theme="dark"] :is(
+    .hero-copy h1, .workspace-heading h2, .mini-card strong, .intro-grid h2,
+    .section-heading-row h2, .project-card-copy h3, .feature-item h3,
+    .page-intro-grid h1, .project-detail-copy h2, .profile-hero-copy h1,
+    .profile-section-heading h2, .profile-highlights-heading h2, .profile-highlight-card h3,
+    .profile-contact-banner h2, .capability-item h2, .experience-heading h2,
+    .education-item h2, .resume-recognition-card h2, .auth-card h1, .try-grid h2
+  ) { color: var(--ink); }
+
+  [data-public-theme="dark"] :is(
+    .eyebrow, .hero-description, .window-brand-text, .tiny-label, .mini-card-label,
+    .mini-card small, .workspace-caption, .floating-note, .hero-bottom-row,
+    .section-label, .intro-grid > p, .card-kicker, .project-card-copy p,
+    .features-heading-note, .feature-number, .feature-item p, .page-overline,
+    .page-copy, .project-overview > span, .project-overview > p, .project-detail-meta, .project-detail-copy > p,
+    .project-contribution span, .project-contribution b, .profile-role,
+    .profile-headline, .profile-side-note p, .profile-about-copy > p, .highlight-caption,
+    .profile-highlight-card p, .capability-item p, .feature-note, .resume-summary > p:last-child,
+    .resume-section-heading > span, .experience-heading p, .experience-heading > span, .experience-main ul,
+    .education-period, .education-item > p, .education-gpa, .resume-recognition-card > p:last-child,
+    .auth-description, .identity-choice legend, .identity-choice label,
+    .auth-field-label, .auth-switch, .password-guidance, .try-grid p
+  ) { color: var(--muted); }
+
+  [data-public-theme="dark"] :is(
+    .text-link, .section-link, .hero-index, .section-label span, .intro-grid h2 em,
+    .feature-arrow, .project-overview > span b, .profile-hero-copy h1 span, .profile-contact, .profile-side-note,
+    .profile-highlight-card > span, .profile-highlight-card > b, .github-link, .github-link span,
+    .capability-arrow, .capability-number, .feature-note span, .resume-contact-details span,
+    .resume-contact-details a, .resume-print-button span, .resume-section-label, .experience-index,
+    .education-gpa b, .recognition-icon, .recognition-type, .auth-eyebrow, .auth-switch a, .try-grid a
+  ) { color: var(--blue); }
+
+  [data-public-theme="dark"] :is(
+    .profile-highlight-card, .interest-tags span,
+    .principle-card, .resume-recognition-card, .feature-note, .auth-card, .try-grid article
+  ) {
+    border-color: var(--line);
+    background: var(--public-surface);
+  }
+
+  [data-public-theme="dark"] :is(.profile-highlights, .project-tech-list span) { background: var(--public-raised); }
+
+  [data-public-theme="dark"] :is(.project-status, .interest-tags span, .project-tech-list span, .resume-skill-tags span) {
+    border-color: var(--public-control-border);
+    color: var(--muted);
+  }
+
+  [data-public-theme="dark"] :is(
+    .project-contribution, .experience-list, .experience-item, .resume-lower-column .resume-section-heading,
+    .education-item, .resume-skills .resume-section-heading
+  ) { border-color: var(--line); }
+
+  [data-public-theme="dark"] .profile-hero { background: linear-gradient(112deg, #2e293b, #202b41 60%, #1b3550); }
+
+  /* Form login, signup, dan demo. Warna status tetap berbeda dari teks biasa. */
+  [data-public-theme="dark"] .primary-button {
+    border-color: #7999e6;
+    background: #3557a5;
+    color: #fff;
+  }
+  [data-public-theme="dark"] .primary-button:hover { background: #4064ad; }
+  [data-public-theme="dark"] .auth-page { background: linear-gradient(135deg, #101928, #202c49); }
+  [data-public-theme="dark"] :is(.auth-input, .identity-choice label, .try-grid input:not([type="checkbox"]), .try-grid textarea) {
+    border-color: var(--public-control-border);
+    background: var(--public-bg);
+    color: var(--ink);
+  }
+  [data-public-theme="dark"] :is(.auth-input, .try-grid input, .try-grid textarea)::placeholder { color: var(--muted); }
+  [data-public-theme="dark"] .password-guidance-valid { color: #bef2d5; }
+  [data-public-theme="dark"] .identity-choice label.selected { background: #31466e; color: var(--ink); }
+  [data-public-theme="dark"] .auth-error { border-color: #8e4c59; background: #462633; color: #ffd0d5; }
+  [data-public-theme="dark"] .auth-success { border-color: #448065; background: #1b3c35; color: #bef2d5; }
+}
+
+/* Pada ponsel, drawer memakai palet yang sama dengan header. */
+@media screen and (max-width: 720px) {
+  [data-public-theme="dark"] .main-nav {
+    border-color: var(--line);
+    background: var(--public-surface);
+  }
+  [data-public-theme="dark"] .main-nav > a.is-active:not(.login-button) {
+    background: var(--public-control);
+    color: var(--blue-dark);
+  }
+}

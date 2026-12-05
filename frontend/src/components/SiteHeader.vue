@@ -3,8 +3,12 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import BrandMark from "./BrandMark.vue";
+import SiteThemeToggle from "./SiteThemeToggle.vue";
 import { authSession, clearAuthSession, isAuthenticated } from "../stores/authSession.js";
 import { logoutSession } from "../services/authService.js";
+
+defineProps({ dark: Boolean });
+defineEmits(["toggle-theme"]);
 
 const menuOpen = ref(false);
 const router = useRouter();
@@ -43,7 +47,10 @@ async function logout() {
 <template>
   <header class="site-header">
     <div class="header-inner">
-      <BrandMark />
+      <div class="site-brand-group">
+        <BrandMark />
+        <SiteThemeToggle :dark="dark" @toggle="$emit('toggle-theme')" />
+      </div>
 
       <!-- Tombol ini hanya tampil pada layar kecil untuk membuka daftar navigasi. -->
       <button
