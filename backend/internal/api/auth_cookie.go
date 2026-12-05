@@ -21,6 +21,7 @@ type AuthCookieConfig struct {
 	Secure         bool
 	SameSite       http.SameSite
 	AllowedOrigins []string
+	CSRFSecret     []byte
 	localHTTP      bool
 }
 

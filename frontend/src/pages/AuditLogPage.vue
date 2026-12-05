@@ -106,6 +106,8 @@ function actionDescription(entry) {
     update: `Memperbarui ${object}`,
     delete: `Menghapus ${object}`,
     restore: `Memulihkan ${object}`,
+    revoke_session: "Mencabut sesi pengguna",
+    revoke_all_sessions: "Keluar dari semua perangkat",
     change_password: "Mengganti password akun",
     request_password_reset: "Meminta tautan reset password",
     reset_password: "Menyelesaikan reset password",
@@ -119,6 +121,7 @@ function actionLabel(action) {
   const labels = {
     login: "Login", logout: "Logout", signup: "Pendaftaran", read: "Melihat data",
     create: "Membuat data", update: "Memperbarui data", delete: "Menghapus data",
+    revoke_session: "Cabut sesi", revoke_all_sessions: "Cabut semua sesi",
     restore: "Memulihkan data", change_password: "Ganti password",
     request_password_reset: "Permintaan reset password", reset_password: "Reset password",
   };
@@ -149,6 +152,7 @@ onMounted(loadAuditLogs);
           <option value="read">Melihat data</option><option value="create">Membuat data</option>
           <option value="update">Memperbarui data</option><option value="delete">Menghapus data</option>
           <option value="restore">Memulihkan data</option><option value="change_password">Mengganti password</option>
+          <option value="revoke_session">Cabut sesi</option><option value="revoke_all_sessions">Cabut semua sesi</option>
           <option value="request_password_reset">Meminta reset password</option><option value="reset_password">Reset password</option>
         </select>
       </label>

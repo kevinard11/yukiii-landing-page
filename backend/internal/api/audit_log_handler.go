@@ -37,7 +37,7 @@ func NewAuditLogHandler(logs auditLogService) *AuditLogHandler {
 // @Param user_id query int false "Filter by actor user ID"
 // @Param actor query string false "Filter by username or failed-login identifier"
 // @Param ip query string false "Filter by exact source IP address"
-// @Param action query string false "Filter by action: login, logout, signup, read, create, update, delete, restore, change_password, request_password_reset, reset_password"
+// @Param action query string false "Filter by action: login, logout, signup, read, create, update, delete, restore, change_password, request_password_reset, reset_password, revoke_session, revoke_all_sessions"
 // @Param status query int false "Filter by HTTP status code"
 // @Param from query string false "Start time in RFC3339 format"
 // @Param to query string false "End time in RFC3339 format"

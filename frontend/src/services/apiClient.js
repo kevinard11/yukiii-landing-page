@@ -7,11 +7,24 @@ export class ApiError extends Error {
   }
 }
 
+// Token CSRF berada di memori dan hanya dikirim kembali ke API aplikasi.
+let csrfToken = "";
+
+export function clearCSRFToken() {
+  csrfToken = "";
+}
+
+const publicWrites = new Set(["/login", "/signup", "/reset-password"]);
+
 // sendRequest menangani jaringan dan parsing response agar JSON dan upload berbagi perilaku error yang sama.
 async function sendRequest(path, options) {
   let response;
   try {
-    response = await fetch(path, options);
+    const headers = new Headers(options.headers);
+    if (csrfToken && !publicWrites.has(path) && ["POST", "PUT", "PATCH", "DELETE"].includes(options.method)) {
+      headers.set("X-CSRF-Token", csrfToken);
+    }
+    response = await fetch(path, { ...options, headers });
   } catch {
     throw new ApiError("Backend tidak dapat dihubungi. Pastikan backend berjalan.");
   }
@@ -32,6 +45,8 @@ async function sendRequest(path, options) {
     throw new ApiError(responseBody.error || `Request gagal (HTTP ${response.status}).`, response.status);
   }
 
+  if (path === "/session") csrfToken = responseBody.csrf_token || "";
+  if (path === "/logout") clearCSRFToken();
   return responseBody;
 }
 
@@ -68,8 +83,8 @@ export async function checkBackendHealth() {
     throw new ApiError("Backend tidak dapat dihubungi. Jalankan backend lalu coba lagi.");
   }
 
-  // Endpoint health saat ini dilindungi auth; HTTP 401 tetap membuktikan backend merespons.
-  if (response.ok || response.status === 401) {
+  // Endpoint health saat ini dilindungi auth; HTTP 401 atau 403 tetap membuktikan backend merespons.
+  if (response.ok || [401, 403].includes(response.status)) {
     return true;
   }
 

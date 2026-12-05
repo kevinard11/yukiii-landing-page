@@ -2,18 +2,27 @@ package business
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"image"
+	"image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"path"
 	"strconv"
 	"strings"
+
+	_ "golang.org/x/image/webp"
 )
 
 const (
 	maxPhotoSizeBytes = 10 << 20
 	maxSVGSizeBytes   = 1 << 20
+	maxImageDimension = 8192
+	maxImagePixels    = 24_000_000
 	svgNamespace      = "http://www.w3.org/2000/svg"
 )
 
@@ -53,29 +62,94 @@ func validatePhotoFile(filename string, data []byte) (string, string, error) {
 	if !ok {
 		return "", "", fmt.Errorf("ekstensi file gambar tidak didukung")
 	}
-	valid := false
-	switch extension {
-	case ".jpg", ".jpeg":
-		valid = len(data) >= 3 && bytes.Equal(data[:3], []byte{0xff, 0xd8, 0xff})
-	case ".png":
-		valid = len(data) >= 8 && bytes.Equal(data[:8], []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
-	case ".gif":
-		valid = len(data) >= 6 && (string(data[:6]) == "GIF87a" || string(data[:6]) == "GIF89a")
-	case ".webp":
-		valid = len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP"
-	case ".svg":
+	if len(data) == 0 || len(data) > maxPhotoSizeBytes {
+		return "", "", fmt.Errorf("ukuran file gambar tidak valid")
+	}
+	if extension == ".svg" {
 		if len(data) > maxSVGSizeBytes {
 			return "", "", fmt.Errorf("ukuran SVG melebihi 1 MiB")
 		}
 		if err := validateSafeSVG(data); err != nil {
 			return "", "", err
 		}
-		valid = true
+		return extension, contentType, nil
 	}
-	if !valid {
-		return "", "", fmt.Errorf("ekstensi dan isi file gambar tidak cocok")
+
+	// Periksa ukuran sebelum decoder mengalokasikan buffer untuk piksel.
+	config, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || "image/"+format != contentType || !safeImageSize(config.Width, config.Height) {
+		return "", "", fmt.Errorf("format atau dimensi gambar tidak valid")
+	}
+	if format == "gif" {
+		if !safeGIFFrames(data) {
+			return "", "", fmt.Errorf("frame GIF tidak valid atau terlalu besar")
+		}
+		// Setelah anggaran piksel diperiksa, validasi seluruh frame termasuk animasi.
+		if _, err := gif.DecodeAll(bytes.NewReader(data)); err != nil {
+			return "", "", fmt.Errorf("isi GIF tidak valid: %w", err)
+		}
+	} else if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
+		return "", "", fmt.Errorf("isi gambar tidak valid: %w", err)
 	}
 	return extension, contentType, nil
+}
+
+func safeImageSize(width, height int) bool {
+	return width > 0 && height > 0 && width <= maxImageDimension &&
+		height <= maxImageDimension && int64(width)*int64(height) <= maxImagePixels
+}
+
+// safeGIFFrames menghitung piksel sebelum DecodeAll menyimpan semua frame ke memori.
+func safeGIFFrames(data []byte) bool {
+	if len(data) < 13 {
+		return false
+	}
+	framePixels, frames := 0, 0
+	offset := 13 + gifColorTableSize(data[10])
+	for offset < len(data) {
+		switch data[offset] {
+		case 0x3b: // Penutup GIF.
+			return frames > 0 && offset+1 == len(data)
+		case 0x21: // Label ekstensi diikuti rangkaian subblok.
+			offset += 2
+		case 0x2c: // Deskriptor frame diikuti tabel warna dan data terkompresi.
+			if len(data)-offset < 10 {
+				return false
+			}
+			width := int(binary.LittleEndian.Uint16(data[offset+5:]))
+			height := int(binary.LittleEndian.Uint16(data[offset+7:]))
+			if !safeImageSize(width, height) {
+				return false
+			}
+			framePixels += width * height
+			frames++
+			if framePixels > maxImagePixels || frames > 256 {
+				return false
+			}
+			offset += 11 + gifColorTableSize(data[offset+9])
+		default:
+			return false
+		}
+		// Lewati setiap subblok tanpa mendekompresi isinya.
+		for {
+			if offset >= len(data) {
+				return false
+			}
+			size := int(data[offset])
+			offset += 1 + size
+			if size == 0 {
+				break
+			}
+		}
+	}
+	return false
+}
+
+func gifColorTableSize(flags byte) int {
+	if flags&0x80 == 0 {
+		return 0
+	}
+	return 3 * (2 << (flags & 7))
 }
 
 // validateSafeSVG allows static vector shapes and text while rejecting script,
@@ -133,6 +207,9 @@ func validateSafeSVG(data []byte) error {
 				if (attribute.Name.Local == "width" || attribute.Name.Local == "height") && !safeSVGDimension(attribute.Value) {
 					return fmt.Errorf("dimensi SVG tidak valid atau terlalu besar")
 				}
+				if attribute.Name.Local == "viewBox" && !safeSVGViewBox(attribute.Value) {
+					return fmt.Errorf("viewBox SVG tidak valid")
+				}
 				if containsUnsafeSVGValue(attribute.Value) {
 					return fmt.Errorf("atribut SVG berisi referensi atau konten aktif")
 				}
@@ -186,11 +263,15 @@ func safeSVGDimension(value string) bool {
 		}
 	}
 	dimension, err := strconv.ParseFloat(value, 64)
-	return err == nil && dimension > 0 && dimension*factor <= 8192
+	return err == nil && dimension > 0 && dimension*factor <= maxImageDimension
 }
 
 // containsUnsafeSVGValue Mendeteksi nilai SVG yang dapat memuat konten berbahaya.
 func containsUnsafeSVGValue(value string) bool {
+	// Backslash dapat mengubah arti nilai presentasi melalui escape CSS.
+	if strings.Contains(value, "\\") {
+		return true
+	}
 	lower := strings.ToLower(value)
 	for _, marker := range []string{"javascript:", "data:", "http:", "https:", "file:", "url(", "expression", "@import"} {
 		if strings.Contains(lower, marker) {
@@ -198,4 +279,23 @@ func containsUnsafeSVGValue(value string) bool {
 		}
 	}
 	return false
+}
+
+// safeSVGViewBox membatasi area gambar dan menolak nilai tak berhingga.
+func safeSVGViewBox(value string) bool {
+	parts := strings.Fields(strings.ReplaceAll(value, ",", " "))
+	if len(parts) != 4 {
+		return false
+	}
+	var dimensions [2]float64
+	for index, part := range parts {
+		number, err := strconv.ParseFloat(part, 64)
+		if err != nil || !(number >= -maxImageDimension && number <= maxImageDimension) {
+			return false
+		}
+		if index >= 2 {
+			dimensions[index-2] = number
+		}
+	}
+	return dimensions[0] > 0 && dimensions[1] > 0 && dimensions[0]*dimensions[1] <= maxImagePixels
 }

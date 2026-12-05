@@ -109,6 +109,9 @@ func safeRequestPath(path string) string {
 	if err == nil {
 		path = parsed
 	}
+	if parts := strings.Split(strings.Trim(path, "/"), "/"); len(parts) == 2 && parts[0] == "sessions" {
+		path = "/sessions/{session_id}"
+	}
 	path = strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f {
 			return -1

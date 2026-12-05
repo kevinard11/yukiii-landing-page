@@ -57,6 +57,9 @@ async function submitLogin() {
       <div v-if="route.query.signup === 'success'" class="auth-success" role="status">
         Akun berhasil dibuat. Silakan login dengan username atau email dan password Anda.
       </div>
+      <div v-if="route.query.passwordChanged === '1'" class="auth-success" role="status">
+        Password berhasil diganti. Silakan masuk kembali dengan password baru.
+      </div>
       <div v-if="errorMessage" class="auth-error" role="alert">{{ errorMessage }}</div>
 
       <form class="auth-form" @submit.prevent="submitLogin">

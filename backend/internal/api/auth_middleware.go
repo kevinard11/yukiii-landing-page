@@ -2,6 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"net/http"
 	"strings"
 	"time"
@@ -25,10 +28,15 @@ func AuthenticatedPrincipal(ctx context.Context) (models.AuthPrincipal, bool) {
 	return principal, ok
 }
 
-// RequireAuth validates a bearer token or browser cookie and adds the authenticated principal to the request context.
-func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handler, users ...interface {
+type sessionVerifier interface {
+	Check(context.Context, int64, string) (bool, error)
+}
+
+type activeUserReader interface {
 	GetUserByID(context.Context, int64) (models.User, error)
-}) http.Handler {
+}
+
+func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handler, users activeUserReader, sessions sessionVerifier) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cookie := cookie.ForRequest(r)
 		if r.Method == http.MethodOptions {
@@ -36,18 +44,21 @@ func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handl
 			return
 		}
 		if isPublicRequest(r) {
-			// Logout tetap boleh menghapus cookie yang sudah kedaluwarsa; identitas hanya dicatat jika token valid.
-			if r.Method == http.MethodPost && r.URL.Path == "/logout" {
-				attachOptionalLogoutActor(r, tokens, cookie)
+			// Permintaan CLI tanpa Origin tetap didukung. Browser lintas origin ditolak sebelum membaca body.
+			origin := r.Header.Get("Origin")
+			if (origin != "" && !containsOrigin(cookie.AllowedOrigins, origin)) ||
+				(origin == "" && r.Header.Get("Sec-Fetch-Site") != "") {
+				writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "Origin request tidak diizinkan"})
+				return
 			}
 			next.ServeHTTP(w, r)
 			return
 		}
 
 		authorization := strings.TrimSpace(r.Header.Get("Authorization"))
-		cookieSession := false
+		cookieSession := authorization == ""
 		var tokenString string
-		if authorization != "" {
+		if !cookieSession {
 			scheme, value, hasToken := strings.Cut(authorization, " ")
 			if !hasToken || !strings.EqualFold(scheme, "Bearer") || strings.TrimSpace(value) == "" {
 				writeUnauthorized(w)
@@ -61,7 +72,6 @@ func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handl
 				return
 			}
 			tokenString = sessionCookie.Value
-			cookieSession = true
 		}
 
 		if tokens == nil {
@@ -72,7 +82,7 @@ func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handl
 			return
 		}
 		principal, err := tokens.ValidateToken(tokenString)
-		if err != nil {
+		if err != nil || (cookieSession && principal.SessionID == "") {
 			if cookieSession {
 				cookie.Clear(w)
 			}
@@ -80,9 +90,25 @@ func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handl
 			return
 		}
 		// Token membuktikan identitas; role aktif selalu berasal dari catatan pengguna terbaru.
-		if len(users) > 0 {
+		if principal.SessionID != "" {
 			ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-			user, err := users[0].GetUserByID(ctx, principal.UserID)
+			active, err := sessions.Check(ctx, principal.UserID, principal.SessionID)
+			cancel()
+			if err != nil {
+				writeJSON(w, http.StatusServiceUnavailable, ErrorResponse{Error: "Sesi tidak dapat diperiksa"})
+				return
+			}
+			if !active {
+				if cookieSession {
+					cookie.Clear(w)
+				}
+				writeUnauthorized(w)
+				return
+			}
+		}
+		if users != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+			user, err := users.GetUserByID(ctx, principal.UserID)
 			cancel()
 			if err != nil || !user.IsActive {
 				writeUnauthorized(w)
@@ -99,6 +125,14 @@ func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handl
 			return
 		}
 
+		if cookieSession && isUnsafeMethod(r.Method) {
+			expected := cookie.csrfToken(principal.SessionID)
+			if expected == "" || !hmac.Equal([]byte(expected), []byte(r.Header.Get("X-CSRF-Token"))) {
+				writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "Token CSRF tidak valid"})
+				return
+			}
+		}
+
 		// context.WithValue membuat salinan context yang membawa principal tanpa mengubah request asli.
 		ctx := context.WithValue(r.Context(), principalContextKey{}, principal)
 		// WithContext meneruskan request baru yang identitasnya dapat dibaca handler berikutnya.
@@ -106,30 +140,14 @@ func RequireAuth(tokens tokenValidator, cookie AuthCookieConfig, next http.Handl
 	})
 }
 
-// attachOptionalLogoutActor mengaitkan logout dengan user jika cookie/token sesi masih dapat diverifikasi.
-func attachOptionalLogoutActor(r *http.Request, tokens tokenValidator, cookie AuthCookieConfig) {
-	if tokens == nil {
-		return
+// csrfToken memakai konteks HMAC terpisah dari penandatanganan JWT.
+func (c AuthCookieConfig) csrfToken(sessionID string) string {
+	if sessionID == "" || len(c.CSRFSecret) == 0 {
+		return ""
 	}
-	var token string
-	if authorization := strings.TrimSpace(r.Header.Get("Authorization")); authorization != "" {
-		scheme, value, ok := strings.Cut(authorization, " ")
-		if !ok || !strings.EqualFold(scheme, "Bearer") {
-			return
-		}
-		token = strings.TrimSpace(value)
-	} else if session, err := r.Cookie(cookie.Name); err == nil {
-		token = strings.TrimSpace(session.Value)
-	}
-	if token == "" {
-		return
-	}
-	principal, err := tokens.ValidateToken(token)
-	if err != nil {
-		return
-	}
-	audit.SetAuthenticatedActor(r.Context(), principal.UserID, principal.Username)
-	logging.SetUsername(r.Context(), principal.Username)
+	mac := hmac.New(sha256.New, c.CSRFSecret)
+	mac.Write([]byte("kevinside:csrf:v1:" + sessionID))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
 // isUnsafeMethod menandai HTTP method yang mengubah state dan membutuhkan pemeriksaan origin untuk cookie.
@@ -162,8 +180,6 @@ func isPublicRequest(r *http.Request) bool {
 	case r.Method == http.MethodPost && (r.URL.Path == "/login" || r.URL.Path == "/signup" || r.URL.Path == "/reset-password"):
 		return true
 	case r.Method == http.MethodPatch && r.URL.Path == "/reset-password":
-		return true
-	case r.Method == http.MethodPost && r.URL.Path == "/logout":
 		return true
 	default:
 		return false

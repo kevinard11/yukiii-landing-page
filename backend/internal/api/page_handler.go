@@ -409,6 +409,7 @@ func (h *PageHandler) UploadPageImage(w http.ResponseWriter, r *http.Request) {
 // GetPageImage Mengambil metadata gambar halaman untuk user pemiliknya.
 // @Router /pages/{page_id}/images/{image_id} [get]
 func (h *PageHandler) GetPageImage(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	principal, pageID, imageID, ok := pageRequestIdentity(w, r, true)
 	if !ok {
 		return

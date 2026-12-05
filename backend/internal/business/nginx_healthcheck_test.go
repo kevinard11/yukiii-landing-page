@@ -1,0 +1,51 @@
+package business
+
+import (
+	"context"
+	"encoding/pem"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestNginxHealthCheckVerifiesListenerWithoutUpstream(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer server.Close()
+	caFile := filepath.Join(t.TempDir(), "ca.crt")
+	certificate := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	if err := os.WriteFile(caFile, certificate, 0600); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, endpoint, dial, ca string
+		fail                     bool
+	}{
+		{"listener reachable even with 502 upstream", server.URL, "", caFile, false},
+		{"network alias keeps verified hostname", "https://127.0.0.1", server.Listener.Addr().String(), caFile, false},
+		{"untrusted CA rejected", server.URL, "", "", true},
+		{"wrong hostname rejected", "https://other.invalid", server.Listener.Addr().String(), caFile, true},
+		{"invalid CA path rejected", server.URL, "", caFile + ".missing", true},
+		{"plaintext rejected", "http://127.0.0.1", "", "", true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), serviceHealthTimeout)
+			defer cancel()
+			err := NginxHealthCheck(tc.endpoint, tc.dial, tc.ca)(ctx)
+			if (err != nil) != tc.fail {
+				t.Fatalf("NginxHealthCheck() = %v, want error = %t", err, tc.fail)
+			}
+		})
+	}
+	address := server.Listener.Addr().String()
+	server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), serviceHealthTimeout)
+	defer cancel()
+	if err := NginxHealthCheck(server.URL, address, caFile)(ctx); err == nil {
+		t.Fatal("listener yang sudah berhenti masih dilaporkan tersedia")
+	}
+}

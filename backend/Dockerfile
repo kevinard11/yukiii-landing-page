@@ -1,5 +1,5 @@
 # Menjalankan backend Go di container dan menyiapkan dependency modul saat image dibangun.
-FROM golang:alpine
+FROM golang:1.26-alpine
 
 WORKDIR /app
 

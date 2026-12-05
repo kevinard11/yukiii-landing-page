@@ -16,7 +16,8 @@ services:
       MINIO_PUBLIC_ENDPOINT: yukiii-minio.com:443
       MINIO_USE_SSL: "true"
       # Alias ini menunjuk container proxy yang sama; Go tetap memverifikasi SNI KevInside.
-      NGINX_HEALTHCHECK_DIAL_ADDRESS: yukiii-minio.com:443
+      NGINX_HEALTHCHECK_DIAL_ADDRESS: ${NGINX_HEALTHCHECK_DIAL_ADDRESS:-yukiii-minio.com:443}
+      NGINX_HEALTHCHECK_CA_FILE: /edge-ca/ca.crt
       WAZUH_HEALTHCHECK_URL: https://yukiii-wazuh.com/
       SSL_CERT_DIR: /edge-ca
       AUDIT_PROXY_TOKEN_FILE: /edge-audit/token

@@ -378,11 +378,26 @@ Startup yang menjalankan migrasi perlu menerapkan migrasi RBAC sebelum backend b
 request. Jika hanya memulai backend secara manual, jalankan migrasi database terpisah lebih
 dahulu. Probe frontend memakai `FRONTEND_HEALTHCHECK_URL` (default lokal
 `http://localhost:5173/`), sementara probe gateway memakai `NGINX_HEALTHCHECK_URL`
-(default `https://yukiii-kevinside.com/`) dan trust store backend. Status layanan tetap
-bisa dilihat ketika salah satu dependensi tidak terjangkau.
+(default `https://yukiii-kevinside.com/`) untuk menentukan nama pada sertifikat TLS.
+Probe Nginx memeriksa listener HTTPS secara langsung, sehingga status gateway tetap
+terpisah dari frontend dan layanan lain. Dev memakai loopback, Compose memakai alias
+di jaringan Docker, dan K3s two-node memakai IP VM gateway. `NGINX_HEALTHCHECK_CA_FILE`
+menentukan CA tambahan untuk sertifikat privat. Jika kosong, backend memakai CA sistem.
+`NGINX_HEALTHCHECK_DIAL_ADDRESS` dapat mengatur alamat koneksi tanpa mengganti nama
+yang diverifikasi pada sertifikat.
 
 Role **Admin** bawaan memiliki semua izin dan tidak dapat diubah. Role **User** awalnya
 mendapat Dashboard, To-Do, Pages, Album, dan Snippet. Admin bisa mengubah izin User tanpa
 mengganti nama role. Untuk membuat pengelola khusus, aktifkan **Role dan akses → Baca**
 serta aksi yang dibutuhkan, misalnya **Buat**, **Edit**, atau **Tetapkan role**. Berikan aksi
 penetapan hanya kepada pengelola yang juga bertugas mengatur role pengguna lain.
+
+## Sesi, CSRF, dan akses gambar
+
+Gunakan Go 1.26 atau lebih baru untuk build backend di laptop. Saat deployment pertama yang menerapkan migrasi 033, masuk kembali untuk membuat sesi baru. Mode `make dev`, `make up`, dan `make k8s-two-nodes` memakai urutan migrasi yang sama. Jika hanya menjalankan backend, terapkan migrasi database untuk environment tersebut terlebih dahulu.
+
+- **Profil → Sesi aktif** menampilkan perangkat, IP, dan aktivitas terakhir. Cabut satu sesi atau keluar dari semua perangkat. Penggantian dan reset password juga mencabut semua sesi.
+- `GET /session` mengembalikan token CSRF pada sesi cookie. Kirim token sebagai `X-CSRF-Token` bersama cookie dan `Origin` yang terdaftar di `AUTH_ALLOWED_ORIGINS` untuk request yang mengubah data. Vue menangani header ini untuk JSON dan multipart. Bearer API tetap memakai JWT dengan sesi aktif dan tidak memerlukan header CSRF.
+- `GET /sessions` menampilkan sesi sendiri. `DELETE /sessions/{session_id}` mencabut satu sesi. `DELETE /sessions` mencabut semua sesi sendiri. `DELETE /api/admin/users/{user_id}/sessions` memerlukan izin `sessions:revoke` dengan cakupan yang mencakup akun tujuan.
+- Gunakan bucket MinIO privat tanpa bucket policy. Beri service account izin `s3:GetBucketPolicy` selain izin operasi objek agar backend bisa memeriksa bahwa bucket privat. Setelah pemeriksaan izin, API memberikan URL foto atau gambar yang berlaku 15 menit. URL yang sudah diterbitkan dapat dipakai sampai kedaluwarsa. Raster dibatasi 8.192 piksel per sisi dan 24 juta piksel, termasuk total frame GIF. SVG dibatasi 1 MiB dan hanya mendukung elemen serta atribut statis yang diizinkan.
+- Jalankan `make test-security` untuk pengujian backend, frontend, dan API dengan PostgreSQL Docker sementara. Pengujian menggunakan akun dan volume yang terpisah dari database aplikasi. Jika image lokal `yukiii-minio:local` tersedia, pengujian juga memulai MinIO sementara. Gunakan `SECURITY_MINIO_IMAGE` untuk memilih image lokal lain.

@@ -9,6 +9,7 @@ import (
 
 	"example.com/starter/backend/internal/models"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -29,29 +30,35 @@ type authSecurityRepository interface {
 	RecordSuccessfulLogin(ctx context.Context, userID int64) error
 }
 
+type sessionCreator interface {
+	Create(context.Context, int64, string, models.AuthSession) (bool, error)
+}
+
 // AuthService menjalankan use case dan aturan bisnis fitur auth.
 type AuthService struct {
 	users     authUserRepository
 	security  authSecurityRepository
 	jwtSecret []byte
 	tokenTTL  time.Duration
+	sessions  sessionCreator
 }
 
 // AuthTokenLifetime is shared with the browser session cookie expiration.
 const AuthTokenLifetime = 24 * time.Hour
 
 // NewAuthService membuat auth service dan menyiapkan dependency yang dibutuhkan.
-func NewAuthService(users authUserRepository, security authSecurityRepository, jwtSecret string) *AuthService {
+func NewAuthService(users authUserRepository, security authSecurityRepository, jwtSecret string, sessions sessionCreator) *AuthService {
 	return &AuthService{
 		users:     users,
 		security:  security,
 		jwtSecret: []byte(jwtSecret),
 		tokenTTL:  AuthTokenLifetime,
+		sessions:  sessions,
 	}
 }
 
 // Login Memeriksa lock dan kredensial, mencatat hasil login, lalu menerbitkan JWT.
-func (s *AuthService) Login(ctx context.Context, identifier, password string) (models.User, string, error) {
+func (s *AuthService) Login(ctx context.Context, identifier, password, userAgent, sourceIP string) (models.User, string, error) {
 	credentials, err := s.users.GetCredentialsByLogin(ctx, identifier)
 	if errors.Is(err, models.ErrUserNotFound) {
 		return models.User{}, "", ErrInvalidCredentials
@@ -89,7 +96,14 @@ func (s *AuthService) Login(ctx context.Context, identifier, password string) (m
 		return models.User{}, "", fmt.Errorf("reset counter kegagalan login: %w", err)
 	}
 
-	now := time.Now()
+	now := time.Now().UTC()
+	expires := now.Add(s.tokenTTL).Truncate(time.Second)
+	id, err := uuid.NewRandom()
+	if err != nil {
+		return models.User{}, "", fmt.Errorf("buat ID sesi: %w", err)
+	}
+	// ID acak pada JWT menunjuk ke sesi yang dapat dicabut di database.
+
 	claims := jwt.MapClaims{
 		"sub":      strconv.FormatInt(credentials.User.UserID, 10),
 		"username": credentials.User.Username,
@@ -100,7 +114,8 @@ func (s *AuthService) Login(ctx context.Context, identifier, password string) (m
 		},
 		"iss": "kevinside-api",
 		"iat": now.Unix(),
-		"exp": now.Add(s.tokenTTL).Unix(),
+		"exp": expires.Unix(),
+		"jti": id.String(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	signedToken, err := token.SignedString(s.jwtSecret)
@@ -108,5 +123,14 @@ func (s *AuthService) Login(ctx context.Context, identifier, password string) (m
 		return models.User{}, "", fmt.Errorf("buat JWT: %w", err)
 	}
 
+	created, err := s.sessions.Create(ctx, credentials.User.UserID, credentials.PasswordHash, models.AuthSession{
+		ID: id.String(), UserAgent: userAgent, SourceIP: sourceIP, ExpiresAt: expires,
+	})
+	if err != nil {
+		return models.User{}, "", fmt.Errorf("simpan sesi: %w", err)
+	}
+	if !created {
+		return models.User{}, "", ErrInvalidCredentials
+	}
 	return credentials.User, signedToken, nil
 }

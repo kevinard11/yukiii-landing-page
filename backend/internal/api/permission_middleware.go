@@ -118,6 +118,8 @@ func resourceOwnerID(ctx context.Context, actorID int64) int64 {
 func featurePermission(method, path string) (string, string) {
 	var feature string
 	switch {
+	case path == "/api/admin/users/{user_id}/sessions":
+		return "sessions", "revoke"
 	case path == "/api/rbac/users" || path == "/api/rbac/users/{user_id}/role":
 		return "roles", "assign"
 	case path == "/api/rbac/permissions" || path == "/api/rbac/roles" || path == "/api/rbac/roles/{role_id}":

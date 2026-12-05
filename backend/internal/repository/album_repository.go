@@ -211,7 +211,7 @@ func (r *AlbumRepository) GetPhotoByID(ctx context.Context, userID, albumID, pho
 func (r *AlbumRepository) DeletePhoto(ctx context.Context, userID, albumID, photoID int64) error {
 	result, err := r.db.Exec(ctx, `
 		UPDATE public.photos p SET is_deleted=TRUE
-		USING public.albums a
+		FROM public.albums a
 		WHERE p.album_id = a.album_id
 		  AND p.photo_id = $1 AND p.album_id = $2 AND a.user_id = $3
 		  AND p.is_deleted=FALSE AND a.is_deleted=FALSE

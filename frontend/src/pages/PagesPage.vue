@@ -145,6 +145,22 @@ async function handleRequestError(error) {
   }
 }
 
+// URL dari penyimpanan hanya boleh memakai HTTP(S). Teks dokumen tetap dirender oleh Vue sebagai teks.
+function safePageImageURL(value) {
+  try {
+    const parsed = new URL(value);
+    return ["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password
+      ? parsed.href
+      : "";
+  } catch {
+    return "";
+  }
+}
+
+function hideUnavailableImage(imageID) {
+  delete imageURLs.value[imageID];
+}
+
 // selectPage meminta detail halaman dan URL sementara gambar tanpa menghalangi konten teks.
 async function selectPage(pageID) {
   const requestVersion = ++detailRequestVersion.value;
@@ -163,7 +179,7 @@ async function selectPage(pageID) {
     const imageResults = await Promise.allSettled(
       (detail.images || []).map(async (image) => {
         const access = await getPageImage(pageID, image.image_id);
-        return [image.image_id, access.access_url];
+        return [image.image_id, safePageImageURL(access.access_url)];
       }),
     );
     if (requestVersion !== detailRequestVersion.value) return;
@@ -535,7 +551,7 @@ onMounted(() => {
             <div v-else-if="block.type === 'table'" class="page-content-table-wrap"><table class="page-content-table"><tbody><tr v-for="(row, rowIndex) in block.data.rows" :key="rowIndex"><template v-for="(cell, cellIndex) in row" :key="cellIndex"><th v-if="rowIndex === 0">{{ cell }}</th><td v-else>{{ cell }}</td></template></tr></tbody></table></div>
             <hr v-else-if="block.type === 'divider'" class="page-content-divider" />
             <figure v-else-if="block.type === 'image'" class="page-content-image">
-              <img v-if="imageURLs[block.data.image_id]" :src="imageURLs[block.data.image_id]" :alt="block.data.alt_text || ''" />
+              <img v-if="imageURLs[block.data.image_id]" :src="imageURLs[block.data.image_id]" :alt="block.data.alt_text || ''" referrerpolicy="no-referrer" @error="hideUnavailableImage(block.data.image_id)" />
               <div v-else class="page-image-unavailable">Pratinjau gambar tidak tersedia.</div>
               <figcaption v-if="block.data.alt_text">{{ block.data.alt_text }}</figcaption>
             </figure>

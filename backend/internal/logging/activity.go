@@ -45,6 +45,14 @@ func describeActivity(method, path string) string {
 	switch {
 	case path == "/login" && method == http.MethodPost:
 		return "melakukan login"
+	case path == "/logout" && method == http.MethodPost:
+		return "keluar dari sesi"
+	case path == "/sessions" && method == http.MethodGet:
+		return "melihat daftar sesi"
+	case path == "/sessions" && method == http.MethodDelete:
+		return "mencabut semua sesi sendiri"
+	case method == http.MethodDelete && (path == "/sessions/{session_id}" || strings.HasPrefix(path, "/api/admin/users/") && strings.HasSuffix(path, "/sessions")):
+		return "mencabut sesi"
 	case path == "/signup" && method == http.MethodPost:
 		return "mendaftar akun"
 	case path == "/reset-password" && method == http.MethodPost:

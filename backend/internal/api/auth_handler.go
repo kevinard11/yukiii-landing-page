@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"example.com/starter/backend/internal/audit"
 	"example.com/starter/backend/internal/business"
@@ -18,18 +19,19 @@ import (
 
 // authService menetapkan operasi business yang digunakan handler HTTP.
 type authService interface {
-	Login(ctx context.Context, username, password string) (models.User, string, error)
+	Login(ctx context.Context, username, password, userAgent, sourceIP string) (models.User, string, error)
 }
 
 // AuthHandler menerima request HTTP dan meneruskannya ke business service terkait.
 type AuthHandler struct {
 	auth          authService
 	sessionCookie AuthCookieConfig
+	clientIP      func(*http.Request) string
 }
 
 // NewAuthHandler membuat auth handler dan menyiapkan dependency yang dibutuhkan.
-func NewAuthHandler(auth authService, sessionCookie AuthCookieConfig) *AuthHandler {
-	return &AuthHandler{auth: auth, sessionCookie: sessionCookie}
+func NewAuthHandler(auth authService, sessionCookie AuthCookieConfig, clientIP func(*http.Request) string) *AuthHandler {
+	return &AuthHandler{auth: auth, sessionCookie: sessionCookie, clientIP: clientIP}
 }
 
 // Login authenticates a user using username, email, or identifier.
@@ -98,7 +100,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// cancel membebaskan timer dan resource context, baik login sukses maupun gagal.
 	defer cancel()
 
-	user, token, err := h.auth.Login(ctx, identifier, request.Password)
+	user, token, err := h.auth.Login(ctx, identifier, request.Password, sessionUserAgent(r.UserAgent()), h.clientIP(r))
 	// errors.Is tetap mengenali sentinel error walau business layer membungkus error tersebut.
 	if errors.Is(err, business.ErrAccountLocked) {
 		writeJSON(w, http.StatusLocked, map[string]string{"error": "Akun terkunci setelah terlalu banyak kegagalan login; hubungi admin untuk membuka kunci"})
@@ -123,4 +125,19 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user": user,
 	})
+}
+
+// sessionUserAgent membatasi metadata browser dan membuang karakter kontrol.
+func sessionUserAgent(value string) string {
+	value = strings.Map(func(character rune) rune {
+		if unicode.IsControl(character) {
+			return -1
+		}
+		return character
+	}, value)
+	runes := []rune(value)
+	if len(runes) > 256 {
+		runes = runes[:256]
+	}
+	return strings.TrimSpace(string(runes))
 }

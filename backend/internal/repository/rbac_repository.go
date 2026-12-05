@@ -90,10 +90,15 @@ func (r *RBACRepository) SaveRole(ctx context.Context, roleID int16, name, descr
 			return 0, err
 		}
 	}
-	for _, item := range items {
-		// Hanya admin bawaan yang dapat meneruskan izin untuk mengelola RBAC.
-		if item.Feature == "roles" && !actor.admin {
-			return 0, business.ErrPermissionDenied
+	if !actor.admin {
+		owned, err := listUserPermissions(ctx, tx, models.RequestAccessScope(ctx).ActorID)
+		if err != nil {
+			return 0, err
+		}
+		for _, item := range items {
+			if !business.CanDelegatePermission(owned, item) {
+				return 0, business.ErrPermissionDenied
+			}
 		}
 	}
 	if roleID == 0 {
@@ -176,6 +181,12 @@ func (r *RBACRepository) AssignRole(ctx context.Context, userID int64, roleID in
 			return err
 		}
 	}
+	if !actor.admin {
+		// Penetapan role yang sudah ada memakai batas delegasi yang sama dengan pembuatan role.
+		if err := verifyRoleDelegation(ctx, tx, roleID); err != nil {
+			return err
+		}
+	}
 	var currentRole int16
 	if err := tx.QueryRow(ctx, `SELECT role_id FROM public."user" WHERE user_id=$1 AND NOT is_deleted FOR UPDATE`, userID).Scan(&currentRole); err != nil {
 		return err
@@ -194,6 +205,36 @@ func (r *RBACRepository) AssignRole(ctx context.Context, userID int64, roleID in
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func verifyRoleDelegation(ctx context.Context, tx pgx.Tx, roleID int16) error {
+	permissions, err := listUserPermissions(ctx, tx, models.RequestAccessScope(ctx).ActorID)
+	if err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `
+  SELECT p.feature, p.action, rp.scope,
+         COALESCE(array_agg(sr.target_role_id) FILTER (WHERE sr.target_role_id IS NOT NULL), ARRAY[]::smallint[])
+  FROM public.rbac_role_permissions rp
+  JOIN public.rbac_permissions p USING(permission_id)
+  LEFT JOIN public.rbac_scope_roles sr USING(role_id, permission_id)
+  WHERE rp.role_id = $1
+  GROUP BY p.feature, p.action, rp.scope
+ `, roleID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var target models.RolePermissionInput
+		if err := rows.Scan(&target.Feature, &target.Action, &target.Scope, &target.TargetRoleIDs); err != nil {
+			return err
+		}
+		if !business.CanDelegatePermission(permissions, target) {
+			return business.ErrPermissionDenied
+		}
+	}
+	return rows.Err()
 }
 
 type roleManager struct {

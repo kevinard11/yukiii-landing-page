@@ -116,6 +116,9 @@ func cleanRequestPath(path string) string {
 	if len(parts) == 2 && parts[0] == "user" {
 		path = "/user/{identifier}"
 	}
+	if len(parts) == 2 && parts[0] == "sessions" {
+		path = "/sessions/{session_id}"
+	}
 	path = strings.Map(func(character rune) rune {
 		if character < 0x20 || character == 0x7f {
 			return -1
@@ -139,6 +142,10 @@ func requestAction(method, path string, status int) string {
 		return "login"
 	case path == "/logout":
 		return "logout"
+	case method == http.MethodDelete && path == "/sessions":
+		return "revoke_all_sessions"
+	case method == http.MethodDelete && (path == "/sessions/{session_id}" || strings.HasPrefix(path, "/api/admin/users/") && strings.HasSuffix(path, "/sessions")):
+		return "revoke_session"
 	case path == "/signup":
 		return "signup"
 	case path == "/password/change":
@@ -167,6 +174,11 @@ func requestEntity(path string) (string, *int64) {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	if len(parts) == 0 || parts[0] == "" {
 		return "", nil
+	}
+	if len(parts) == 5 && parts[0] == "api" && parts[1] == "admin" && parts[2] == "users" && parts[4] == "sessions" {
+		if id, err := strconv.ParseInt(parts[3], 10, 64); err == nil && id > 0 {
+			return "sessions", &id
+		}
 	}
 	// API role memakai prefix /api/rbac. Simpan ID target dari route untuk penelusuran audit.
 	if len(parts) >= 3 && parts[0] == "api" && parts[1] == "rbac" {

@@ -10,6 +10,7 @@ const backendApiPaths = [
   '/login',
   '/session',
   '/logout',
+  '/sessions',
   '/signup',
   '/todos',
   '/pages',
