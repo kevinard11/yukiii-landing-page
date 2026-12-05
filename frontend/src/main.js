@@ -31,6 +31,7 @@ import './styles/audit-page.css'
 import './styles/admin-settings.css'
 import './styles/user-profile.css'
 import './styles/responsive.css'
+import './styles/public-theme.css'
 
 // Pasang router sebelum mount agar URL awal langsung menampilkan halaman yang sesuai.
 createApp(App).use(router).mount('#app')
