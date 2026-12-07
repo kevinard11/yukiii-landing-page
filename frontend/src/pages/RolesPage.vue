@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { assignRole, deleteRole, listPermissions, listRoleAssignees, listRoles, saveRole } from "../services/rbacService.js";
 import { authSession } from "../stores/authSession.js";
 import { can } from "../stores/permissions.js";
+import TOTPSettings from "../components/TOTPSettings.vue";
 import "../styles/roles-page.css";
 
 const roles = ref([]);
@@ -103,7 +104,7 @@ async function run(action) {
 
 onMounted(() => run(async () => {
   [roles.value, catalog.value, users.value] = await Promise.all([
-    listRoles(), listPermissions(), can("roles", "assign") ? listRoleAssignees() : Promise.resolve([]),
+    listRoles(), listPermissions(), isAdmin.value && can("roles", "assign") ? listRoleAssignees() : Promise.resolve([]),
   ]);
 }));
 
@@ -223,7 +224,7 @@ function assign() {
         </form>
       </section>
 
-      <section v-if="can('roles', 'assign')" class="admin-settings-card roles-card">
+      <section v-if="isAdmin && can('roles', 'assign')" class="admin-settings-card roles-card">
         <header class="roles-card-heading"><div><h2>Tetapkan role ke pengguna</h2><p>Perubahan berlaku pada permintaan berikutnya.</p></div></header>
         <form @submit.prevent="assign">
           <div class="roles-field-grid">
@@ -243,6 +244,7 @@ function assign() {
           <footer class="roles-card-actions"><button class="roles-button roles-button-primary" type="submit" :disabled="busy">Tetapkan role</button></footer>
         </form>
       </section>
+      <TOTPSettings v-if="isAdmin" />
     </div>
   </main>
 </template>

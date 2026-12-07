@@ -152,7 +152,7 @@ func (h *RBACHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 // Assign mengubah role pengguna. Penetapan Administrator memerlukan admin yang sudah aktif.
 // @Summary Assign a role to a user
-// @Description Only an existing administrator may assign the Administrator role.
+// @Description Only an existing administrator may change a user role.
 // @Tags RBAC
 // @Produce json
 // @Security BearerAuth
@@ -162,6 +162,11 @@ func (h *RBACHandler) Delete(w http.ResponseWriter, r *http.Request) {
 // @Success 204
 // @Router /api/rbac/users/{user_id}/role [patch]
 func (h *RBACHandler) Assign(w http.ResponseWriter, r *http.Request) {
+	principal, ok := AuthenticatedPrincipal(r.Context())
+	if !ok || principal.Role.RoleName != "admin" {
+		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "Hanya administrator yang dapat menetapkan role"})
+		return
+	}
 	id, err := strconv.ParseInt(r.PathValue("user_id"), 10, 64)
 	var input models.AssignRoleRequest
 	if err != nil || id <= 0 || !decodeLoginSecurityBody(w, r, &input) {
@@ -219,6 +224,11 @@ func (h *RBACHandler) Update(w http.ResponseWriter, r *http.Request) { h.Roles(w
 // @Failure 403 {object} ErrorResponse
 // @Router /api/rbac/users [get]
 func (h *RBACHandler) Assignees(w http.ResponseWriter, r *http.Request) {
+	principal, ok := AuthenticatedPrincipal(r.Context())
+	if !ok || principal.Role.RoleName != "admin" {
+		writeJSON(w, http.StatusForbidden, ErrorResponse{Error: "Hanya administrator yang dapat menetapkan role"})
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	users, err := h.service.ListAssignableUsers(ctx)

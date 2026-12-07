@@ -7,6 +7,7 @@ import (
 	"net/mail"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"example.com/starter/backend/internal/models"
 	"golang.org/x/crypto/bcrypt"
@@ -29,6 +30,7 @@ type UpdateUserInput struct {
 	Password        *string
 	CurrentPassword string
 	AdminOverride   bool
+	Profile         *models.ProfilePatch
 }
 
 // userRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
@@ -38,7 +40,7 @@ type userRepository interface {
 	GetUserByUsername(ctx context.Context, username string) (models.User, error)
 	GetCredentialsByID(ctx context.Context, userID int64) (models.UserCredentials, error)
 	CreateUser(ctx context.Context, username, email, passwordHash, roleName string, profile models.Profile) (models.User, error)
-	UpdateUser(ctx context.Context, userID int64, username, email, passwordHash *string) (models.User, error)
+	UpdateUser(ctx context.Context, userID int64, username, email, passwordHash *string, profile *models.ProfilePatch) (models.User, error)
 }
 
 // UserService menjalankan use case dan aturan bisnis fitur user.
@@ -131,10 +133,29 @@ func (s *UserService) UpdateUser(ctx context.Context, userID int64, input Update
 		hashed := string(hash)
 		passwordHash = &hashed
 	}
-	if username == nil && email == nil && passwordHash == nil {
+	profile := input.Profile
+	if profile != nil {
+		for _, field := range []struct {
+			value **string
+			limit int
+		}{{&profile.Hobbies, 300}, {&profile.Phone, 40}, {&profile.Job, 160}} {
+			if *field.value == nil {
+				continue
+			}
+			value := strings.TrimSpace(**field.value)
+			if utf8.RuneCountInString(value) > field.limit {
+				return models.User{}, ErrInvalidUserInput
+			}
+			*field.value = &value
+		}
+		if profile.Hobbies == nil && profile.Phone == nil && profile.Job == nil {
+			profile = nil
+		}
+	}
+	if username == nil && email == nil && passwordHash == nil && profile == nil {
 		return models.User{}, ErrInvalidUserInput
 	}
-	return s.users.UpdateUser(ctx, userID, username, email, passwordHash)
+	return s.users.UpdateUser(ctx, userID, username, email, passwordHash, profile)
 }
 
 // validEmail Memeriksa format dasar alamat email.

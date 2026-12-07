@@ -21,6 +21,7 @@ trap 'exit 143' TERM
 # Docker memilih port kosong dan bind hanya ke loopback. Kredensial hanya dipakai oleh proses pengujian.
 db_password=$(openssl rand -hex 24)
 jwt_secret=$(openssl rand -hex 32)
+totp_key=$(openssl rand -hex 32)
 container=$(docker run --detach --publish 127.0.0.1::5432 \
     -e POSTGRES_USER=kevinside -e POSTGRES_DB=kevinside -e POSTGRES_PASSWORD="$db_password" \
     --mount "type=bind,source=$root/database,target=/docker-bootstrap,readonly" postgres:18-alpine)
@@ -33,7 +34,7 @@ done
 
 docker exec "$container" sh /docker-bootstrap/ensure-db.sh >"$temp_dir/migration.log" 2>&1 || { cat "$temp_dir/migration.log"; exit 1; }
 docker exec "$container" sh /docker-bootstrap/ensure-db.sh >"$temp_dir/rerun.log" 2>&1 || { cat "$temp_dir/rerun.log"; exit 1; }
-grep -q 'Sudah diterapkan: 037_seed_calendar_guide.sql' "$temp_dir/rerun.log"
+grep -q 'Sudah diterapkan: 039_totp_profile_policy.sql' "$temp_dir/rerun.log"
 # Pastikan semua panduan muncul sekali untuk admin.
 guides=$(docker exec -i "$container" psql -XAt -v ON_ERROR_STOP=1 -U kevinside -d kevinside <<'SQL'
 SELECT count(*) FROM (
@@ -83,7 +84,7 @@ dev_port=$2
 preview_port=$3
 origin="http://localhost:$backend_port"
 (cd "$root/backend" && GOWORK=off go build -o "$temp_dir/backend" .)
-env APP_ENV=development DEV_TOKENS_ENABLED=true JWT_SECRET="$jwt_secret" AUTH_ALLOWED_ORIGINS="$origin,http://localhost:$dev_port,http://localhost:$preview_port" \
+env APP_ENV=development DEV_TOKENS_ENABLED=true JWT_SECRET="$jwt_secret" TOTP_ENCRYPTION_KEY="$totp_key" AUTH_ALLOWED_ORIGINS="$origin,http://localhost:$dev_port,http://localhost:$preview_port" \
     AUTH_COOKIE_SECURE=false AUTH_LOCAL_HTTP_ORIGINS= MINIO_ENDPOINT="$minio_endpoint" MINIO_PUBLIC_ENDPOINT= MINIO_USE_SSL=false \
     MINIO_ACCESS_KEY="$minio_access" MINIO_SECRET_KEY="$minio_secret" MINIO_BUCKET=kevinside-security WAZUH_SYSLOG_ENABLED=false \
     DB_NAME=kevinside DB_USER=kevinside DB_HOST=127.0.0.1 DB_PORT="${db_address##*:}" DB_PASSWORD="$db_password" BACKEND_PORT="$backend_port" \

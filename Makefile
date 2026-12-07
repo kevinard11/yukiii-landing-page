@@ -21,6 +21,9 @@ up: wazuh-network
 	docker compose $(COMPOSE_ENV_ARGS) up --build -d --force-recreate postgres
 	$(MAKE) dev-postgres-ensure COMPOSE_ENV_FILE="$(COMPOSE_ENV_FILE)"
 	@set -e; \
+	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(docker compose $(COMPOSE_ENV_ARGS) config --environment | sed -n 's/^TOTP_ENCRYPTION_KEY=//p'); fi; \
+	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(sh scripts/totp-local-key.sh .totp.key); fi; \
+	export TOTP_ENCRYPTION_KEY; \
 	export EDGE_AUTH_ORIGINS=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" origins compose); \
 	export EDGE_VITE_HOSTS=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" vite-hosts compose); \
 	if [ "$(APP_ENV)" = "production" ]; then \
@@ -154,6 +157,8 @@ dev-app-logs:
 # Membangun lalu menjalankan backend lokal di background.
 backend-start:
 	@if [ -f "$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env)" ]; then set -a; . ./$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env); set +a; fi; \
+	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(sh scripts/totp-local-key.sh .totp.key) || exit 1; fi; \
+	export TOTP_ENCRYPTION_KEY TOTP_ISSUER="$${TOTP_ISSUER:-KevInside Local}"; \
 	export MINIO_ENDPOINT=yukiii-minio.com:443 MINIO_PUBLIC_ENDPOINT=yukiii-minio.com:443 MINIO_USE_SSL=true; \
 	origins=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" origins dev) || exit 1; \
 	sh scripts/reload-dev-on-domain-change.sh backend "$$origins" || exit 1; \

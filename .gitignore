@@ -18,3 +18,7 @@ kubernetes/config.vm.env
 # Daftar domain yang dimuat proses Dev saat startup.
 /backend/tmp/edge-domains
 /frontend/tmp/edge-domains
+
+# Kunci TOTP terpisah untuk database lokal dan K3s.
+.totp.key
+.totp.key.*

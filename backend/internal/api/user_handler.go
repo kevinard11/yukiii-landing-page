@@ -108,7 +108,7 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 
 // Signup creates a user account with the default user role.
 // @Summary Sign up
-// @Description Public endpoint to create a user account and profile. Password must have at least 8 characters, lowercase, uppercase, a number, and a symbol.
+// @Description Public endpoint to create an account and profile with the user role; role input is ignored. Password must have at least 8 characters, lowercase, uppercase, a number, and a symbol.
 // @Tags Authentication
 // @Accept json
 // @Produce json
@@ -210,7 +210,7 @@ func (h *UserHandler) createUser(w http.ResponseWriter, r *http.Request, forcedR
 
 // UpdateUser changes username, email, or password for the account owner or an admin.
 // @Summary Update user
-// @Description Fields are optional. Updating your own password requires current_password. Admins can update another user's password without the current password.
+// @Description Account and personal profile fields are optional. Updating your own password requires current_password. Admins can update another user's password without the current password.
 // @Tags Users
 // @Accept json
 // @Produce json
@@ -247,12 +247,7 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	// Tolak field JSON yang tidak dikenal agar kesalahan nama field mudah diketahui.
 	decoder.DisallowUnknownFields()
-	var request struct {
-		Username        *string `json:"username"`
-		Email           *string `json:"email"`
-		Password        *string `json:"password"`
-		CurrentPassword string  `json:"current_password"`
-	}
+	var request UpdateUserRequest
 	if err := decoder.Decode(&request); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Body JSON tidak valid"})
 		return
@@ -268,6 +263,7 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		Email:           request.Email,
 		Password:        request.Password,
 		CurrentPassword: request.CurrentPassword,
+		Profile:         request.Profile,
 		AdminOverride:   principal.Role.RoleName == "admin" && principal.UserID != user.UserID,
 	})
 	if err != nil {

@@ -35,3 +35,13 @@
 
 /* Print bukan target halaman login/signup; sembunyikan konten auth pada hasil cetak CV. */
 @media print { .auth-page { display: none; } }
+
+/* QR tetap memiliki latar putih agar dapat dipindai dalam kedua tema. */
+.auth-totp-qr { display: block; max-width: 100%; height: auto; margin: 0 auto 12px; background: #fff; border-radius: 4px; image-rendering: pixelated; }
+.auth-totp-key, .auth-recovery-codes { padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-size: 12px; }
+.auth-totp-key summary { cursor: pointer; }
+.auth-totp-key code { display: block; margin-top: 8px; overflow-wrap: anywhere; }
+.auth-totp-code { font-variant-numeric: tabular-nums; letter-spacing: .08em; }
+.auth-totp-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.auth-totp-actions button { border: 0; padding: 4px 0; background: transparent; color: var(--blue); cursor: pointer; font-size: 12px; text-decoration: underline; }
+.auth-recovery-codes { display: grid; gap: 6px; overflow-wrap: anywhere; text-align: center; list-style: none; }

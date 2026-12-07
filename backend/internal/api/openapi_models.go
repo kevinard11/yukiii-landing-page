@@ -42,10 +42,11 @@ type CreateUserRequest struct {
 
 // UpdateUserRequest contains optional account fields. Changing your own password requires current_password.
 type UpdateUserRequest struct {
-	Username        *string `json:"username,omitempty" example:"kevin-new"`
-	Email           *string `json:"email,omitempty" example:"kevin-new@example.com"`
-	Password        *string `json:"password,omitempty" example:"StrongPass1!"`
-	CurrentPassword string  `json:"current_password,omitempty" example:"CurrentPass1!"`
+	Username        *string              `json:"username,omitempty" example:"kevin-new"`
+	Email           *string              `json:"email,omitempty" example:"kevin-new@example.com"`
+	Password        *string              `json:"password,omitempty" example:"StrongPass1!"`
+	CurrentPassword string               `json:"current_password,omitempty" example:"CurrentPass1!"`
+	Profile         *models.ProfilePatch `json:"profile,omitempty"`
 }
 
 // ChangePasswordRequest changes the authenticated user's password.

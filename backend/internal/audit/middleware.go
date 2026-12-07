@@ -138,6 +138,10 @@ func cleanRequestPath(path string) string {
 // requestAction menerjemahkan method dan route menjadi aksi yang dapat difilter admin.
 func requestAction(method, path string, status int) string {
 	switch {
+	case path == "/login/totp":
+		return "verify_totp"
+	case (path == "/api/profile/totp" && method == http.MethodPatch) || (strings.HasPrefix(path, "/api/rbac/users/") && strings.HasSuffix(path, "/totp")):
+		return "update_totp_policy"
 	case path == "/login":
 		return "login"
 	case path == "/logout":
@@ -171,6 +175,9 @@ func requestAction(method, path string, status int) string {
 
 // requestEntity mengambil tipe resource dan ID numerik yang tersedia pada path API.
 func requestEntity(path string) (string, *int64) {
+	if path == "/api/profile/totp" {
+		return "user_totp", nil
+	}
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	if len(parts) == 0 || parts[0] == "" {
 		return "", nil
@@ -191,6 +198,11 @@ func requestEntity(path string) (string, *int64) {
 			}
 			return "roles", nil
 		case "users":
+			if len(parts) == 5 && parts[4] == "totp" {
+				if id, err := strconv.ParseInt(parts[3], 10, 64); err == nil && id > 0 {
+					return "user_totp", &id
+				}
+			}
 			if len(parts) == 5 && parts[4] == "role" {
 				if id, err := strconv.ParseInt(parts[3], 10, 64); err == nil && id > 0 {
 					return "user_roles", &id

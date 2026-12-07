@@ -48,6 +48,13 @@ if [ ! -f "$secret_path" ]; then
   echo "Credential lokal dibuat di $secret_path."
 fi
 
+# Klaster punya kunci sendiri dan menyimpannya pada Secret yang dibaca kedua replika.
+if ! grep -q '^TOTP_ENCRYPTION_KEY=' "$secret_path"; then
+  totp_key=$(sh scripts/totp-local-key.sh kubernetes/.totp.key)
+  printf '\nTOTP_ENCRYPTION_KEY=%s\n' "$totp_key" >> "$secret_path"
+  unset totp_key
+fi
+
 # Buat overlay runtime tanpa menyimpan perubahan IP dan CA ke source code.
 if [ "${EDGE_VM:-0}" = 1 ]; then
   terraform_dir=${TERRAFORM_DIR:-../yukiii-terraform}

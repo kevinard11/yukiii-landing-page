@@ -107,6 +107,8 @@ definitions:
       password:
         example: StrongPass1!
         type: string
+      profile:
+        $ref: '#/definitions/models.ProfilePatch'
       username:
         example: kevin-new
         type: string
@@ -861,6 +863,15 @@ definitions:
       phone:
         type: string
     type: object
+  models.ProfilePatch:
+    properties:
+      hobbies:
+        type: string
+      job:
+        type: string
+      phone:
+        type: string
+    type: object
   models.Role:
     properties:
       role_description:
@@ -1034,6 +1045,76 @@ definitions:
     x-enum-varnames:
     - SnippetVisibilityPrivate
     - SnippetVisibilityShared
+  models.TOTPChallenge:
+    properties:
+      challenge_token:
+        type: string
+      qr_code_png:
+        type: string
+      setup_key:
+        type: string
+      setup_required:
+        type: boolean
+    type: object
+  models.TOTPLoginResponse:
+    properties:
+      recovery_codes:
+        items:
+          type: string
+        type: array
+      user:
+        $ref: '#/definitions/models.User'
+    type: object
+  models.TOTPPolicyRequest:
+    properties:
+      required:
+        type: boolean
+    type: object
+  models.TOTPSelfRequest:
+    properties:
+      code:
+        type: string
+      current_password:
+        type: string
+      required:
+        type: boolean
+    type: object
+  models.TOTPSelfResponse:
+    properties:
+      changed:
+        type: boolean
+    type: object
+  models.TOTPStatus:
+    properties:
+      admin_required:
+        type: boolean
+      enrolled:
+        type: boolean
+      required:
+        type: boolean
+    type: object
+  models.TOTPUser:
+    properties:
+      admin_required:
+        type: boolean
+      enrolled:
+        type: boolean
+      required:
+        type: boolean
+      role_name:
+        type: string
+      user_id:
+        type: integer
+      username:
+        type: string
+    type: object
+  models.TOTPVerification:
+    properties:
+      challenge_token:
+        type: string
+      code:
+        type: string
+    type: object
   models.Todo:
     properties:
       completed_at:
@@ -2292,6 +2373,51 @@ paths:
       summary: Health check Wazuh
       tags:
       - System
+  /api/profile/totp:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.TOTPStatus'
+      security:
+      - BearerAuth: []
+      summary: Read your TOTP status
+      tags:
+      - Authentication
+    patch:
+      description: Disabling a registered factor also requires an authenticator or
+        recovery code. Account policy set by administrators may restrict self-service
+        disabling.
+      parameters:
+      - description: New setting and current credentials
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/models.TOTPSelfRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.TOTPSelfResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Enable or disable TOTP on your own account
+      tags:
+      - Authentication
   /api/rbac/me:
     get:
       produces:
@@ -2431,6 +2557,24 @@ paths:
       summary: Replace the permissions of a custom role
       tags:
       - RBAC
+  /api/rbac/totp:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.TOTPUser'
+            type: array
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List TOTP status for accounts
+      tags:
+      - RBAC
   /api/rbac/users:
     get:
       responses:
@@ -2451,7 +2595,7 @@ paths:
       - RBAC
   /api/rbac/users/{user_id}/role:
     patch:
-      description: Only an existing administrator may assign the Administrator role.
+      description: Only an existing administrator may change a user role.
       parameters:
       - description: ID pengguna
         in: path
@@ -2476,6 +2620,40 @@ paths:
       security:
       - BearerAuth: []
       summary: Assign a role to a user
+      tags:
+      - RBAC
+  /api/rbac/users/{user_id}/totp:
+    patch:
+      parameters:
+      - description: Account ID
+        in: path
+        name: user_id
+        required: true
+        type: integer
+      - description: TOTP policy
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.TOTPPolicyRequest'
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Require or disable TOTP for an account
       tags:
       - RBAC
   /audit-logs:
@@ -2555,10 +2733,11 @@ paths:
       consumes:
       - application/json
       description: Authenticate with exactly one of identifier, username, or email.
-        On success the API sets a 24-hour HttpOnly session cookie and returns the
-        user profile. Failed passwords count toward the configured account lock policy.
-        A locked account receives HTTP 423 until lock_expires_at; after it expires,
-        a correct password automatically opens the account during login.
+        Accounts requiring TOTP receive HTTP 202 with a challenge and no new session
+        cookie. Otherwise the API sets a 24-hour HttpOnly session cookie and returns
+        the user profile. Failed passwords count toward the configured account lock
+        policy. A locked account receives HTTP 423 until lock_expires_at; after it
+        expires, a correct password automatically opens the account during login.
       parameters:
       - description: Login credentials
         in: body
@@ -2573,6 +2752,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/api.LoginResponse'
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/models.TOTPChallenge'
         "400":
           description: Bad Request
           schema:
@@ -2590,6 +2773,37 @@ paths:
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       summary: Login
+      tags:
+      - Authentication
+  /login/totp:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Login challenge and authenticator or recovery code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.TOTPVerification'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.TOTPLoginResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "423":
+          description: Locked
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Verify the second factor and open a session
       tags:
       - Authentication
   /logout:
@@ -3317,8 +3531,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Public endpoint to create a user account and profile. Password
-        must have at least 8 characters, lowercase, uppercase, a number, and a symbol.
+      description: Public endpoint to create an account and profile with the user
+        role; role input is ignored. Password must have at least 8 characters, lowercase,
+        uppercase, a number, and a symbol.
       parameters:
       - description: New account and profile
         in: body
@@ -4188,8 +4403,9 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Fields are optional. Updating your own password requires current_password.
-        Admins can update another user's password without the current password.
+      description: Account and personal profile fields are optional. Updating your
+        own password requires current_password. Admins can update another user's password
+        without the current password.
       parameters:
       - description: User ID or username
         example: "1"

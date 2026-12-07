@@ -3,6 +3,8 @@
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import ActiveSessionsCard from "../components/ActiveSessionsCard.vue";
+import PersonalProfileCard from "../components/PersonalProfileCard.vue";
+import ProfileTOTPCard from "../components/ProfileTOTPCard.vue";
 import ChangePasswordCard from "../components/ChangePasswordCard.vue";
 import { getUser } from "../services/userService.js";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
@@ -92,16 +94,8 @@ onMounted(loadProfile);
           </dl>
         </section>
 
-        <section class="user-profile-card">
-          <header class="user-profile-section-heading">
-            <div><p class="user-profile-overline">PROFIL</p><h2>Informasi pribadi</h2></div>
-          </header>
-          <dl class="user-profile-fields">
-            <div><dt>Hobi</dt><dd>{{ profile.profile?.hobbies || "Belum diisi" }}</dd></div>
-            <div><dt>Nomor telepon</dt><dd>{{ profile.profile?.phone || "Belum diisi" }}</dd></div>
-            <div><dt>Pekerjaan</dt><dd>{{ profile.profile?.job || "Belum diisi" }}</dd></div>
-          </dl>
-        </section>
+        <PersonalProfileCard :account="profile" @saved="profile = $event" />
+        <ProfileTOTPCard />
       </template>
       <p v-else class="user-profile-state" role="status">Data profil belum tersedia.</p>
       <ChangePasswordCard />

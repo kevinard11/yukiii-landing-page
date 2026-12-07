@@ -94,3 +94,25 @@
 .profile-password :focus-visible { outline: 2px solid #2667b7; outline-offset: 2px; }
 .profile-password .profile-password-error { margin: .8rem 0 0; color: #9b2727; }
 .profile-password .profile-password-success { margin: .8rem 0 0; color: #216343; }
+
+.profile-password .user-profile-action {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #cbd6e8;
+  border-radius: 5px;
+  background: #fff;
+  color: #2f4f9f;
+  font: inherit;
+  cursor: pointer;
+}
+.user-profile-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-password .user-profile-action:not(:disabled):hover {
+  border-color: #aeb8ca;
+  background: #f4f7fc;
+}
