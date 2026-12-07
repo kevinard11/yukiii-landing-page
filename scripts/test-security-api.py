@@ -10,6 +10,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlencode
 
 BASE, CONTAINER, MINIO, DEV, PREVIEW = sys.argv[1:]
 
@@ -123,6 +124,55 @@ png = (
     + png_chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00"))
     + png_chunk(b"IEND", b"")
 )
+# Kalender memakai izin sendiri, sementara tenggat tetap dibatasi oleh izin To-Do.
+agenda_path = "/api/calendar?" + urlencode({
+    "from": "2026-12-07T00:00:00+07:00", "until": "2026-12-08T00:00:00+07:00",
+})
+calendar_events = "/api/calendar/events"
+meeting = {
+    "title": "Rapat Alice", "starts_at": "2026-12-07T02:00:00Z",
+    "ends_at": "2026-12-07T03:00:00Z", "color": "teal", "tags": ["Tim", "tim"],
+}
+alice.call("POST", calendar_events, 403, meeting, csrf=False)
+alice.call("POST", calendar_events, 400, {**meeting, "ends_at": meeting["starts_at"]})
+event = alice.call("POST", calendar_events, 201, meeting)
+assert event["tags"] == ["Tim"]
+event_path = f"{calendar_events}/{event['event_id']}"
+files_path = event_path + "/attachments"
+alice.call("PUT", event_path, 200, {**meeting, "title": "Rapat yang diperbarui"})
+bob.call("PUT", event_path, 404, meeting)
+bob.call("GET", files_path, 404)
+bob.call("DELETE", event_path, 404)
+admin.call("GET", files_path, 200)
+alice.call("POST", files_path, 400, multipart=png[:24])
+if MINIO:
+    stored = alice.call("POST", files_path, 201, multipart=png)
+    assert "object_key" not in stored
+    file_path = f"{files_path}/{stored['attachment_id']}"
+    bob.call("GET", file_path, 404)
+    access = alice.call("GET", file_path, 200)
+    with urllib.request.urlopen(access["url"], timeout=5) as response:
+        assert response.read() == png
+    alice.call("DELETE", file_path, 204)
+    alice.call("GET", file_path, 404)
+else:
+    alice.call("POST", files_path, 503, multipart=png)
+
+task = alice.call("POST", "/todos", 201, {
+    "title": "Tenggat kalender", "due_at": "2026-12-07T03:00:00Z",
+})["todo_id"]
+agenda = alice.call("GET", agenda_path, 200)
+assert [row["title"] for row in agenda["events"]] == ["Rapat yang diperbarui"]
+assert task in [row["todo_id"] for row in agenda["tasks"]]
+agenda = bob.call("GET", agenda_path, 200)
+assert not agenda["events"] and task not in [row["todo_id"] for row in agenda["tasks"]]
+assert any(row["event_id"] == event["event_id"] for row in admin.call("GET", agenda_path, 200)["events"])
+alice.call("DELETE", event_path, 204)
+assert not alice.call("GET", agenda_path, 200)["events"]
+alice.call("GET", files_path, 404)
+alice.call("DELETE", f"/todos/{task}", 204)
+print("Kalender: tanggal, CSRF, izin lintas pemilik, tenggat, lampiran, dan soft delete lulus.")
+
 page = alice.call("POST", "/pages", 201, {
     "title": "Security test", "content": {"version": 1, "blocks": []},
 })["page_id"]

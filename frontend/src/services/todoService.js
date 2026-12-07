@@ -23,6 +23,11 @@ export async function listTodos() {
   return items;
 }
 
+// Detail task memakai endpoint berdasarkan ID sehingga bisa dibuka dari luar board.
+export function getTodo(todoId) {
+  return requestJson(`/todos/${todoId}`);
+}
+
 // createTodo membuat task baru atau subtask bila parent_todo_id disertakan.
 export function createTodo(body) {
   return requestJson("/todos", { method: "POST", body });

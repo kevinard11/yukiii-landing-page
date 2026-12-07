@@ -198,6 +198,15 @@ func requestEntity(path string) (string, *int64) {
 			}
 		}
 	}
+	// Catat ID acara untuk tindakan pada acara dan lampirannya tanpa menyimpan URL bertanda tangan.
+	if len(parts) >= 2 && parts[0] == "api" && parts[1] == "calendar" {
+		if len(parts) >= 4 {
+			if id, err := strconv.ParseInt(parts[3], 10, 64); err == nil && id > 0 {
+				return "calendar", &id
+			}
+		}
+		return "calendar", nil
+	}
 	resourceIndex := 0
 	if parts[0] == "trash" && len(parts) > 1 {
 		resourceIndex = 1

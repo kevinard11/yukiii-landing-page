@@ -1,5 +1,6 @@
 // createRouter memetakan URL browser ke komponen halaman yang berbeda.
 import { createRouter, createWebHistory } from "vue-router";
+import CalendarPage from "../pages/CalendarPage.vue";
 import HomePage from "../pages/HomePage.vue";
 import ProfilePage from "../pages/ProfilePage.vue";
 import ProjectsPage from "../pages/ProjectsPage.vue";
@@ -66,6 +67,7 @@ const routes = [
     children: [
       { path: "", name: "dashboard", component: DashboardPage, meta: { title: "Home — KevInside" } },
       { path: "healthcheck", name: "dashboard-healthcheck", component: HealthcheckPage, meta: { title: "Healthcheck — KevInside" } },
+      { path: "calendar", name: "dashboard-calendar", component: CalendarPage, meta: { title: "Kalender — KevInside", feature: "calendar" } },
       { path: "todo", name: "dashboard-todo", component: TodoPage, meta: { title: "To-Do — KevInside" } },
       { path: "pages", name: "dashboard-pages", component: PagesPage, meta: { title: "Pages — KevInside" } },
       { path: "trash", name: "dashboard-trash", component: TrashPage, meta: { title: "Trash — KevInside" } },

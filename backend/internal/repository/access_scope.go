@@ -30,6 +30,8 @@ func (r *PermissionRepository) ResourceOwner(ctx context.Context, feature string
 		table, column = "pages", "page_id"
 	case "albums":
 		table, column = "albums", "album_id"
+	case "calendar":
+		table, column = "calendar_events", "event_id"
 	case "snippets":
 		table, column = "snippets", "snippet_id"
 	default:

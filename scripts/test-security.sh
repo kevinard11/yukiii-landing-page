@@ -33,22 +33,22 @@ done
 
 docker exec "$container" sh /docker-bootstrap/ensure-db.sh >"$temp_dir/migration.log" 2>&1 || { cat "$temp_dir/migration.log"; exit 1; }
 docker exec "$container" sh /docker-bootstrap/ensure-db.sh >"$temp_dir/rerun.log" 2>&1 || { cat "$temp_dir/rerun.log"; exit 1; }
-grep -q 'Sudah diterapkan: 035_seed_security_implementation_notes.sql' "$temp_dir/rerun.log"
-# Pastikan panduan ringkas dan catatan lengkap masing-masing muncul sekali untuk admin.
+grep -q 'Sudah diterapkan: 037_seed_calendar_guide.sql' "$temp_dir/rerun.log"
+# Pastikan semua panduan muncul sekali untuk admin.
 guides=$(docker exec -i "$container" psql -XAt -v ON_ERROR_STOP=1 -U kevinside -d kevinside <<'SQL'
 SELECT count(*) FROM (
     SELECT p.title
     FROM public.pages p
     JOIN public."user" u ON u.user_id = p.user_id
     WHERE u.username = 'admin' AND NOT p.is_deleted
-      AND p.title IN ('Panduan Sesi, CSRF, dan Keamanan KevInside', 'Catatan Implementasi Keamanan KevInside')
+      AND p.title IN ('Panduan Sesi, CSRF, dan Keamanan KevInside', 'Catatan Implementasi Keamanan KevInside', 'Panduan Kalender KevInside')
       AND jsonb_array_length(p.content->'blocks') >= 7
     GROUP BY p.title HAVING count(*) = 1
 ) AS guides;
 SQL
 )
-test "$guides" = "2"
-echo 'Migrasi, checksum ulang, dan seed kedua panduan admin lulus.'
+test "$guides" = "3"
+echo 'Migrasi, checksum ulang, dan seed panduan admin lulus.'
 
 # Jalankan MinIO terisolasi jika image yang dipilih tersedia di Docker lokal.
 minio_endpoint=''

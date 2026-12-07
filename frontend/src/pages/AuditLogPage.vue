@@ -89,7 +89,7 @@ function actorLabel(entry) {
 // entityLabel combines available resource metadata without implying an ID when none was returned.
 function entityLabel(entry) {
   if (!entry.entity_type) return "—";
-  const labels = { todos: "To-Do", todo: "To-Do", pages: "Pages", page: "Pages", snippets: "Snippet", snippet: "Snippet", albums: "Album", album: "Album", photos: "Foto", photo: "Foto", users: "Pengguna", user: "Pengguna" };
+  const labels = { calendar: "Kalender", todos: "To-Do", todo: "To-Do", pages: "Pages", page: "Pages", snippets: "Snippet", snippet: "Snippet", albums: "Album", album: "Album", photos: "Foto", photo: "Foto", users: "Pengguna", user: "Pengguna" };
   const label = labels[entry.entity_type] || entry.entity_type.replaceAll("_", " ");
   return entry.entity_id ? `${label} #${entry.entity_id}` : label;
 }

@@ -2,6 +2,8 @@
 import { can } from "../stores/permissions.js";
 // onMounted memuat board dari backend saat user membuka halaman To-Do.
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import TodoDetailDialog from "../components/TodoDetailDialog.vue";
+import { pageDetailLocation, todoDetailLocation, workspaceItemID } from "../utils/workspaceLinks.js";
 import { useRoute, useRouter } from "vue-router";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 import { createTodo, deleteTodo, listTodos, updateTodo } from "../services/todoService.js";
@@ -26,6 +28,14 @@ const linksTouched = ref(false);
 const showAllDone = ref(false);
 const currentTime = ref(Date.now());
 let clockTimer;
+const detailTodoID = computed(() => workspaceItemID(route.query.todoId));
+
+// Bersihkan hanya ID detail ketika dialog ditutup, supaya filter board tetap berlaku.
+function closeTodoDetail() {
+  const query = { ...route.query };
+  delete query.todoId;
+  return router.replace({ name: "dashboard-todo", query });
+}
 
 // Isi kolom filter dari hasil pencarian global saat halaman To-Do dibuka lewat hasil pencarian.
 watch(() => route.query.q, (value) => { searchText.value = typeof value === "string" ? value : ""; }, { immediate: true });
@@ -83,8 +93,8 @@ const visibleTodos = computed(() => filteredTodos.value.filter((todo) => isTodoV
 const hiddenDoneCount = computed(() => filteredTodos.value.filter((todo) => !isTodoVisibleOnBoard(todo, false, currentTime.value)).length);
 
 // Hasil pencarian global tetap dapat membuka task selesai yang lebih dari 24 jam.
-watch([todos, () => route.query.todoId], ([items, todoID]) => {
-  const target = items.find((todo) => todo.todo_id === Number(todoID));
+watch([todos, detailTodoID], ([items, todoID]) => {
+  const target = items.find((todo) => todo.todo_id === todoID);
   if (target && !isTodoVisibleOnBoard(target, false, Date.now())) showAllDone.value = true;
 }, { immediate: true });
 // Filter Pages berdasarkan ID atau judul agar pilihan tetap cepat ditemukan saat jumlahnya banyak.
@@ -367,7 +377,7 @@ onUnmounted(() => window.clearInterval(clockTimer));
             v-for="todo in visibleTodos.filter((item) => item.status === column.status)"
             :key="todo.todo_id"
             class="todo-card"
-            :class="{ 'todo-card-subtask': todo.parent_todo_id, 'todo-card-dragging': draggedTodoId === todo.todo_id, 'todo-card-search-target': Number(route.query.todoId) === todo.todo_id }"
+            :class="{ 'todo-card-subtask': todo.parent_todo_id, 'todo-card-dragging': draggedTodoId === todo.todo_id, 'todo-card-search-target': detailTodoID === todo.todo_id }"
             :draggable="can('todos', 'edit')"
             @dragstart="draggedTodoId = todo.todo_id"
             @dragend="draggedTodoId = null"
@@ -378,14 +388,14 @@ onUnmounted(() => window.clearInterval(clockTimer));
             </div>
 
             <p v-if="todo.parent_todo_id" class="todo-parent-label">↳ {{ todoByID.get(todo.parent_todo_id)?.title || "Task induk" }}</p>
-            <h3>{{ todo.title }}</h3>
+            <h3><RouterLink :to="todoDetailLocation(todo.todo_id)" class="todo-card-title-link" draggable="false" @dragstart.stop>{{ todo.title }}</RouterLink></h3>
             <p v-if="todo.description" class="todo-card-description">{{ todo.description }}</p>
 
             <div v-if="todo.due_at || (todo.links || []).length" class="todo-card-details">
               <span v-if="todo.due_at" class="todo-due-date" :class="{ 'is-overdue': isOverdue(todo) }">◷ {{ formatDueDate(todo.due_at) }}</span>
               <a v-for="link in todo.links.filter((item) => item.type === 'url')" :key="link.todo_link_id" class="todo-card-link" :href="link.url" target="_blank" rel="noopener noreferrer">↗ {{ link.title || link.url }}</a>
               <!-- pageId memilih dokumen yang tepat saat membuka workspace Pages. -->
-              <RouterLink v-for="link in todo.links.filter((item) => item.type === 'page' && item.page_id)" :key="link.todo_link_id" class="todo-card-page-link" :to="{ name: 'dashboard-pages', query: { pageId: String(link.page_id) } }" draggable="false" @dragstart.stop>▤ {{ link.title || `Page ${link.page_id}` }}</RouterLink>
+              <RouterLink v-for="link in todo.links.filter((item) => item.type === 'page' && item.page_id)" :key="link.todo_link_id" class="todo-card-page-link" :to="pageDetailLocation(link.page_id)" draggable="false" @dragstart.stop>▤ {{ link.title || `Page ${link.page_id}` }}</RouterLink>
             </div>
 
             <div v-if="!todo.parent_todo_id && subtasksByParent.get(todo.todo_id)?.length" class="todo-subtask-summary">
@@ -403,6 +413,11 @@ onUnmounted(() => window.clearInterval(clockTimer));
         </div>
       </div>
     </section>
+
+    <TodoDetailDialog
+      v-if="detailTodoID" :key="detailTodoID" :todo-id="detailTodoID"
+      @close="closeTodoDetail" @unauthorized="handleRequestError"
+    />
 
     <div v-if="dialogOpen" class="todo-dialog-backdrop" @click.self="dialogOpen = false" @keydown.esc="dialogOpen = false">
       <section class="todo-dialog" role="dialog" aria-modal="true" :aria-labelledby="editingTodoId ? 'todo-dialog-edit-title' : 'todo-dialog-create-title'">

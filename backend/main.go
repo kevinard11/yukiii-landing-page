@@ -188,6 +188,15 @@ func main() {
 	register := func(pattern string, handler http.HandlerFunc) {
 		apiMux.HandleFunc(pattern, api.RequireFeaturePermission(permissionService, permissionRepository, pattern, handler))
 	}
+	calendar := api.NewCalendarHandler(business.NewCalendarService(repository.NewCalendarRepository(dbPool), albumObjectStore))
+	register("GET /api/calendar", calendar.Agenda)
+	register("POST /api/calendar/events", calendar.Create)
+	register("PUT /api/calendar/events/{event_id}", calendar.Update)
+	register("DELETE /api/calendar/events/{event_id}", calendar.Delete)
+	register("GET /api/calendar/events/{event_id}/attachments", calendar.Attachments)
+	register("POST /api/calendar/events/{event_id}/attachments", calendar.Upload)
+	register("GET /api/calendar/events/{event_id}/attachments/{attachment_id}", calendar.Access)
+	register("DELETE /api/calendar/events/{event_id}/attachments/{attachment_id}", calendar.DeleteAttachment)
 	register("GET /api/rbac/roles", rbacHandler.Roles)
 	register("POST /api/rbac/roles", rbacHandler.Create)
 	register("PATCH /api/rbac/roles/{role_id}", rbacHandler.Update)
