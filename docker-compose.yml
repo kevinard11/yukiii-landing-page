@@ -13,6 +13,8 @@ services:
       DB_USER: kevinside
       DB_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
       DB_SSLMODE: disable
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-}
+      TOTP_ISSUER: ${TOTP_ISSUER:-KevInside Local}
       JWT_SECRET: ${JWT_SECRET:-kevinside-local-dev-jwt-secret-change-before-production}
       APP_ENV: ${APP_ENV:-development}
       # Pisahkan cookie Compose dari sesi development host dan K3s lokal.

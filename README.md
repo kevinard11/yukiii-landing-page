@@ -401,3 +401,19 @@ Gunakan Go 1.26 atau lebih baru untuk build backend di laptop. Saat deployment p
 - `GET /sessions` menampilkan sesi sendiri. `DELETE /sessions/{session_id}` mencabut satu sesi. `DELETE /sessions` mencabut semua sesi sendiri. `DELETE /api/admin/users/{user_id}/sessions` memerlukan izin `sessions:revoke` dengan cakupan yang mencakup akun tujuan.
 - Gunakan bucket MinIO privat tanpa bucket policy. Beri service account izin `s3:GetBucketPolicy` selain izin operasi objek agar backend bisa memeriksa bahwa bucket privat. Setelah pemeriksaan izin, API memberikan URL foto atau gambar yang berlaku 15 menit. URL yang sudah diterbitkan dapat dipakai sampai kedaluwarsa. Raster dibatasi 8.192 piksel per sisi dan 24 juta piksel, termasuk total frame GIF. SVG dibatasi 1 MiB dan hanya mendukung elemen serta atribut statis yang diizinkan.
 - Jalankan `make test-security` untuk pengujian backend, frontend, dan API dengan PostgreSQL Docker sementara. Pengujian menggunakan akun dan volume yang terpisah dari database aplikasi. Jika image lokal `yukiii-minio:local` tersedia, pengujian juga memulai MinIO sementara. Gunakan `SECURITY_MINIO_IMAGE` untuk memilih image lokal lain.
+
+## MFA TOTP
+
+Administrator membuka **Admin → RBAC → TOTP**, memilih pengguna, dan menyimpan kebijakan. Akun bawaan tetap bisa login dengan password sampai TOTP diwajibkan. Perubahan kebijakan mencabut sesi akun yang dipilih. Saat login berikutnya, pengguna memindai QR dari layar login, mengonfirmasi kode 6 digit, lalu menyimpan delapan kode pemulihan sekali pakai. Setelah penyiapan, login hanya menampilkan kolom kode. Jika perangkat hilang, gunakan kode pemulihan. Administrator juga dapat menonaktifkan lalu mewajibkan TOTP kembali untuk mendaftarkan perangkat baru.
+
+Pengguna dan Administrator juga dapat mengatur TOTP akun sendiri melalui **Profil → Verifikasi dua langkah (TOTP)**. Konfirmasikan password saat mengubah status dan masukkan kode Authenticator atau kode pemulihan saat menonaktifkan faktor yang sudah terdaftar. Akun nonadmin mengikuti aturan wajib dari RBAC. Dari **Profil → Informasi pribadi**, pengguna dapat mengubah hobi, nomor telepon, dan pekerjaan. Signup menggunakan role `user`. Penetapan role akun hanya tersedia bagi Administrator.
+
+Migrasi `038_totp_mfa.sql` dan `039_totp_profile_policy.sql` berlaku di semua lingkungan. Go mengenkripsi secret dengan AES-GCM, menyimpan hash kode pemulihan, dan memakai PostgreSQL untuk membatasi percobaan serta menolak penggunaan ulang kode pada semua replika. Audit mencatat aktivitas verifikasi dan perubahan kebijakan. Token development untuk akun yang diwajibkan TOTP ditolak, dan pengelolaan kebijakan memerlukan sesi Administrator.
+
+| Lingkungan | Konfigurasi kunci |
+| --- | --- |
+| DEV dan UAT lokal | `make dev` dan `make up` memakai `.totp.key` yang sama karena volume PostgreSQL lokal dipakai bergantian. Kunci dibuat otomatis pada startup pertama. Untuk database terpisah, gunakan nilai `TOTP_ENCRYPTION_KEY` yang berbeda. |
+| K3s lokal | `make k8s-two-nodes` menambahkan kunci tersendiri ke `kubernetes/secret.local.env` dan meneruskannya ke kedua replika melalui Secret. |
+| Klaster lain | Isi `TOTP_ENCRYPTION_KEY` pada Secret backend dengan 32 byte acak dalam format hex, misalnya hasil `openssl rand -hex 32`. Gunakan kunci yang sama pada semua replika yang memakai database tersebut. |
+
+Simpan cadangan kunci bersama cadangan PostgreSQL. Penggantian kunci tanpa pemindahan data akan membuat secret TOTP yang sudah terdaftar tidak dapat dibaca. Sinkronkan jam host dan node K3s untuk kode TOTP. Jika DEV sudah hidup saat mengubah source, jalankan `make dev-postgres-ensure` sebelum `make backend-reload`.

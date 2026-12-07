@@ -1,4 +1,6 @@
 """Uji kontrak keamanan melalui HTTP dan database Docker sementara."""
+import base64
+import hmac
 import http.cookiejar
 import hashlib
 import json
@@ -74,9 +76,11 @@ public.call("POST", "/login", 403, {}, origin="https://untrusted.invalid")
 
 
 def signup(name):
-    return public.call("POST", "/signup", 201, {
+    account = public.call("POST", "/signup", 201, {
         "username": name, "email": name + "@example.test", "password": password, "profile": {},
-    })["user_id"]
+    })
+    assert account["role"]["role_name"] == "user"
+    return account["user_id"]
 
 
 alice_id = signup("security_alice")
@@ -103,6 +107,19 @@ todo_id = alice.call("POST", "/todos", 201, {"title": "Milik Alice"})["todo_id"]
 carol_todo = carol.call("POST", "/todos", 201, {"title": "Milik Carol"})["todo_id"]
 bob.call("GET", f"/todos/{todo_id}", 404)
 alice.call("GET", f"/todos/{todo_id}", 200)
+profile_path = f"/user/{alice_id}"
+alice.call("PATCH", profile_path, 403, {"profile": {"job": "Uji"}}, csrf=False)
+bob.call("PATCH", profile_path, 403, {"profile": {"job": "Uji"}})
+alice.call("PATCH", profile_path, 400, {"role": "admin"})
+alice.call("PATCH", profile_path, 400, {"profile": {"phone": "0" * 41}})
+profile = alice.call("PATCH", profile_path, 200, {
+    "profile": {"hobbies": "  Membaca  ", "phone": "+628123", "job": "Engineer"},
+})["profile"]
+assert profile == {"hobbies": "Membaca", "phone": "+628123", "job": "Engineer"}
+assert alice.call("PATCH", profile_path, 200, {"profile": {"phone": ""}})["profile"] == {
+    "hobbies": "Membaca", "phone": "", "job": "Engineer",
+}
+assert alice.call("GET", profile_path, 200)["profile"]["phone"] == ""
 bob.call("GET", "/audit-logs", 403)
 bob.call("GET", "/api/health/minio", 403)
 bob.call("PATCH", f"/api/rbac/users/{bob_id}/role", 403, {"role_id": 1})
@@ -283,6 +300,9 @@ manager = admin.call("POST", "/api/rbac/roles", 200, {
 assign(bob_id, manager)
 bob.call("PATCH", f"/api/rbac/users/{bob_id}/role", 403, {"role_id": alice_role})
 bob.call("PATCH", f"/api/rbac/users/{alice_id}/role", 403, {"role_id": multi_viewer})
+bob.call("PATCH", f"/api/rbac/users/{carol_id}/role", 403, {"role_id": alice_role})
+bob.call("GET", "/api/rbac/users", 403)
+
 bob.call("POST", "/api/rbac/roles", 403, {
     "role_name": "security_excess_grant", "role_description": "Excess grant",
     "permissions": [{"feature": "todos", "action": "read", "scope": "all"}],
@@ -329,6 +349,107 @@ alice_other.login("security_alice", third_password)
 alice.call("DELETE", "/sessions", 204)
 alice.call("GET", "/session", 401)
 alice_other.call("GET", "/session", 401)
+# Pakai akun admin dengan sesi nyata. Token dev tidak berwenang mengubah status TOTP.
+mfa_admin_id = signup("security_mfa_admin")
+mfa_target_id = signup("security_mfa_user")
+built_in_admin = next(role["role_id"] for role in admin.call("GET", "/api/rbac/roles", 200) if role["role_name"] == "admin")
+assign(mfa_admin_id, built_in_admin)
+real_admin = Client()
+real_admin.login("security_mfa_admin", password)
+mfa_account = Client()
+mfa_account.login("security_mfa_user", password)
+mfa_policy = f"/api/rbac/users/{mfa_target_id}/totp"
+admin.call("PATCH", mfa_policy, 403, {"required": True})
+mfa_account.call("GET", "/api/rbac/totp", 403)
+real_admin.call("PATCH", mfa_policy, 403, {"required": True}, csrf=False)
+real_admin.call("PATCH", mfa_policy, 204, {"required": True})
+mfa_account.call("GET", "/session", 401)
+
+
+def login_step(client, name, status=202):
+    return client.call("POST", "/login", status, {"username": name, "password": password})
+
+
+def current_code(setup_key):
+    step = int(time.time()) // 30
+    digest = hmac.digest(base64.b32decode(setup_key), struct.pack(">Q", step), "sha1")
+    offset = digest[-1] & 15
+    return f"{(struct.unpack('>I', digest[offset:offset+4])[0] & 0x7fffffff) % 1000000:06d}"
+
+
+def verify_step(client, challenge, code, status=200, **kwargs):
+    return client.call("POST", "/login/totp", status, {"challenge_token": challenge["challenge_token"], "code": code}, **kwargs)
+
+
+mfa = login_step(mfa_account, "security_mfa_user")
+assert mfa["setup_required"] and base64.b64decode(mfa["qr_code_png"]).startswith(b"\x89PNG")
+mfa_account.call("GET", "/session", 401)
+verify_step(mfa_account, mfa, "000000", 403, origin="https://untrusted.invalid")
+code = current_code(mfa["setup_key"])
+recovery = verify_step(mfa_account, mfa, code)["recovery_codes"]
+assert len(recovery) == 8 and len(set(recovery)) == 8
+mfa_account.csrf = mfa_account.call("GET", "/session", 200)["csrf_token"]
+assert mfa_account.call("GET", "/api/profile/totp", 200)["admin_required"]
+mfa_account.call("PATCH", "/api/profile/totp", 403, {"required": False, "current_password": password, "code": recovery[1]})
+verify_step(mfa_account, mfa, code, 401)
+fresh = Client()
+challenge = login_step(fresh, "security_mfa_user")
+assert not challenge["setup_required"] and "setup_key" not in challenge and "qr_code_png" not in challenge
+verify_step(fresh, challenge, code, 401)
+assert "recovery_codes" not in verify_step(fresh, challenge, recovery[0])
+assert any(row["user_id"] == mfa_target_id and row["enrolled"] for row in real_admin.call("GET", "/api/rbac/totp", 200))
+verify_step(fresh, login_step(fresh, "security_mfa_user"), recovery[0], 401)
+# Percobaan dari challenge berbeda tetap memakai kuota yang sama untuk satu akun.
+for attempt in range(4):
+    verify_step(fresh, login_step(fresh, "security_mfa_user"), "invalid", 429 if attempt == 3 else 401)
+login_step(fresh, "security_mfa_user", 429)
+real_admin.call("PATCH", mfa_policy, 204, {"required": False})
+mfa_account.call("GET", "/session", 401)
+login_step(mfa_account, "security_mfa_user", 200)
+
+# Admin dapat mewajibkan TOTP untuk dirinya. Sesi lama tidak dapat dihidupkan kembali.
+real_admin.call("PATCH", f"/api/rbac/users/{mfa_admin_id}/totp", 204, {"required": True})
+real_admin.call("GET", "/session", 401)
+admin_setup = login_step(real_admin, "security_mfa_admin")
+admin_codes = verify_step(real_admin, admin_setup, current_code(admin_setup["setup_key"]))["recovery_codes"]
+real_admin.csrf = real_admin.call("GET", "/session", 200)["csrf_token"]
+builtin_id = admin.call("GET", "/session", 200)["user"]["user_id"]
+real_admin.call("PATCH", f"/api/rbac/users/{builtin_id}/totp", 204, {"required": True})
+admin.call("GET", "/session", 401)
+real_admin.call("PATCH", f"/api/rbac/users/{builtin_id}/totp", 204, {"required": False})
+real_admin.call("PATCH", "/api/profile/totp", 200, {
+    "required": False, "current_password": password, "code": admin_codes[0],
+})
+real_admin.call("GET", "/session", 401)
+login_step(real_admin, "security_mfa_admin", 200)
+
+# Akun biasa dapat memilih MFA sendiri, dengan password dan kode untuk menonaktifkannya.
+self_user = public.call("POST", "/signup", 201, {
+    "username": "security_mfa_self", "email": "security_mfa_self@example.test",
+    "password": password, "profile": {}, "role": "admin",
+})
+assert self_user["role"]["role_name"] == "user"
+self_client = Client()
+self_client.login("security_mfa_self", password)
+self_client.call("PATCH", "/api/profile/totp", 403, {"required": True, "current_password": password}, csrf=False)
+self_client.call("PATCH", "/api/profile/totp", 401, {"required": True, "current_password": "incorrect"})
+change = self_client.call("PATCH", "/api/profile/totp", 200, {"required": True, "current_password": password})
+assert change["changed"]
+self_client.call("GET", "/session", 401)
+self_setup = login_step(self_client, "security_mfa_self")
+self_backup = verify_step(self_client, self_setup, current_code(self_setup["setup_key"]))["recovery_codes"]
+self_client.csrf = self_client.call("GET", "/session", 200)["csrf_token"]
+assert self_client.call("GET", "/api/profile/totp", 200) == {
+    "required": True, "enrolled": True, "admin_required": False,
+}
+self_client.call("PATCH", "/api/profile/totp", 401, {"required": False, "current_password": password})
+assert self_client.call("PATCH", "/api/profile/totp", 200, {
+    "required": False, "current_password": password, "code": self_backup[0],
+})["changed"]
+self_client.call("GET", "/session", 401)
+login_step(self_client, "security_mfa_self", 200)
+print("TOTP lulus: enrolmen, QR, cookie setelah verifikasi, kode pemulihan, replay, rate limit, RBAC, pencabutan sesi.")
+
 # Verifikasi proxy yang dipakai server Vite dev dan build preview K3s.
 for frontend in (DEV, PREVIEW):
     BASE = frontend

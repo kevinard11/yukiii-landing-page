@@ -5,11 +5,23 @@ import { ApiError, checkBackendHealth, requestJson } from "./apiClient.js";
 export async function login({ identityType, identifier, password }) {
   await checkBackendHealth();
 
-  await requestJson("/login", {
+  const response = await requestJson("/login", {
     method: "POST",
     body: { [identityType]: identifier, password },
   });
 
+  if (response.challenge_token) return response;
+  return readLoginSession();
+}
+
+export async function verifyLoginTOTP(challengeToken, code) {
+  return requestJson("/login/totp", {
+    method: "POST",
+    body: { challenge_token: challengeToken, code },
+  });
+}
+
+export async function readLoginSession() {
   // Periksa cookie sebelum router membuka dashboard agar sesi gagal tidak memicu login berulang.
   try {
     return await requestJson("/session");

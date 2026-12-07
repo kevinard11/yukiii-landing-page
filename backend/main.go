@@ -172,7 +172,13 @@ func main() {
 	}
 	authCookieConfig.CSRFSecret = []byte(jwtSecret)
 	sessionRepository := repository.NewAuthSessionRepository(dbPool)
-	authService := business.NewAuthService(userRepository, loginSecurityRepository, jwtSecret, sessionRepository)
+	totpService, err := business.NewTOTPService(repository.NewTOTPRepository(dbPool),
+		strings.TrimSpace(os.Getenv("TOTP_ENCRYPTION_KEY")), strings.TrimSpace(os.Getenv("TOTP_ISSUER")))
+	if err != nil {
+		log.Fatalf("Konfigurasi TOTP tidak valid: %v", err)
+	}
+	totpAdminHandler := api.NewTOTPAdminHandler(totpService)
+	authService := business.NewAuthService(userRepository, loginSecurityRepository, jwtSecret, sessionRepository, totpService)
 	authTokenService := business.NewAuthTokenService(jwtSecret, devTokensEnabled, developmentPrincipals)
 	authHandler := api.NewAuthHandler(authService, authCookieConfig, requestLogger.ClientIP)
 	authSessionHandler := api.NewAuthSessionHandler(authCookieConfig, sessionRepository, userRepository)
@@ -259,6 +265,11 @@ func main() {
 	register("PATCH /user/{identifier}", userHandler.UpdateUser)
 	register("POST /signup", userHandler.Signup)
 	register("POST /login", authHandler.Login)
+	register("POST /login/totp", authHandler.VerifyTOTP)
+	register("GET /api/profile/totp", authHandler.OwnTOTPStatus)
+	register("PATCH /api/profile/totp", authHandler.ChangeOwnTOTP)
+	register("GET /api/rbac/totp", totpAdminHandler.Users)
+	register("PATCH /api/rbac/users/{user_id}/totp", totpAdminHandler.SetPolicy)
 	register("GET /session", authSessionHandler.Session)
 	register("POST /logout", authSessionHandler.Logout)
 	register("GET /sessions", authSessionHandler.List)

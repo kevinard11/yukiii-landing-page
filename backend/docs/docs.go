@@ -1459,6 +1459,76 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/profile/totp": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Read your TOTP status",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.TOTPStatus"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Disabling a registered factor also requires an authenticator or recovery code. Account policy set by administrators may restrict self-service disabling.",
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Enable or disable TOTP on your own account",
+                "parameters": [
+                    {
+                        "description": "New setting and current credentials",
+                        "name": "input",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.TOTPSelfRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.TOTPSelfResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/rbac/me": {
             "get": {
                 "security": [
@@ -1685,6 +1755,36 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/rbac/totp": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "RBAC"
+                ],
+                "summary": "List TOTP status for accounts",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.TOTPUser"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/rbac/users": {
             "get": {
                 "security": [
@@ -1722,7 +1822,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Only an existing administrator may assign the Administrator role.",
+                "description": "Only an existing administrator may change a user role.",
                 "produces": [
                     "application/json"
                 ],
@@ -1754,6 +1854,60 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/rbac/users/{user_id}/totp": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "RBAC"
+                ],
+                "summary": "Require or disable TOTP for an account",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Account ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "TOTP policy",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.TOTPPolicyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -1868,7 +2022,7 @@ const docTemplate = `{
         },
         "/login": {
             "post": {
-                "description": "Authenticate with exactly one of identifier, username, or email. On success the API sets a 24-hour HttpOnly session cookie and returns the user profile. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.",
+                "description": "Authenticate with exactly one of identifier, username, or email. Accounts requiring TOTP receive HTTP 202 with a challenge and no new session cookie. Otherwise the API sets a 24-hour HttpOnly session cookie and returns the user profile. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1897,6 +2051,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/api.LoginResponse"
                         }
                     },
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/models.TOTPChallenge"
+                        }
+                    },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
@@ -1917,6 +2077,54 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/login/totp": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Verify the second factor and open a session",
+                "parameters": [
+                    {
+                        "description": "Login challenge and authenticator or recovery code",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.TOTPVerification"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.TOTPLoginResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "423": {
+                        "description": "Locked",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -3019,7 +3227,7 @@ const docTemplate = `{
         },
         "/signup": {
             "post": {
-                "description": "Public endpoint to create a user account and profile. Password must have at least 8 characters, lowercase, uppercase, a number, and a symbol.",
+                "description": "Public endpoint to create an account and profile with the user role; role input is ignored. Password must have at least 8 characters, lowercase, uppercase, a number, and a symbol.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4356,7 +4564,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Fields are optional. Updating your own password requires current_password. Admins can update another user's password without the current password.",
+                "description": "Account and personal profile fields are optional. Updating your own password requires current_password. Admins can update another user's password without the current password.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4589,6 +4797,9 @@ const docTemplate = `{
                 "password": {
                     "type": "string",
                     "example": "StrongPass1!"
+                },
+                "profile": {
+                    "$ref": "#/definitions/models.ProfilePatch"
                 },
                 "username": {
                     "type": "string",
@@ -5697,6 +5908,20 @@ const docTemplate = `{
                 }
             }
         },
+        "models.ProfilePatch": {
+            "type": "object",
+            "properties": {
+                "hobbies": {
+                    "type": "string"
+                },
+                "job": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                }
+            }
+        },
         "models.Role": {
             "type": "object",
             "properties": {
@@ -5955,6 +6180,115 @@ const docTemplate = `{
                 "SnippetVisibilityPrivate",
                 "SnippetVisibilityShared"
             ]
+        },
+        "models.TOTPChallenge": {
+            "type": "object",
+            "properties": {
+                "challenge_token": {
+                    "type": "string"
+                },
+                "qr_code_png": {
+                    "type": "string"
+                },
+                "setup_key": {
+                    "type": "string"
+                },
+                "setup_required": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.TOTPLoginResponse": {
+            "type": "object",
+            "properties": {
+                "recovery_codes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "user": {
+                    "$ref": "#/definitions/models.User"
+                }
+            }
+        },
+        "models.TOTPPolicyRequest": {
+            "type": "object",
+            "properties": {
+                "required": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.TOTPSelfRequest": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "current_password": {
+                    "type": "string"
+                },
+                "required": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.TOTPSelfResponse": {
+            "type": "object",
+            "properties": {
+                "changed": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.TOTPStatus": {
+            "type": "object",
+            "properties": {
+                "admin_required": {
+                    "type": "boolean"
+                },
+                "enrolled": {
+                    "type": "boolean"
+                },
+                "required": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.TOTPUser": {
+            "type": "object",
+            "properties": {
+                "admin_required": {
+                    "type": "boolean"
+                },
+                "enrolled": {
+                    "type": "boolean"
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "role_name": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.TOTPVerification": {
+            "type": "object",
+            "properties": {
+                "challenge_token": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                }
+            }
         },
         "models.Todo": {
             "type": "object",

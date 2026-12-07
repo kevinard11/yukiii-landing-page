@@ -19,7 +19,10 @@ import (
 
 // authService menetapkan operasi business yang digunakan handler HTTP.
 type authService interface {
-	Login(ctx context.Context, username, password, userAgent, sourceIP string) (models.User, string, error)
+	Login(ctx context.Context, username, password, userAgent, sourceIP string) (models.User, string, *models.TOTPChallenge, error)
+	VerifyTOTP(context.Context, models.TOTPVerification, string, string) (models.User, string, []string, error)
+	OwnTOTPStatus(context.Context, int64) (models.TOTPStatus, error)
+	ChangeOwnTOTP(context.Context, int64, bool, string, string) (bool, error)
 }
 
 // AuthHandler menerima request HTTP dan meneruskannya ke business service terkait.
@@ -36,12 +39,13 @@ func NewAuthHandler(auth authService, sessionCookie AuthCookieConfig, clientIP f
 
 // Login authenticates a user using username, email, or identifier.
 // @Summary Login
-// @Description Authenticate with exactly one of identifier, username, or email. On success the API sets a 24-hour HttpOnly session cookie and returns the user profile. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.
+// @Description Authenticate with exactly one of identifier, username, or email. Accounts requiring TOTP receive HTTP 202 with a challenge and no new session cookie. Otherwise the API sets a 24-hour HttpOnly session cookie and returns the user profile. Failed passwords count toward the configured account lock policy. A locked account receives HTTP 423 until lock_expires_at; after it expires, a correct password automatically opens the account during login.
 // @Tags Authentication
 // @Accept json
 // @Produce json
 // @Param request body LoginRequest true "Login credentials"
 // @Success 200 {object} LoginResponse
+// @Success 202 {object} models.TOTPChallenge
 // @Failure 400 {object} ErrorResponse
 // @Failure 401 {object} ErrorResponse
 // @Failure 423 {object} ErrorResponse
@@ -100,7 +104,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// cancel membebaskan timer dan resource context, baik login sukses maupun gagal.
 	defer cancel()
 
-	user, token, err := h.auth.Login(ctx, identifier, request.Password, sessionUserAgent(r.UserAgent()), h.clientIP(r))
+	user, token, challenge, err := h.auth.Login(ctx, identifier, request.Password, sessionUserAgent(r.UserAgent()), h.clientIP(r))
 	// errors.Is tetap mengenali sentinel error walau business layer membungkus error tersebut.
 	if errors.Is(err, business.ErrAccountLocked) {
 		writeJSON(w, http.StatusLocked, map[string]string{"error": "Akun terkunci setelah terlalu banyak kegagalan login; hubungi admin untuk membuka kunci"})
@@ -112,19 +116,31 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		if writeTOTPError(w, err) {
+			return
+		}
 		log.Printf("Gagal login: %v", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memproses login"})
 		return
 	}
 
+	if challenge != nil {
+		// Respons ini hanya membawa challenge singkat. Cookie sesi dibuat setelah MFA berhasil.
+		audit.SetLoginIdentifier(r.Context(), user.Username)
+		logging.SetLoginIdentifier(r.Context(), user.Username)
+		writeJSON(w, http.StatusAccepted, challenge)
+		return
+	}
+	h.respondLogin(w, r, user, token, nil)
+}
+
+func (h *AuthHandler) respondLogin(w http.ResponseWriter, r *http.Request, user models.User, token string, recovery []string) {
 	logging.SetUsername(r.Context(), user.Username)
 	audit.SetAuthenticatedActor(r.Context(), user.UserID, user.Username)
 	// Simpan JWT di cookie HttpOnly agar skrip frontend tidak dapat membaca credential sesi.
 	h.sessionCookie.ForRequest(r).Set(w, token)
 	// Kembalikan profil user; token hanya tersedia bagi browser melalui Set-Cookie.
-	writeJSON(w, http.StatusOK, map[string]any{
-		"user": user,
-	})
+	writeJSON(w, http.StatusOK, models.TOTPLoginResponse{User: user, RecoveryCodes: recovery})
 }
 
 // sessionUserAgent membatasi metadata browser dan membuang karakter kontrol.

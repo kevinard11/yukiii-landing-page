@@ -11,3 +11,8 @@ export const deleteRole = (id) => requestJson(`/api/rbac/roles/${id}`, { method:
 export const assignRole = (id, roleID) => requestJson(`/api/rbac/users/${id}/role`, {
   method: "PATCH", body: { role_id: roleID },
 });
+
+export const listTOTPUsers = () => requestJson("/api/rbac/totp");
+export const setUserTOTP = (id, required) => requestJson(`/api/rbac/users/${id}/totp`, {
+  method: "PATCH", body: { required },
+});

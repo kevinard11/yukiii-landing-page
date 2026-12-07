@@ -65,6 +65,10 @@ func describeActivity(method, path string) string {
 			}
 		}
 		return "mengakses kalender"
+	case path == "/login/totp" && method == http.MethodPost:
+		return "memverifikasi kode TOTP"
+	case method == http.MethodPatch && (path == "/api/profile/totp" || strings.HasPrefix(path, "/api/rbac/users/") && strings.HasSuffix(path, "/totp")):
+		return "mengubah kebijakan TOTP akun"
 	case path == "/login" && method == http.MethodPost:
 		return "melakukan login"
 	case path == "/logout" && method == http.MethodPost:

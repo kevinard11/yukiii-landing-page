@@ -25,7 +25,7 @@ func NewUserRepository(db *pgxpool.Pool) *UserRepository {
 
 const userSelect = `
 	SELECT u.user_id, u.username, u.email, r.role_id, r.role_name, r.role_description,
-	       u.created_at, u.updated_at, u.is_active,
+	       u.created_at, u.updated_at, u.is_active, u.totp_required, u.totp_revision,
 	       COALESCE(p.hobbies, ''), COALESCE(p.phone, ''), COALESCE(p.job, '')
 	FROM public."user" AS u
 	JOIN public."role" AS r ON r.role_id = u.role_id
@@ -71,7 +71,7 @@ func (r *UserRepository) GetCredentialsByLogin(ctx context.Context, identifier s
 	var credentials models.UserCredentials
 	err := r.db.QueryRow(ctx, `
 		SELECT u.user_id, u.username, u.email, r.role_id, r.role_name, r.role_description, u.password_hash,
-		       u.created_at, u.updated_at, u.is_active
+		       u.created_at, u.updated_at, u.is_active, u.totp_required, u.totp_revision
 		FROM public."user" AS u
 	JOIN public."role" AS r ON r.role_id = u.role_id
 		WHERE u.is_deleted = FALSE AND r.is_deleted = FALSE AND (u.username = $1 OR LOWER(u.email) = $2)
@@ -88,6 +88,8 @@ func (r *UserRepository) GetCredentialsByLogin(ctx context.Context, identifier s
 		&credentials.User.CreatedAt,
 		&credentials.User.UpdatedAt,
 		&credentials.User.IsActive,
+		&credentials.User.TOTPRequired,
+		&credentials.User.TOTPRevision,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.UserCredentials{}, models.ErrUserNotFound
@@ -103,7 +105,7 @@ func (r *UserRepository) GetCredentialsByID(ctx context.Context, userID int64) (
 	var credentials models.UserCredentials
 	err := r.db.QueryRow(ctx, `
 		SELECT u.user_id, u.username, u.email, r.role_id, r.role_name, r.role_description, u.password_hash,
-		       u.created_at, u.updated_at, u.is_active
+		       u.created_at, u.updated_at, u.is_active, u.totp_required, u.totp_revision
 		FROM public."user" AS u
 		JOIN public."role" AS r ON r.role_id = u.role_id
 		WHERE u.user_id = $1 AND u.is_deleted = FALSE AND r.is_deleted = FALSE
@@ -118,6 +120,8 @@ func (r *UserRepository) GetCredentialsByID(ctx context.Context, userID int64) (
 		&credentials.User.CreatedAt,
 		&credentials.User.UpdatedAt,
 		&credentials.User.IsActive,
+		&credentials.User.TOTPRequired,
+		&credentials.User.TOTPRevision,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.UserCredentials{}, models.ErrUserNotFound
@@ -193,13 +197,20 @@ func (r *UserRepository) CreateUser(
 	return user, nil
 }
 
-// UpdateUser memperbarui user di PostgreSQL.
+// UpdateUser menyimpan perubahan akun dan profil dalam satu transaksi.
 func (r *UserRepository) UpdateUser(
 	ctx context.Context,
 	userID int64,
 	username, email, passwordHash *string,
+	profile *models.ProfilePatch,
 ) (models.User, error) {
-	_, err := r.db.Exec(ctx, `
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return models.User{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	result, err := tx.Exec(ctx, `
 		UPDATE public."user"
 		SET username = COALESCE($2, username),
 		    email = COALESCE($3, email),
@@ -210,7 +221,31 @@ func (r *UserRepository) UpdateUser(
 	if err != nil {
 		return models.User{}, mapUniqueViolation(err)
 	}
-	return r.GetUserByID(ctx, userID)
+	if result.RowsAffected() == 0 {
+		return models.User{}, models.ErrUserNotFound
+	}
+
+	if profile != nil {
+		// Field yang tidak dikirim tetap memakai nilai lama pada profil aktif.
+		_, err = tx.Exec(ctx, `
+			INSERT INTO public.profile AS existing (user_id,hobbies,phone,job)
+			VALUES ($1,COALESCE($2,''),COALESCE($3,''),COALESCE($4,''))
+			ON CONFLICT (user_id) DO UPDATE SET
+			    hobbies=COALESCE($2,CASE WHEN NOT existing.is_deleted THEN existing.hobbies ELSE '' END),
+			    phone=COALESCE($3,CASE WHEN NOT existing.is_deleted THEN existing.phone ELSE '' END),
+			    job=COALESCE($4,CASE WHEN NOT existing.is_deleted THEN existing.job ELSE '' END),
+			    is_deleted=FALSE,updated_at=now()
+		`, userID, profile.Hobbies, profile.Phone, profile.Job)
+		if err != nil {
+			return models.User{}, err
+		}
+	}
+
+	user, err := scanUser(tx.QueryRow(ctx, userSelect+` AND u.user_id = $1`, userID))
+	if err != nil {
+		return models.User{}, err
+	}
+	return user, tx.Commit(ctx)
 }
 
 // UpdatePasswordHash memperbarui password hash di PostgreSQL.
@@ -346,6 +381,8 @@ func scanUser(row pgx.Row) (models.User, error) {
 		&user.CreatedAt,
 		&user.UpdatedAt,
 		&user.IsActive,
+		&user.TOTPRequired,
+		&user.TOTPRevision,
 		&profile.Hobbies,
 		&profile.Phone,
 		&profile.Job,

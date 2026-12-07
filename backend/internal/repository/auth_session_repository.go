@@ -16,16 +16,16 @@ func NewAuthSessionRepository(db *pgxpool.Pool) *AuthSessionRepository {
 }
 
 // Create mengunci baris user supaya perubahan password dan pembuatan sesi berjalan berurutan.
-func (r *AuthSessionRepository) Create(ctx context.Context, userID int64, passwordHash string, session models.AuthSession) (bool, error) {
+func (r *AuthSessionRepository) Create(ctx context.Context, userID int64, passwordHash string, totpRevision int64, session models.AuthSession) (bool, error) {
 	result, err := r.db.Exec(ctx, `
 		WITH verified AS (
 			SELECT user_id FROM public."user"
-			WHERE user_id = $1 AND password_hash = $2 AND is_active AND NOT is_deleted
+			WHERE user_id = $1 AND password_hash = $2 AND totp_revision = $7 AND is_active AND NOT is_deleted
 			FOR UPDATE
 		)
 		INSERT INTO public.auth_sessions (user_id, session_id, user_agent, source_ip, expires_at)
 		SELECT user_id, $3::text::uuid, $4, $5, $6 FROM verified
-	`, userID, passwordHash, session.ID, session.UserAgent, session.SourceIP, session.ExpiresAt)
+	`, userID, passwordHash, session.ID, session.UserAgent, session.SourceIP, session.ExpiresAt, totpRevision)
 	return result.RowsAffected() == 1, err
 }
 

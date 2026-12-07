@@ -172,20 +172,9 @@ func (r *RBACRepository) AssignRole(ctx context.Context, userID int64, roleID in
 	if err != nil {
 		return err
 	}
-	if userID == models.RequestAccessScope(ctx).ActorID {
+	// Izin yang didelegasikan tidak memberikan hak untuk mengganti role akun.
+	if !actor.admin || userID == models.RequestAccessScope(ctx).ActorID {
 		return business.ErrPermissionDenied
-	}
-	// Pengelola delegasi tetap memakai batas role biasa. Admin boleh memilih Administrator.
-	if !actor.admin {
-		if err := checkManagedRole(ctx, tx, actor, roleID, true); err != nil {
-			return err
-		}
-	}
-	if !actor.admin {
-		// Penetapan role yang sudah ada memakai batas delegasi yang sama dengan pembuatan role.
-		if err := verifyRoleDelegation(ctx, tx, roleID); err != nil {
-			return err
-		}
 	}
 	var currentRole int16
 	if err := tx.QueryRow(ctx, `SELECT role_id FROM public."user" WHERE user_id=$1 AND NOT is_deleted FOR UPDATE`, userID).Scan(&currentRole); err != nil {
@@ -205,36 +194,6 @@ func (r *RBACRepository) AssignRole(ctx context.Context, userID int64, roleID in
 		return err
 	}
 	return tx.Commit(ctx)
-}
-
-func verifyRoleDelegation(ctx context.Context, tx pgx.Tx, roleID int16) error {
-	permissions, err := listUserPermissions(ctx, tx, models.RequestAccessScope(ctx).ActorID)
-	if err != nil {
-		return err
-	}
-	rows, err := tx.Query(ctx, `
-  SELECT p.feature, p.action, rp.scope,
-         COALESCE(array_agg(sr.target_role_id) FILTER (WHERE sr.target_role_id IS NOT NULL), ARRAY[]::smallint[])
-  FROM public.rbac_role_permissions rp
-  JOIN public.rbac_permissions p USING(permission_id)
-  LEFT JOIN public.rbac_scope_roles sr USING(role_id, permission_id)
-  WHERE rp.role_id = $1
-  GROUP BY p.feature, p.action, rp.scope
- `, roleID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var target models.RolePermissionInput
-		if err := rows.Scan(&target.Feature, &target.Action, &target.Scope, &target.TargetRoleIDs); err != nil {
-			return err
-		}
-		if !business.CanDelegatePermission(permissions, target) {
-			return business.ErrPermissionDenied
-		}
-	}
-	return rows.Err()
 }
 
 type roleManager struct {
@@ -282,10 +241,8 @@ func (r *RBACRepository) ListAssignableUsers(ctx context.Context) ([]models.Role
 	rows, err := r.db.Query(ctx, `SELECT u.user_id,u.username,r.role_name FROM public."user" u
 		JOIN public."role" r USING(role_id)
 		WHERE NOT u.is_deleted AND NOT r.is_deleted AND r.role_name<>'admin' AND u.user_id<>$1
-		  AND (EXISTS (SELECT 1 FROM public."user" actor JOIN public."role" ar USING(role_id)
-		      WHERE actor.user_id=$1 AND ar.role_name='admin')
-		    OR NOT EXISTS (SELECT 1 FROM public.rbac_role_permissions rp JOIN public.rbac_permissions p USING(permission_id)
-		      WHERE rp.role_id=r.role_id AND p.feature='roles'))
+		  AND EXISTS (SELECT 1 FROM public."user" actor JOIN public."role" ar USING(role_id)
+		      WHERE actor.user_id=$1 AND ar.role_name='admin' AND actor.is_active AND NOT actor.is_deleted AND NOT ar.is_deleted)
 		ORDER BY u.username`, models.RequestAccessScope(ctx).ActorID)
 	if err != nil {
 		return nil, err

@@ -14,7 +14,7 @@ export function clearCSRFToken() {
   csrfToken = "";
 }
 
-const publicWrites = new Set(["/login", "/signup", "/reset-password"]);
+const publicWrites = new Set(["/login", "/login/totp", "/signup", "/reset-password"]);
 
 // sendRequest menangani jaringan dan parsing response agar JSON dan upload berbagi perilaku error yang sama.
 async function sendRequest(path, options) {
