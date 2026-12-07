@@ -58,7 +58,7 @@ func RequireFeaturePermission(permissions permissionLister, owners resourceOwner
 			scope := models.AccessScope{Permission: item, ActorID: principal.UserID, OwnerID: principal.UserID, Permissions: items}
 			// Operasi pada objek memakai pemilik dari database supaya ID yang ditebak tidak membuka akses.
 			for _, resource := range []struct{ param, feature string }{
-				{"todo_id", "todos"}, {"page_id", "pages"}, {"album_id", "albums"}, {"snippet_id", "snippets"},
+				{"todo_id", "todos"}, {"page_id", "pages"}, {"album_id", "albums"}, {"snippet_id", "snippets"}, {"event_id", "calendar"},
 			} {
 				value := r.PathValue(resource.param)
 				if value == "" || strings.HasSuffix(path, "/favorite") || (feature == "snippets" && action == "read") {
@@ -124,6 +124,11 @@ func featurePermission(method, path string) (string, string) {
 		return "roles", "assign"
 	case path == "/api/rbac/permissions" || path == "/api/rbac/roles" || path == "/api/rbac/roles/{role_id}":
 		feature = "roles"
+	case path == "/api/calendar" || strings.HasPrefix(path, "/api/calendar/"):
+		if method == http.MethodPost && strings.HasSuffix(path, "/attachments") {
+			return "calendar", "edit"
+		}
+		feature = "calendar"
 	case path == "/todos" || strings.HasPrefix(path, "/todos/"):
 		feature = "todos"
 	case path == "/pages" || strings.HasPrefix(path, "/pages/"):

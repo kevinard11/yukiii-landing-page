@@ -4,6 +4,7 @@ import { can } from "../stores/permissions.js";
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
+import { pageDetailLocation, todoDetailLocation, workspaceItemID } from "../utils/workspaceLinks.js";
 import { listTodos } from "../services/todoService.js";
 import {
   createPage,
@@ -38,20 +39,22 @@ const todoRelationSearch = ref("");
 const editingPageID = ref(null);
 const detailRequestVersion = ref(0);
 const nextBlockKey = ref(1);
+const requestedPageID = computed(() => workspaceItemID(route.query.pageId));
 
 // Isi filter lokal dan siapkan ID halaman yang dipilih dari hasil pencarian global.
 watch(() => route.query.q, (value) => { searchText.value = typeof value === "string" ? value : ""; }, { immediate: true });
 
-// Pilih ulang dokumen saat hasil pencarian membuka Pages yang lain tanpa mengganti route utama.
-watch(() => route.query.pageId, (value) => {
-  const requestedPageID = Number(value);
-  if (requestedPageID > 0 && pages.value.some((page) => page.page_id === requestedPageID)) {
-    void selectPage(requestedPageID);
-  }
-});
+// Buka detail langsung dari API, termasuk halaman yang sedang tersembunyi oleh filter favorit.
+watch(requestedPageID, (pageID) => {
+  if (pageID) void selectPage(pageID);
+}, { immediate: true });
 
-// Favorite filter reloads the API list so non-favorite pages do not remain in the sidebar.
-watch(favoriteOnly, () => { void loadPages(null); });
+watch(favoriteOnly, () => { void loadPages(null, Boolean(requestedPageID.value)); });
+
+function openPage(pageID) {
+  if (pageID === requestedPageID.value) return selectPage(pageID);
+  return router.replace({ ...pageDetailLocation(pageID), query: { ...route.query, pageId: String(pageID) } });
+}
 
 // Form represents a versioned block document that the backend validates before saving.
 const form = reactive({ title: "", todoIDs: [], blocks: [] });
@@ -92,11 +95,14 @@ const blockTypeOptions = [
 ];
 
 // loadPages membaca seluruh halaman dan memilih dokumen yang diminta atau halaman pertama.
-async function loadPages(preferredPageID = selectedPageID.value) {
+async function loadPages(preferredPageID = selectedPageID.value, listOnly = false) {
+  const requestedAtStart = requestedPageID.value;
   loadingPages.value = true;
   errorMessage.value = "";
   try {
     pages.value = await listPages({ favoriteOnly: favoriteOnly.value });
+    // Respons daftar yang datang belakangan tidak boleh mengganti dokumen dari tautan baru.
+    if (listOnly || requestedPageID.value !== requestedAtStart) return;
     const nextPageID = pages.value.some((page) => page.page_id === preferredPageID)
       ? preferredPageID
       : pages.value[0]?.page_id || null;
@@ -120,7 +126,8 @@ async function togglePageFavorite(page) {
   errorMessage.value = "";
   try {
     await setPageFavorite(page.page_id, !page.is_favorite);
-    await loadPages(page.page_id);
+    if (requestedPageID.value === page.page_id) await selectPage(page.page_id);
+    await loadPages(page.page_id, Boolean(requestedPageID.value));
   } catch (error) {
     await handleRequestError(error);
   }
@@ -425,7 +432,8 @@ async function savePage() {
     }
     editorOpen.value = false;
     successMessage.value = editingPageID.value ? "Halaman berhasil diperbarui." : "Halaman berhasil dibuat.";
-    await loadPages(savedPage.page_id);
+    await openPage(savedPage.page_id);
+    await loadPages(null, true);
   } catch (error) {
     await handleRequestError(error);
   } finally {
@@ -443,6 +451,11 @@ async function removeSelectedPage() {
   try {
     await deletePage(selectedPage.value.page_id);
     successMessage.value = "Halaman berhasil dihapus.";
+    if (requestedPageID.value) {
+      const query = { ...route.query };
+      delete query.pageId;
+      await router.replace({ name: "dashboard-pages", query });
+    }
     selectedPageID.value = null;
     await loadPages(null);
   } catch (error) {
@@ -463,7 +476,8 @@ async function removeImage(image) {
     const blockIndex = form.blocks.findIndex((block) => block.imageID === image.image_id);
     if (blockIndex >= 0) form.blocks.splice(blockIndex, 1);
     successMessage.value = "Gambar berhasil dihapus.";
-    await loadPages(pageID);
+    await selectPage(pageID);
+    await loadPages(null, true);
   } catch (error) {
     await handleRequestError(error);
   } finally {
@@ -473,8 +487,7 @@ async function removeImage(image) {
 
 // onMounted memuat dokumen dan task referensi secara paralel.
 onMounted(() => {
-  const requestedPageID = Number(route.query.pageId) || null;
-  loadPages(requestedPageID);
+  loadPages(null, Boolean(requestedPageID.value));
   loadTodoOptions();
 });
 </script>
@@ -501,7 +514,7 @@ onMounted(() => {
           type="button"
           class="pages-library-item"
           :class="{ 'is-selected': selectedPageID === page.page_id }"
-          @click="selectPage(page.page_id)"
+          @click="openPage(page.page_id)"
         >
           <span class="pages-library-item-icon" aria-hidden="true">▤</span>
           <span class="pages-library-id">#{{ page.page_id }}</span>
@@ -516,7 +529,7 @@ onMounted(() => {
       <p v-if="errorMessage" class="pages-alert pages-alert-error" role="alert">{{ errorMessage }}</p>
       <p v-if="successMessage" class="pages-alert pages-alert-success" role="status">{{ successMessage }}</p>
 
-      <div v-if="loadingDetail" class="pages-detail-state" role="status">Memuat halaman…</div>
+      <div v-if="loadingDetail && !selectedPage" class="pages-detail-state" role="status">Memuat halaman…</div>
       <div v-else-if="!selectedPage" class="pages-detail-state pages-welcome-state">
         <div class="pages-welcome-icon" aria-hidden="true">▤</div>
         <p class="pages-eyebrow">YOUR KNOWLEDGE SPACE</p>
@@ -537,7 +550,7 @@ onMounted(() => {
 
         <div v-if="selectedPage.linked_todos?.length" class="page-linked-todos">
           <span class="page-linked-label">TERHUBUNG KE TASK</span>
-          <RouterLink v-for="todo in selectedPage.linked_todos" :key="todo.todo_id" :to="'/dashboard/todo'" class="page-linked-todo">✓ {{ todo.title }}</RouterLink>
+          <RouterLink v-for="todo in selectedPage.linked_todos" :key="todo.todo_id" :to="todoDetailLocation(todo.todo_id)" class="page-linked-todo">✓ {{ todo.title }}</RouterLink>
         </div>
 
         <div class="page-document-content">

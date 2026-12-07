@@ -43,6 +43,28 @@ func describeActivity(method, path string) string {
 	}
 
 	switch {
+	case path == "/api/calendar" && method == http.MethodGet:
+		return "melihat agenda kalender"
+	case path == "/api/calendar/events" && method == http.MethodPost:
+		return "membuat acara kalender"
+	case len(parts) >= 4 && parts[0] == "api" && parts[1] == "calendar" && parts[2] == "events":
+		if len(parts) == 4 && method == http.MethodPut {
+			return "memperbarui acara kalender"
+		}
+		if len(parts) == 4 && method == http.MethodDelete {
+			return "menghapus acara kalender"
+		}
+		if len(parts) > 4 && parts[4] == "attachments" {
+			switch method {
+			case http.MethodPost:
+				return "mengunggah lampiran acara"
+			case http.MethodDelete:
+				return "menghapus lampiran acara"
+			case http.MethodGet:
+				return "mengakses lampiran acara"
+			}
+		}
+		return "mengakses kalender"
 	case path == "/login" && method == http.MethodPost:
 		return "melakukan login"
 	case path == "/logout" && method == http.MethodPost:
