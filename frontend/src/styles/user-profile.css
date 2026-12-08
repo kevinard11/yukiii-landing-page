@@ -1,32 +1,32 @@
 /* Profil user menyajikan field yang dikembalikan oleh GET /user/{identifier}. */
-.user-profile-page { min-height: 100vh; padding: 48px 30px 80px; background: #f8f9fc; }
+.user-profile-page { min-height: 100vh; padding: 48px 30px 80px; background: #f8f9fc; font-size: .875rem; line-height: 1.5; }
 .user-profile-content { width: min(900px, 100%); margin: 0 auto; }
 .user-profile-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 22px; margin-bottom: 25px; }
 .user-profile-heading .dashboard-eyebrow { margin-bottom: 9px; }
-.user-profile-heading h1 { margin: 0; color: #1c2c46; font-size: clamp(34px, 5vw, 48px); font-weight: 590; letter-spacing: -.06em; }
-.user-profile-heading > div > p:last-child { margin: 9px 0 0; color: #718097; font-size: 11px; line-height: 1.7; }
-.user-profile-back { color: #536797; font-size: 9px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.user-profile-heading h1 { margin: 0; color: #1c2c46; font-size: clamp(34px, 4.5vw, 48px); font-weight: 590; letter-spacing: -.06em; }
+.user-profile-heading > div > p:last-child { margin: 9px 0 0; color: #718097; font-size: .875rem; line-height: 1.7; }
+.user-profile-back { color: #536797; font-size: .75rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
 .user-profile-back:hover { color: #354c81; }
 .user-profile-card { margin-top: 14px; padding: 23px; border: 1px solid #e4e8ef; border-radius: 5px; background: #fff; box-shadow: 0 5px 18px rgba(35,52,84,.035); }
 .user-profile-identity { display: flex; align-items: center; gap: 16px; }
 .user-profile-avatar { display: grid; width: 58px; height: 58px; flex: 0 0 auto; place-items: center; border: 1px solid #e0e6f3; border-radius: 50%; background: #f0f4ff; color: #526ab2; font-size: 21px; font-weight: 650; text-transform: uppercase; }
 .user-profile-identity-copy { min-width: 0; flex: 1; }
-.user-profile-overline { margin: 0 0 6px; color: #8390aa; font-size: 8px; font-weight: 740; letter-spacing: .12em; text-transform: uppercase; }
+.user-profile-overline { margin: 0 0 6px; color: #8390aa; font-size: .6875rem; font-weight: 740; letter-spacing: .12em; text-transform: uppercase; }
 .user-profile-identity-copy h2 { overflow-wrap: anywhere; margin: 0; color: #273751; font-size: 20px; font-weight: 650; letter-spacing: -.03em; }
-.user-profile-identity-copy > p:last-child { margin: 5px 0 0; color: #7d899d; font-size: 10px; overflow-wrap: anywhere; }
-.user-profile-status { padding: 6px 9px; border-radius: 20px; font-size: 8px; font-weight: 650; }
+.user-profile-identity-copy > p:last-child { margin: 5px 0 0; color: #5c6c84; font-size: .8125rem; overflow-wrap: anywhere; }
+.user-profile-status { padding: 6px 9px; border-radius: 20px; font-size: .6875rem; font-weight: 650; }
 .user-profile-status.is-active { background: #edf8f1; color: #388158; }
 .user-profile-status.is-inactive { background: #fff0ef; color: #b24f49; }
 .user-profile-section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .user-profile-section-heading h2 { margin: 0; color: #34435c; font-size: 15px; font-weight: 660; }
 .user-profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; margin: 0; }
 .user-profile-fields > div { min-width: 0; padding: 12px 0; border-top: 1px solid #eef0f4; }
-.user-profile-fields dt { color: #8a95a7; font-size: 8px; font-weight: 620; }
-.user-profile-fields dd { overflow-wrap: anywhere; margin: 5px 0 0; color: #43516a; font-size: 10px; line-height: 1.6; }
-.user-profile-state { padding: 25px; border: 1px dashed #dfe4ed; border-radius: 4px; color: #8c97a8; font-size: 10px; text-align: center; }
+.user-profile-fields dt { color: #5c6c84; font-size: .6875rem; font-weight: 620; }
+.user-profile-fields dd { overflow-wrap: anywhere; margin: 5px 0 0; color: #43516a; font-size: .8125rem; line-height: 1.6; }
+.user-profile-state { padding: 25px; border: 1px dashed #dfe4ed; border-radius: 4px; color: #5c6c84; font-size: .8125rem; text-align: center; }
 .user-profile-error { border-color: #f0d0ce; background: #fff8f7; color: #a64f49; }
 .user-profile-error p { margin: 0 0 10px; }
-.user-profile-error button { min-height: 31px; padding: 0 12px; border: 1px solid #dfc1bf; border-radius: 4px; background: #fff; color: #984d48; cursor: pointer; font-size: 9px; }
+.user-profile-error button { min-height: 31px; padding: 0 12px; border: 1px solid #dfc1bf; border-radius: 4px; background: #fff; color: #984d48; cursor: pointer; font-size: .75rem; }
 
 @media (max-width: 600px) {
   .user-profile-page { padding: 33px 16px 55px; }
@@ -46,7 +46,7 @@
 .profile-password p {
   margin: 0 0 1rem;
   color: #455671;
-  font-size: .95rem;
+  font-size: .875rem;
   line-height: 1.55;
 }
 
@@ -60,7 +60,7 @@
 }
 
 .profile-password label {
-  font-size: .95rem;
+  font-size: .875rem;
   font-weight: 650;
 }
 

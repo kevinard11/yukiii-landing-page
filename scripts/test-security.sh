@@ -34,7 +34,7 @@ done
 
 docker exec "$container" sh /docker-bootstrap/ensure-db.sh >"$temp_dir/migration.log" 2>&1 || { cat "$temp_dir/migration.log"; exit 1; }
 docker exec "$container" sh /docker-bootstrap/ensure-db.sh >"$temp_dir/rerun.log" 2>&1 || { cat "$temp_dir/rerun.log"; exit 1; }
-grep -q 'Sudah diterapkan: 039_totp_profile_policy.sql' "$temp_dir/rerun.log"
+grep -q 'Sudah diterapkan: 040_dashboard_calendar.sql' "$temp_dir/rerun.log"
 # Pastikan semua panduan muncul sekali untuk admin.
 guides=$(docker exec -i "$container" psql -XAt -v ON_ERROR_STOP=1 -U kevinside -d kevinside <<'SQL'
 SELECT count(*) FROM (

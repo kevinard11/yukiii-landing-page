@@ -1,4 +1,4 @@
-// trashService membungkus endpoint daftar dan pemulihan data To-Do serta Pages.
+// trashService membungkus endpoint daftar dan pemulihan data To-Do, Pages, dan Kalender.
 import { requestJson } from "./apiClient.js";
 
 const PAGE_SIZE = 100;
@@ -37,4 +37,14 @@ export function restoreTodo(todoID) {
 // restorePage memulihkan teks halaman dan relasi aktifnya.
 export function restorePage(pageID) {
   return requestJson(`/trash/pages/${pageID}/restore`, { method: "POST" });
+}
+
+
+// Kalender memakai paginasi dan aksi pemulihan yang sama seperti kategori Trash lain.
+export function listDeletedCalendarEvents() {
+  return fetchAll("/trash/calendar");
+}
+
+export function restoreCalendarEvent(eventID) {
+  return requestJson(`/trash/calendar/${eventID}/restore`, { method: "POST" });
 }

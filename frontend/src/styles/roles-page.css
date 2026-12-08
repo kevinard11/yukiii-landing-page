@@ -5,7 +5,7 @@
   --roles-border: #b5c4d6;
   --roles-accent: #2057a6;
   color: var(--roles-ink);
-  font-size: 1rem;
+  font-size: .875rem;
 }
 
 .roles-card {
@@ -22,16 +22,16 @@
   flex-wrap: wrap;
 }
 
-.roles-card-heading h2 {
+.roles-page .roles-card-heading h2 {
   margin: 0 0 .4rem;
-  font-size: 1.35rem;
+  font-size: 1.125rem;
 }
 
-.roles-card-heading p,
+.roles-page .roles-card-heading p,
 .roles-note {
   margin: 0;
   color: var(--roles-text);
-  font-size: .95rem;
+  font-size: .875rem;
   line-height: 1.5;
 }
 
@@ -80,11 +80,11 @@
   width: 100%;
   min-width: 34rem;
   border-collapse: collapse;
-  font-size: .98rem;
+  font-size: .875rem;
 }
 
 .roles-matrix :is(th, td) {
-  padding: .7rem .9rem;
+  padding: .6rem .75rem;
   border-bottom: 1px solid #e7edf5;
   vertical-align: top;
   text-align: left;

@@ -1,12 +1,16 @@
 <script setup>
 import { computed, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import CalendarEventDialog from "../components/CalendarEventDialog.vue";
 import { loadAgenda } from "../services/calendarService.js";
 import { can } from "../stores/permissions.js";
 import { calendarDateKey, calendarHours, calendarItemOnDay, calendarLocalBoundary, monthGrid, shiftCalendarDay } from "../utils/calendarDates.js";
-import { todoDetailLocation } from "../utils/workspaceLinks.js";
+import { calendarAgendaItems, calendarItemTime, layoutTimedCalendarItems } from "../utils/calendarLayout.js";
+import { todoDetailLocation, workspaceItemID } from "../utils/workspaceLinks.js";
 import "../styles/calendar.css";
 
+const route = useRoute();
+const router = useRouter();
 const active = ref(shiftCalendarDay(new Date(), 0));
 const mode = ref("month");
 const today = calendarDateKey(new Date());
@@ -17,6 +21,8 @@ const error = ref("");
 const truncated = ref(false);
 const selectedTag = ref("");
 const editor = ref(false);
+const pendingEventID = ref(null);
+const linkedEventUnavailable = ref(false);
 const weekdays = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const monthFormat = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" });
@@ -25,29 +31,19 @@ const clock = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-dig
 const grid = computed(() => monthGrid(active.value));
 const heading = computed(() => mode.value === "month" ? monthFormat.format(active.value) : dayFormat.format(active.value));
 const tags = computed(() => [...new Set(events.value.flatMap(event => event.tags ?? []))].sort((a, b) => a.localeCompare(b, "id")));
-const items = computed(() => {
-  const displayed = events.value.filter(event => !selectedTag.value || event.tags.includes(selectedTag.value))
-    .map(event => ({ ...event, kind: "event", key: `event-${event.event_id}` }));
-  if (!selectedTag.value) displayed.push(...tasks.value.map(task => ({
-    ...task, starts_at: task.due_at, ends_at: task.due_at, kind: "task", key: `task-${task.todo_id}`, color: "slate",
-  })));
-  return displayed.sort((a, b) => Number(b.all_day ?? false) - Number(a.all_day ?? false) ||
-    Date.parse(a.starts_at) - Date.parse(b.starts_at));
-});
+const items = computed(() => calendarAgendaItems(
+  events.value.filter(event => !selectedTag.value || event.tags.includes(selectedTag.value)),
+  selectedTag.value ? [] : tasks.value,
+));
 
 const cells = computed(() => grid.value.map(day => ({
   day, key: calendarDateKey(day), items: items.value.filter(item => calendarItemOnDay(item, day)),
 })));
 const dayItems = computed(() => items.value.filter(item => calendarItemOnDay(item, active.value)));
-const slots = computed(() => calendarHours(active.value).map((hour, index) => ({
-  ...hour,
-  // Acara lintas hari dimulai di slot pertama hari yang ditampilkan.
-  items: dayItems.value.filter(item => {
-    if (item.all_day) return false;
-    const start = Date.parse(item.starts_at);
-    return start >= hour.start && start < hour.end || (index === 0 && start < hour.start);
-  }),
-})));
+const hours = computed(() => calendarHours(active.value));
+const timed = computed(() => layoutTimedCalendarItems(
+  dayItems.value, active.value.getTime(), shiftCalendarDay(active.value, 1).getTime(),
+));
 const allDay = computed(() => dayItems.value.filter(item => item.all_day));
 let request = 0;
 
@@ -71,6 +67,18 @@ async function reload() {
   }
 }
 
+// Tautan Dashboard memilih hari dan meminta detail berdasarkan ID setelah agenda yang diizinkan dimuat.
+watch([() => route.query.date, () => route.query.eventId], ([date, eventID]) => {
+  pendingEventID.value = null;
+  linkedEventUnavailable.value = false;
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  const day = new Date(date + "T00:00:00");
+  if (calendarDateKey(day) !== date) return;
+  if (mode.value !== "day" || calendarDateKey(active.value) !== date) openDay(day);
+  pendingEventID.value = workspaceItemID(eventID);
+  if (pendingEventID.value) editor.value = false;
+}, { immediate: true });
+
 // Cegah respons lambat dari bulan sebelumnya menimpa rentang yang sedang dibuka.
 watch([active, mode], () => {
   events.value = [];
@@ -78,6 +86,24 @@ watch([active, mode], () => {
   selectedTag.value = "";
   void reload();
 }, { immediate: true });
+
+// Gunakan hasil agenda agar URL dengan ID buatan tidak dapat membuka acara di luar cakupan RBAC.
+watch([events, pendingEventID, loading], () => {
+  if (!pendingEventID.value || loading.value || error.value) return;
+  const event = events.value.find(item => item.event_id === pendingEventID.value && calendarItemOnDay(item, active.value));
+  pendingEventID.value = null;
+  if (event) openEvent(event);
+  else linkedEventUnavailable.value = true;
+}, { flush: "post" });
+
+function closeEvent() {
+  editor.value = false;
+  if (!route.query.eventId) return;
+  // Pertahankan hari yang sedang dibuka saat detail ditutup.
+  const query = { ...route.query };
+  delete query.eventId;
+  void router.replace({ query });
+}
 
 function step(delta) {
   active.value = mode.value === "month"
@@ -121,6 +147,7 @@ function openEvent(item) { editor.value = item ? { ...item } : null; }
 
     <p v-if="loading" role="status" class="cal-hint">Memuat agenda…</p>
     <p v-if="error" role="alert" class="cal-error">{{ error }} <button type="button" @click="reload">Coba lagi</button></p>
+    <p v-if="linkedEventUnavailable" role="status" class="cal-hint">Acara dari tautan ini tidak tersedia pada tanggal tersebut.</p>
     <p v-if="truncated" role="status" class="cal-hint">Agenda melebihi batas tampilan. Buka tampilan harian untuk mempersempit rentang.</p>
 
     <div v-if="mode === 'month'" class="calendar-month-scroll">
@@ -129,9 +156,9 @@ function openEvent(item) { editor.value = item ? { ...item } : null; }
         <div v-for="{ day, key, items: entries } in cells" :key="key" class="calendar-cell" :class="{ 'outside-month': day.getMonth() !== active.getMonth() }">
           <button type="button" class="calendar-cell-date" :class="{ 'is-today': key === today }" :aria-label="dayFormat.format(day)" @click="openDay(day)">{{ day.getDate() }}</button>
           <template v-for="item in entries.slice(0, 3)" :key="item.key">
-            <RouterLink v-if="item.kind === 'task'" class="cal-entry" data-color="slate" :to="todoDetailLocation(item.todo_id)">{{ item.status === "done" ? "✓" : "•" }} {{ item.title }}</RouterLink>
-            <button v-else type="button" class="cal-entry" :title="item.title" :data-color="item.color" @click="openEvent(item)">
-              <span v-if="!item.all_day && calendarDateKey(new Date(item.starts_at)) === key">{{ clock.format(new Date(item.starts_at)) }} </span>{{ item.title }}
+            <RouterLink v-if="item.kind === 'task'" class="cal-entry" data-color="slate" :title="item.title" :to="todoDetailLocation(item.todo_id)"><span class="cal-entry-time">{{ calendarItemTime(item) }}</span>{{ item.status === "done" ? "✓" : "•" }} {{ item.title }}</RouterLink>
+            <button v-else type="button" class="cal-entry" :title="`${calendarItemTime(item)} · ${item.title}`" :data-color="item.color" @click="openEvent(item)">
+              <span v-if="!item.all_day" class="cal-entry-time">{{ calendarItemTime(item) }}</span>{{ item.title }}
             </button>
           </template>
           <button v-if="entries.length > 3" type="button" class="cal-more" @click="openDay(day)">+{{ entries.length - 3 }} lagi</button>
@@ -148,23 +175,28 @@ function openEvent(item) { editor.value = item ? { ...item } : null; }
           <span v-if="!allDay.length" class="cal-hint">—</span>
         </div>
       </div>
-      <div v-for="slot in slots" :key="slot.start" class="calendar-hour">
-        <time :datetime="new Date(slot.start).toISOString()">{{ clock.format(new Date(slot.start)) }}</time>
-        <div class="calendar-hour-items">
-          <template v-for="item in slot.items" :key="item.key">
-            <RouterLink v-if="item.kind === 'task'" class="cal-entry" data-color="slate" :to="todoDetailLocation(item.todo_id)">{{ clock.format(new Date(item.due_at)) }} · Tenggat · {{ item.title }}</RouterLink>
-            <button v-else type="button" class="cal-entry" :data-color="item.color" @click="openEvent(item)">
-              {{ clock.format(new Date(item.starts_at)) }}–{{ clock.format(new Date(item.ends_at)) }} · {{ item.title }}
+      <div class="calendar-timeline">
+        <div v-for="hour in hours" :key="hour.start" class="calendar-hour calendar-time-row"
+          :style="{ height: `calc(var(--cal-hour-height) * ${(hour.end - hour.start) / 3600000})` }">
+          <time :datetime="new Date(hour.start).toISOString()">{{ clock.format(new Date(hour.start)) }}</time>
+          <div class="calendar-hour-items" aria-hidden="true"></div>
+        </div>
+        <div class="calendar-timed-events">
+          <div v-for="{ item, compact, style } in timed" :key="item.key" class="calendar-timed-event" :class="{ 'is-compact': compact }" :style="style">
+            <RouterLink v-if="item.kind === 'task'" class="cal-entry" data-color="slate" :title="`${calendarItemTime(item)} · Tenggat · ${item.title}`"
+              :to="todoDetailLocation(item.todo_id)"><span class="cal-entry-time">{{ calendarItemTime(item) }}</span>{{ item.title }}</RouterLink>
+            <button v-else type="button" class="cal-entry" :data-color="item.color" :title="`${calendarItemTime(item)} · ${item.title}`" @click="openEvent(item)">
+              <span class="cal-entry-time">{{ calendarItemTime(item) }}</span>{{ item.title }}
             </button>
-          </template>
+          </div>
         </div>
       </div>
     </div>
 
     <CalendarEventDialog
-      v-if="editor !== false" :event="editor" :day="active"
+      v-if="editor !== false" :key="editor?.event_id ?? 'new'" :event="editor" :day="active"
       :allow-create="can('calendar', 'create')" :allow-edit="can('calendar', 'edit')" :removable="can('calendar', 'delete')"
-      @close="editor = false" @changed="reload"
+      @close="closeEvent" @changed="reload"
     />
   </section>
 </template>

@@ -43,6 +43,12 @@ func describeActivity(method, path string) string {
 	}
 
 	switch {
+	case path == "/api/dashboard/calendar" && method == http.MethodGet:
+		return "melihat agenda kalender di Dashboard"
+	case path == "/trash/calendar" && method == http.MethodGet:
+		return "melihat acara kalender di Trash"
+	case len(parts) == 4 && parts[0] == "trash" && parts[1] == "calendar" && parts[3] == "restore" && method == http.MethodPost:
+		return "memulihkan acara kalender dari Trash"
 	case path == "/api/calendar" && method == http.MethodGet:
 		return "melihat agenda kalender"
 	case path == "/api/calendar/events" && method == http.MethodPost:

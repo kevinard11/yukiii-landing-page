@@ -26,6 +26,13 @@ test("izin sesi menentukan sidebar, tujuan awal, akses URL langsung, dan tombol 
   assert.equal(mayOpenRoute("dashboard-todo", canOpen), false);
   assert.equal(mayOpenRoute("dashboard-roles", canOpen), true);
   assert.equal(can("roles", "edit"), true);
+  response = [permission("dashboard_calendar")];
+  await loadPermissions();
+  assert.deepEqual(visible(), ["Dashboard"]);
+  assert.equal(workspaceHome(canOpen), "dashboard");
+  assert.equal(mayOpenRoute("dashboard", canOpen), true);
+  assert.equal(mayOpenRoute("dashboard-calendar", canOpen), false);
+  assert.equal(can("dashboard"), false);
   clearPermissions();
   assert.deepEqual(visible(), []);
 });

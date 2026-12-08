@@ -25,6 +25,8 @@ var (
 
 type calendarRepository interface {
 	Agenda(context.Context, int64, time.Time, time.Time) (models.CalendarAgenda, error)
+	ListTrash(context.Context, int64, int, int) (models.DeletedCalendarList, error)
+	Restore(context.Context, int64, int64) error
 	Create(context.Context, int64, models.CalendarInput) (models.CalendarEvent, error)
 	Update(context.Context, int64, int64, models.CalendarInput) (models.CalendarEvent, error)
 	Delete(context.Context, int64, int64) error
@@ -192,4 +194,20 @@ func (s *CalendarService) DeleteAttachment(ctx context.Context, owner, id, attac
 		return fmt.Errorf("%w: %v", ErrCalendarStorage, err)
 	}
 	return s.repository.DeleteAttachment(ctx, owner, id, attachmentID)
+}
+
+// DashboardAgenda membatasi data widget pada tiga hari kalender setempat, termasuk saat offset DST berubah.
+func (s *CalendarService) DashboardAgenda(ctx context.Context, actor int64, from, until time.Time) (models.CalendarAgenda, error) {
+	if from.AddDate(0, 0, 3).Format(time.DateOnly) != until.Format(time.DateOnly) {
+		return models.CalendarAgenda{}, ErrCalendarInput
+	}
+	return s.Agenda(ctx, actor, from, until)
+}
+
+func (s *CalendarService) ListTrash(ctx context.Context, actor int64, limit, offset int) (models.DeletedCalendarList, error) {
+	return s.repository.ListTrash(ctx, actor, limit, offset)
+}
+
+func (s *CalendarService) Restore(ctx context.Context, owner, id int64) error {
+	return s.repository.Restore(ctx, owner, id)
 }

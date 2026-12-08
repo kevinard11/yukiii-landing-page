@@ -16,3 +16,7 @@ export function uploadAttachment(id, file) {
   body.append("file", file);
   return requestFormData(files(id), { method: "POST", body });
 }
+
+// Widget memakai izin sendiri dan format agenda yang sama dengan Kalender.
+export const loadDashboardAgenda = (from, until) =>
+  requestJson(`/api/dashboard/calendar?${new URLSearchParams({ from, until })}`);
