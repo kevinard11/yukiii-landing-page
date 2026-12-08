@@ -184,11 +184,40 @@ assert task in [row["todo_id"] for row in agenda["tasks"]]
 agenda = bob.call("GET", agenda_path, 200)
 assert not agenda["events"] and task not in [row["todo_id"] for row in agenda["tasks"]]
 assert any(row["event_id"] == event["event_id"] for row in admin.call("GET", agenda_path, 200)["events"])
+widget_root = "/api/dashboard/calendar?"
+widget_path = widget_root + urlencode({
+    "from": "2026-12-06T00:00:00+07:00", "until": "2026-12-09T00:00:00+07:00",
+})
+alice.call("GET", widget_root + agenda_path.split("?")[1], 400)
+for client in (alice, admin):
+    widget = client.call("GET", widget_path, 200)
+    assert event["event_id"] in [row["event_id"] for row in widget["events"]]
+    assert task in [row["todo_id"] for row in widget["tasks"]]
+widget = bob.call("GET", widget_path, 200)
+assert not widget["events"] and task not in [row["todo_id"] for row in widget["tasks"]]
+
+# Hanya restore yang berizin dapat mengaktifkan acara beserta lampiran yang masih tersimpan.
+if MINIO:
+    retained = alice.call("POST", files_path, 201, multipart=png)
 alice.call("DELETE", event_path, 204)
 assert not alice.call("GET", agenda_path, 200)["events"]
+assert not alice.call("GET", widget_path, 200)["events"]
 alice.call("GET", files_path, 404)
+bob.call("GET", "/trash/calendar", 403)
+assert event["event_id"] in [row["event_id"] for row in admin.call("GET", "/trash/calendar", 200)["items"]]
+calendar_restore = f"/trash/calendar/{event['event_id']}/restore"
+bob.call("POST", calendar_restore, 403)
+admin.call("POST", calendar_restore, 204)
+assert event["event_id"] in [row["event_id"] for row in alice.call("GET", agenda_path, 200)["events"]]
+admin.call("POST", calendar_restore, 404)
+if MINIO:
+    retained_path = f"{files_path}/{retained['attachment_id']}"
+    alice.call("GET", retained_path, 200)
+    alice.call("DELETE", retained_path, 204)
+alice.call("DELETE", event_path, 204)
 alice.call("DELETE", f"/todos/{task}", 204)
-print("Kalender: tanggal, CSRF, izin lintas pemilik, tenggat, lampiran, dan soft delete lulus.")
+print("Kalender: izin, widget, lampiran, soft delete, dan pemulihan lulus.")
+
 
 page = alice.call("POST", "/pages", 201, {
     "title": "Security test", "content": {"version": 1, "blocks": []},
@@ -256,6 +285,29 @@ bob.call("GET", f"/todos/{todo_id}", 200)
 bob.call("GET", f"/todos/{carol_todo}", 200)
 assert {item["todo_id"] for item in bob.call("GET", "/todos", 200)["items"]} == {todo_id, carol_todo}
 
+# Widget tidak boleh memperluas cakupan sumber, sekalipun role boleh melihat semua agenda.
+admin.call("POST", calendar_restore, 204)
+calendar_viewer = admin.call("POST", "/api/rbac/roles", 200, {
+    "role_name": "security_calendar_viewer", "role_description": "Calendar widget scope",
+    "permissions": [
+        {"feature": "dashboard_calendar", "action": "read", "scope": "role", "target_role_ids": [alice_role, carol_role]},
+        {"feature": "calendar", "action": "read", "scope": "role", "target_role_ids": [alice_role]},
+    ],
+})["role_id"]
+assign(bob_id, calendar_viewer)
+widget = bob.call("GET", widget_path, 200)
+assert [row["event_id"] for row in widget["events"]] == [event["event_id"]]
+assert not widget["tasks"]
+admin.call("PATCH", f"/api/rbac/roles/{calendar_viewer}", 200, {
+    "role_name": "security_calendar_viewer", "role_description": "Calendar widget scope",
+    "permissions": [
+        {"feature": "dashboard_calendar", "action": "read", "scope": "role", "target_role_ids": [carol_role]},
+        {"feature": "calendar", "action": "read", "scope": "all"},
+    ],
+})
+assert not bob.call("GET", widget_path, 200)["events"]
+admin.call("DELETE", event_path, 204)
+
 # Uji endpoint fitur yang terdaftar dengan role tanpa izin. Handler harus menolak
 # sebelum membaca body atau menyentuh data, termasuk URL API yang dibuka langsung.
 empty_role = admin.call("POST", "/api/rbac/roles", 200, {
@@ -263,7 +315,7 @@ empty_role = admin.call("POST", "/api/rbac/roles", 200, {
 })["role_id"]
 assign(bob_id, empty_role)
 denied_routes = [
-    ("GET", "/api/dashboard/summary"), ("GET", "/audit-logs"),
+    ("GET", "/api/dashboard/summary"), ("GET", widget_path), ("GET", "/audit-logs"),
     ("GET", "/api/rbac/permissions"), ("GET", "/api/rbac/roles"),
     ("POST", "/api/rbac/roles"), ("PATCH", f"/api/rbac/roles/{empty_role}"),
     ("DELETE", f"/api/rbac/roles/{empty_role}"), ("GET", "/api/rbac/users"),
@@ -283,7 +335,7 @@ for endpoint in ["todos", "pages", "albums", "snippets"]:
         ("GET", f"/{endpoint}"), ("POST", f"/{endpoint}"),
         ("GET", f"/{endpoint}/1"), ("PATCH", f"/{endpoint}/1"), ("DELETE", f"/{endpoint}/1"),
     ])
-for endpoint in ["todos", "pages", "snippets"]:
+for endpoint in ["todos", "pages", "snippets", "calendar"]:
     denied_routes.extend([("GET", f"/trash/{endpoint}"), ("POST", f"/trash/{endpoint}/1/restore")])
 for service in ["", "/minio", "/wazuh", "/frontend", "/nginx"]:
     denied_routes.append(("GET", "/api/health" + service))

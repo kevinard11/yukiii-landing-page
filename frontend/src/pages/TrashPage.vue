@@ -1,20 +1,23 @@
 <script setup>
 import { can } from "../stores/permissions.js";
-// TrashPage menampilkan To-Do dan Pages terhapus serta memberi aksi pemulihan.
+// TrashPage menampilkan data yang ditandai terhapus serta memberi aksi pemulihan.
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { clearAuthSession } from "../stores/authSession.js";
-import { listDeletedPages, listDeletedTodos, restorePage, restoreTodo } from "../services/trashService.js";
+import { listDeletedCalendarEvents, listDeletedPages, listDeletedTodos, restoreCalendarEvent, restorePage, restoreTodo } from "../services/trashService.js";
 import { listDeletedSnippets, restoreDeletedSnippet as restoreDeletedSnippetRequest } from "../services/snippetService.js";
 
 const router = useRouter();
 const todos = ref([]);
 const pages = ref([]);
 const snippets = ref([]);
+const calendarEvents = ref([]);
 const loading = ref(true);
 const todoError = ref("");
 const pageError = ref("");
 const snippetError = ref("");
+const calendarError = ref("");
+const restoringEventID = ref(null);
 const restoringTodoID = ref(null);
 const restoringPageID = ref(null);
 const restoringSnippetID = ref(null);
@@ -29,7 +32,10 @@ async function loadTrash() {
   todoError.value = "";
   pageError.value = "";
   snippetError.value = "";
-  const [todoResult, pageResult, snippetResult] = await Promise.allSettled([listDeletedTodos(), listDeletedPages(), listDeletedSnippets()]);
+  calendarError.value = "";
+  const [todoResult, pageResult, snippetResult, calendarResult] = await Promise.allSettled([
+    listDeletedTodos(), listDeletedPages(), listDeletedSnippets(), listDeletedCalendarEvents(),
+  ]);
   if (todoResult.status === "fulfilled") todos.value = todoResult.value;
   else {
     todoError.value = todoResult.reason?.message || "Trash To-Do belum dapat dimuat.";
@@ -44,6 +50,11 @@ async function loadTrash() {
   else {
     snippetError.value = snippetResult.reason?.message || "Trash Snippets belum dapat dimuat.";
     handleUnauthorized(snippetResult.reason);
+  }
+  if (calendarResult.status === "fulfilled") calendarEvents.value = calendarResult.value;
+  else {
+    calendarError.value = calendarResult.reason?.message || "Trash Kalender belum dapat dimuat.";
+    handleUnauthorized(calendarResult.reason);
   }
   loading.value = false;
 }
@@ -106,6 +117,24 @@ async function restoreDeletedSnippet(snippet) {
     handleUnauthorized(error);
   } finally {
     restoringSnippetID.value = null;
+  }
+}
+
+// Acara dikembalikan ke Kalender bersama lampiran yang masih tersimpan.
+async function restoreDeletedEvent(event) {
+  if (!window.confirm(`Pulihkan “${event.title}” dari Trash?`)) return;
+  restoringEventID.value = event.event_id;
+  successMessage.value = "";
+  calendarError.value = "";
+  try {
+    await restoreCalendarEvent(event.event_id);
+    successMessage.value = "Acara berhasil dipulihkan.";
+    await loadTrash();
+  } catch (error) {
+    calendarError.value = error.message || "Acara tidak dapat dipulihkan.";
+    handleUnauthorized(error);
+  } finally {
+    restoringEventID.value = null;
   }
 }
 
@@ -193,6 +222,25 @@ onMounted(loadTrash);
             <div class="trash-item-copy"><strong>{{ snippet.title }}</strong><p>{{ snippet.language }} · {{ snippet.visibility === "shared" ? "Shared" : "Pribadi" }} · Dihapus {{ formatDate(snippet.deleted_at) }}</p></div>
           </div>
           <button v-if="can('trash', 'restore')" class="trash-restore-button" type="button" :disabled="restoringSnippetID === snippet.snippet_id" @click="restoreDeletedSnippet(snippet)">{{ restoringSnippetID === snippet.snippet_id ? "Memulihkan…" : "Pulihkan" }}</button>
+        </li>
+      </ul>
+    </section>
+    <section class="trash-section">
+      <header class="trash-section-header">
+        <div><span class="trash-section-icon is-page">▦</span><div><h2>Kalender</h2><p>Acara yang dipindahkan ke Trash</p></div></div>
+        <span class="trash-count">{{ calendarEvents.length }}</span>
+      </header>
+      <p v-if="calendarError" class="trash-alert is-error" role="alert">{{ calendarError }}</p>
+      <div v-else-if="loading && !calendarEvents.length" class="trash-empty">Memuat Kalender…</div>
+      <div v-else-if="!calendarEvents.length" class="trash-empty">Tidak ada acara di Trash.</div>
+      <ul v-else class="trash-list">
+        <li v-for="event in calendarEvents" :key="event.event_id" class="trash-item">
+          <div class="trash-item-main">
+            <span class="trash-item-id">#{{ event.event_id }}</span>
+            <div class="trash-item-copy"><strong>{{ event.title }}</strong><p>Dihapus {{ formatDate(event.deleted_at) }}</p></div>
+          </div>
+          <button v-if="can('trash', 'restore')" class="trash-restore-button" type="button"
+            :disabled="restoringEventID === event.event_id" @click="restoreDeletedEvent(event)">{{ restoringEventID === event.event_id ? "Memulihkan…" : "Pulihkan" }}</button>
         </li>
       </ul>
     </section>

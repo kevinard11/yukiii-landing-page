@@ -442,6 +442,24 @@ definitions:
           $ref: '#/definitions/models.Todo'
         type: array
     type: object
+  models.DeletedCalendarEvent:
+    properties:
+      deleted_at:
+        type: string
+      event_id:
+        type: integer
+      title:
+        type: string
+    type: object
+  models.DeletedCalendarList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/models.DeletedCalendarEvent'
+        type: array
+      total:
+        type: integer
+    type: object
   models.DeletedPage:
     properties:
       deleted_at:
@@ -2249,6 +2267,37 @@ paths:
       security:
       - BearerAuth: []
       summary: Get temporary access to an attachment
+      tags:
+      - Calendar
+  /api/dashboard/calendar:
+    get:
+      parameters:
+      - description: Start of yesterday, with a local RFC3339 offset
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: Exclusive end, three local dates after from
+        in: query
+        name: until
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.CalendarAgenda'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get three calendar days for the dashboard
       tags:
       - Calendar
   /api/dashboard/summary:
@@ -4114,6 +4163,55 @@ paths:
       summary: Update a to-do
       tags:
       - To-Do
+  /trash/calendar:
+    get:
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.DeletedCalendarList'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List deleted calendar events
+      tags:
+      - Trash
+  /trash/calendar/{event_id}/restore:
+    post:
+      parameters:
+      - description: Event ID
+        in: path
+        name: event_id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Restore a calendar event and its existing attachments
+      tags:
+      - Trash
   /trash/pages:
     get:
       parameters:

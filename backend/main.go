@@ -196,6 +196,9 @@ func main() {
 	}
 	calendar := api.NewCalendarHandler(business.NewCalendarService(repository.NewCalendarRepository(dbPool), albumObjectStore))
 	register("GET /api/calendar", calendar.Agenda)
+	register("GET /api/dashboard/calendar", calendar.DashboardAgenda)
+	register("GET /trash/calendar", calendar.ListTrash)
+	register("POST /trash/calendar/{event_id}/restore", calendar.Restore)
 	register("POST /api/calendar/events", calendar.Create)
 	register("PUT /api/calendar/events/{event_id}", calendar.Update)
 	register("DELETE /api/calendar/events/{event_id}", calendar.Delete)

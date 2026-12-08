@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log"
@@ -57,6 +58,23 @@ func respondCalendar(w http.ResponseWriter, status int, payload any, err error) 
 // @Failure 403 {object} ErrorResponse
 // @Router /api/calendar [get]
 func (h *CalendarHandler) Agenda(w http.ResponseWriter, r *http.Request) {
+	readCalendarAgenda(w, r, h.calendar.Agenda)
+}
+
+// @Summary Get three calendar days for the dashboard
+// @Tags Calendar
+// @Security BearerAuth
+// @Param from query string true "Start of yesterday, with a local RFC3339 offset"
+// @Param until query string true "Exclusive end, three local dates after from"
+// @Success 200 {object} models.CalendarAgenda
+// @Failure 400 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Router /api/dashboard/calendar [get]
+func (h *CalendarHandler) DashboardAgenda(w http.ResponseWriter, r *http.Request) {
+	readCalendarAgenda(w, r, h.calendar.DashboardAgenda)
+}
+
+func readCalendarAgenda(w http.ResponseWriter, r *http.Request, read func(context.Context, int64, time.Time, time.Time) (models.CalendarAgenda, error)) {
 	from, errFrom := time.Parse(time.RFC3339, r.URL.Query().Get("from"))
 	until, errUntil := time.Parse(time.RFC3339, r.URL.Query().Get("until"))
 	if errFrom != nil || errUntil != nil {
@@ -64,7 +82,7 @@ func (h *CalendarHandler) Agenda(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	owner, _ := calendarIdentity(r)
-	result, err := h.calendar.Agenda(r.Context(), owner, from, until)
+	result, err := read(r.Context(), owner, from, until)
 	respondCalendar(w, 200, result, err)
 }
 
@@ -225,4 +243,35 @@ func (h *CalendarHandler) DeleteAttachment(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	respondCalendar(w, 204, nil, h.calendar.DeleteAttachment(r.Context(), owner, id, attachmentID))
+}
+
+// @Summary List deleted calendar events
+// @Tags Trash
+// @Security BearerAuth
+// @Param limit query int false "Page size"
+// @Param offset query int false "Page offset"
+// @Success 200 {object} models.DeletedCalendarList
+// @Failure 403 {object} ErrorResponse
+// @Router /trash/calendar [get]
+func (h *CalendarHandler) ListTrash(w http.ResponseWriter, r *http.Request) {
+	limit, offset, ok := parseTrashPagination(w, r)
+	if !ok {
+		return
+	}
+	owner, _ := calendarIdentity(r)
+	result, err := h.calendar.ListTrash(r.Context(), owner, limit, offset)
+	respondCalendar(w, 200, result, err)
+}
+
+// @Summary Restore a calendar event and its existing attachments
+// @Tags Trash
+// @Security BearerAuth
+// @Param event_id path int true "Event ID"
+// @Success 204
+// @Failure 403 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Router /trash/calendar/{event_id}/restore [post]
+func (h *CalendarHandler) Restore(w http.ResponseWriter, r *http.Request) {
+	owner, id := calendarIdentity(r)
+	respondCalendar(w, 204, nil, h.calendar.Restore(r.Context(), owner, id))
 }

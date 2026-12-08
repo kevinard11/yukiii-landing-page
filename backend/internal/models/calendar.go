@@ -49,3 +49,14 @@ type CalendarAttachment struct {
 type CalendarAttachmentAccess struct {
 	URL string `json:"url"`
 }
+
+type DeletedCalendarEvent struct {
+	ID        int64     `json:"event_id"`
+	Title     string    `json:"title"`
+	DeletedAt time.Time `json:"deleted_at"`
+}
+
+type DeletedCalendarList struct {
+	Items []DeletedCalendarEvent `json:"items"`
+	Total int                    `json:"total"`
+}

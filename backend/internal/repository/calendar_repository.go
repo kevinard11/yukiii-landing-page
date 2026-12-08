@@ -39,7 +39,7 @@ func (r *CalendarRepository) Agenda(ctx context.Context, actor int64, from, unti
 	result := models.CalendarAgenda{Events: []models.CalendarEvent{}, Tasks: []models.CalendarTask{}}
 
 	// Bandingkan acara seharian sebagai tanggal. Acara berjam memakai waktu absolut.
-	scope, args := ownerPredicate(ctx, "user_id", 5, 6)
+	scope, args := agendaOwnerPredicate(ctx, "calendar", 5)
 	rows, err := r.pool.Query(ctx, `SELECT `+calendarColumns+` FROM public.calendar_events
 		WHERE NOT is_deleted AND ((NOT all_day AND starts_at < $2 AND ends_at > $1)
 		 OR (all_day AND starts_at < $4 AND ends_at > $3)) AND `+scope+
@@ -60,7 +60,7 @@ func (r *CalendarRepository) Agenda(ctx context.Context, actor int64, from, unti
 		return result, err
 	}
 	// Tenggat To-Do memakai izin To-Do sendiri, terlepas dari cakupan izin Kalender.
-	scope, args = relatedOwnerPredicate(ctx, "todos", "user_id", 3, 4)
+	scope, args = agendaOwnerPredicate(ctx, "todos", 3)
 	rows, err = r.pool.Query(ctx, `SELECT todo_id,title,status,due_at FROM public.todos
 		WHERE NOT is_deleted AND due_at >= $1 AND due_at < $2 AND `+scope+` ORDER BY due_at,todo_id LIMIT 501`,
 		append([]any{from, until, actor}, args...)...)
@@ -165,5 +165,54 @@ func (r *CalendarRepository) AddAttachment(ctx context.Context, owner, id int64,
 func (r *CalendarRepository) DeleteAttachment(ctx context.Context, owner, id, attachmentID int64) error {
 	_, err := r.pool.Exec(ctx, `UPDATE public.calendar_attachments a SET is_deleted=true, updated_at=now() FROM public.calendar_events e
 		WHERE e.event_id=a.event_id AND e.user_id=$1 AND e.event_id=$2 AND a.attachment_id=$3`, owner, id, attachmentID)
+	return err
+}
+
+// Widget hanya membaca data yang lolos cakupan widget dan izin fitur asal.
+func agendaOwnerPredicate(ctx context.Context, feature string, actor int) (string, []any) {
+	permission := models.RequestAccessScope(ctx).Feature
+	if permission != "dashboard_calendar" {
+		if feature == "calendar" {
+			return ownerPredicate(ctx, "user_id", actor, actor+1)
+		}
+		return relatedOwnerPredicate(ctx, feature, "user_id", actor, actor+1)
+	}
+	scope, args := ownerPredicate(ctx, "user_id", actor, actor+1)
+	source, sourceArgs := relatedOwnerPredicate(ctx, feature, "user_id", actor, actor+1+len(args))
+	return scope + " AND " + source, append(args, sourceArgs...)
+}
+
+func (r *CalendarRepository) ListTrash(ctx context.Context, actor int64, limit, offset int) (models.DeletedCalendarList, error) {
+	result := models.DeletedCalendarList{Items: []models.DeletedCalendarEvent{}}
+	scope, args := ownerPredicate(ctx, "user_id", 1, 2)
+	filters := append([]any{actor}, args...)
+	base := ` FROM public.calendar_events WHERE is_deleted AND ` + scope
+
+	if err := r.pool.QueryRow(ctx, `SELECT count(*)`+base, filters...).Scan(&result.Total); err != nil {
+		return result, err
+	}
+	rows, err := r.pool.Query(ctx, `SELECT event_id,title,updated_at`+base+
+		` ORDER BY updated_at DESC,event_id DESC LIMIT `+pageParameters(len(filters)), append(filters, limit, offset)...)
+	if err != nil {
+		return result, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var event models.DeletedCalendarEvent
+		if err := rows.Scan(&event.ID, &event.Title, &event.DeletedAt); err != nil {
+			return result, err
+		}
+		result.Items = append(result.Items, event)
+	}
+	return result, rows.Err()
+}
+
+func (r *CalendarRepository) Restore(ctx context.Context, owner, id int64) error {
+	// Lampiran acara ikut kembali karena penghapusan acara hanya menandai baris induknya.
+	result, err := r.pool.Exec(ctx, `UPDATE public.calendar_events SET is_deleted=false,updated_at=now()
+		WHERE user_id=$1 AND event_id=$2 AND is_deleted`, owner, id)
+	if err == nil && result.RowsAffected() == 0 {
+		return models.ErrCalendarNotFound
+	}
 	return err
 }

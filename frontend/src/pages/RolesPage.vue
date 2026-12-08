@@ -22,7 +22,7 @@ const selectedRole = computed(() => roles.value.find((role) => role.role_id === 
 const actionLabels = { revoke: "Cabut sesi", read: "Baca", create: "Buat", edit: "Edit", delete: "Hapus", assign: "Tetapkan role", restore: "Pulihkan", read_shared: "Baca snippet bersama" };
 const featureLabels = {
   roles: "RBAC", calendar: "Kalender", todos: "To-Do", pages: "Pages", albums: "Album", snippets: "Snippet",
-  dashboard: "Dashboard", audit_logs: "Audit Log", healthcheck_backend: "Healthcheck · Backend",
+  dashboard: "Dashboard", dashboard_calendar: "Dashboard · Kalender", audit_logs: "Audit Log", healthcheck_backend: "Healthcheck · Backend",
   sessions: "Sesi pengguna",
   healthcheck_frontend: "Healthcheck · Frontend", healthcheck_nginx: "Healthcheck · Nginx",
   healthcheck_minio: "Healthcheck · MinIO", healthcheck_wazuh: "Healthcheck · Wazuh",

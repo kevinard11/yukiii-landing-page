@@ -2,11 +2,14 @@
 // Dashboard user merangkum pekerjaan dan catatan tanpa menampilkan panel healthcheck admin.
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
+import DashboardCalendar from "../components/DashboardCalendar.vue";
 import { can } from "../stores/permissions.js";
 import { requestJson } from "../services/apiClient.js";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
+import { pageDetailLocation, todoDetailLocation } from "../utils/workspaceLinks.js";
 
 const router = useRouter();
+const calendarWidget = ref(null);
 const loading = ref(true);
 const todoError = ref("");
 const pageError = ref("");
@@ -61,6 +64,12 @@ async function loadDashboard() {
   }
 }
 
+// Satu tombol memuat ulang ringkasan dan widget yang tersedia untuk role ini.
+function refreshDashboard() {
+  void loadDashboard();
+  void calendarWidget.value?.load();
+}
+
 // Sesi yang ditolak backend dibersihkan agar dashboard tidak terus menampilkan error autentikasi.
 function handleUnauthorized(error) {
   if (error?.status !== 401 || redirectingToLogin) return;
@@ -90,8 +99,8 @@ onMounted(loadDashboard);
         <p class="dashboard-lead">Lihat tugas yang perlu diperhatikan dan catatan yang terakhir Anda kerjakan.</p>
       </div>
       <div class="dashboard-overview-actions">
-        <RouterLink to="/dashboard/todo">Buka To-Do <span aria-hidden="true">→</span></RouterLink>
-        <RouterLink to="/dashboard/pages">Buka Pages <span aria-hidden="true">→</span></RouterLink>
+        <RouterLink v-if="can('todos')" to="/dashboard/todo">Buka To-Do <span aria-hidden="true">→</span></RouterLink>
+        <RouterLink v-if="can('pages')" to="/dashboard/pages">Buka Pages <span aria-hidden="true">→</span></RouterLink>
       </div>
     </section>
 
@@ -101,16 +110,18 @@ onMounted(loadDashboard);
           <p class="dashboard-eyebrow">RINGKASAN HARI INI</p>
           <h2>Yang perlu Anda perhatikan.</h2>
         </div>
-        <button class="dashboard-reload-button" type="button" :disabled="loading" @click="loadDashboard">
+        <button class="dashboard-reload-button" type="button" :disabled="loading" @click="refreshDashboard">
           {{ loading ? "Memuat…" : "Muat ulang" }} <span aria-hidden="true">↻</span>
         </button>
       </div>
+
+      <DashboardCalendar v-if="can('dashboard_calendar')" ref="calendarWidget" @request-error="handleUnauthorized" />
 
       <p v-if="loading && todos.length === 0 && recentPages.length === 0" class="dashboard-overview-loading" role="status">
         Memuat ringkasan workspace…
       </p>
 
-      <div class="dashboard-overview-grid">
+      <div v-if="can('dashboard')" class="dashboard-overview-grid">
         <section class="dashboard-task-panel" aria-labelledby="overdue-title">
           <div class="dashboard-panel-heading">
             <div><span class="dashboard-panel-mark is-overdue"></span><h3 id="overdue-title">Tugas terlambat</h3></div>
@@ -120,15 +131,15 @@ onMounted(loadDashboard);
           <p v-else-if="!loading && overdueTodos.length === 0" class="dashboard-empty-state">Tidak ada tugas yang terlambat. Bagus!</p>
           <ul v-else class="dashboard-task-list">
             <li v-for="todo in overdueTodos.slice(0, 5)" :key="todo.todo_id" class="dashboard-task-item">
-              <RouterLink to="/dashboard/todo" class="dashboard-task-copy">
+              <component :is="can('todos') ? RouterLink : 'div'" :to="can('todos') ? todoDetailLocation(todo.todo_id) : undefined" class="dashboard-task-copy">
                 <strong>{{ todo.title }}</strong>
                 <span v-if="todo.parent_todo_id" class="dashboard-task-parent">Subtask · #{{ todo.parent_todo_id }}</span>
                 <span class="dashboard-task-meta">Tenggat {{ formatDate(todo.due_at, true) }} · {{ statusLabels[todo.status] || todo.status }}</span>
-              </RouterLink>
+              </component>
               <span class="dashboard-task-id">#{{ todo.todo_id }}</span>
             </li>
           </ul>
-          <RouterLink v-if="overdueTodos.length > 5" class="dashboard-view-all" to="/dashboard/todo">Lihat semua {{ overdueTodos.length }} tugas terlambat →</RouterLink>
+          <RouterLink v-if="can('todos') && overdueTodos.length > 5" class="dashboard-view-all" to="/dashboard/todo">Lihat semua {{ overdueTodos.length }} tugas terlambat →</RouterLink>
         </section>
 
         <section class="dashboard-task-panel" aria-labelledby="upcoming-title">
@@ -141,31 +152,31 @@ onMounted(loadDashboard);
           <p v-else-if="!loading && upcomingTodos.length === 0" class="dashboard-empty-state">Belum ada tugas dengan tenggat dekat.</p>
           <ul v-else class="dashboard-task-list">
             <li v-for="todo in upcomingTodos.slice(0, 5)" :key="todo.todo_id" class="dashboard-task-item">
-              <RouterLink to="/dashboard/todo" class="dashboard-task-copy">
+              <component :is="can('todos') ? RouterLink : 'div'" :to="can('todos') ? todoDetailLocation(todo.todo_id) : undefined" class="dashboard-task-copy">
                 <strong>{{ todo.title }}</strong>
                 <span v-if="todo.parent_todo_id" class="dashboard-task-parent">Subtask · #{{ todo.parent_todo_id }}</span>
                 <span class="dashboard-task-meta">Tenggat {{ formatDate(todo.due_at, true) }} · {{ statusLabels[todo.status] || todo.status }}</span>
-              </RouterLink>
+              </component>
               <span class="dashboard-task-id">#{{ todo.todo_id }}</span>
             </li>
           </ul>
-          <RouterLink v-if="upcomingTodos.length > 5" class="dashboard-view-all" to="/dashboard/todo">Lihat semua {{ upcomingTodos.length }} tugas →</RouterLink>
+          <RouterLink v-if="can('todos') && upcomingTodos.length > 5" class="dashboard-view-all" to="/dashboard/todo">Lihat semua {{ upcomingTodos.length }} tugas →</RouterLink>
         </section>
 
         <section class="dashboard-recent-pages" aria-labelledby="recent-pages-title">
           <div class="dashboard-panel-heading">
             <div><span class="dashboard-panel-mark is-pages">▤</span><h3 id="recent-pages-title">Pages yang baru diedit</h3></div>
-            <RouterLink to="/dashboard/pages" class="dashboard-panel-link">Semua Pages →</RouterLink>
+            <RouterLink v-if="can('pages')" to="/dashboard/pages" class="dashboard-panel-link">Semua Pages →</RouterLink>
           </div>
           <p v-if="pageError" class="dashboard-panel-error" role="alert">{{ pageError }}</p>
           <p v-else-if="!loading && recentPages.length === 0" class="dashboard-empty-state">Belum ada halaman. Catatan baru akan muncul di sini.</p>
           <ul v-else class="dashboard-page-list">
             <li v-for="page in recentPages" :key="page.page_id">
-              <RouterLink to="/dashboard/pages" class="dashboard-page-item">
+              <component :is="can('pages') ? RouterLink : 'div'" :to="can('pages') ? pageDetailLocation(page.page_id) : undefined" class="dashboard-page-item">
                 <span class="dashboard-page-icon" aria-hidden="true">▤</span>
                 <span class="dashboard-page-copy"><strong>{{ page.title }}</strong><small>Diperbarui {{ formatDate(page.updated_at, true) }}</small></span>
                 <span class="dashboard-page-id">#{{ page.page_id }}</span>
-              </RouterLink>
+              </component>
             </li>
           </ul>
         </section>

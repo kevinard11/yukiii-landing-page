@@ -21,9 +21,14 @@ const menu = [
 
 const byRoute = new Map(menu.flatMap(({ items }) => items.map(({ name, feature }) => [name, feature])));
 
+// Dashboard dapat dibuka oleh role yang hanya mendapat izin widget kalender.
+function mayOpenFeature(feature, canOpen) {
+  return canOpen(feature) || (feature === "dashboard" && canOpen("dashboard_calendar"));
+}
+
 export function navigationFor(canOpen) {
   return menu.map((group) => ({
-    ...group, items: group.items.filter(({ feature }) => canOpen(feature)),
+    ...group, items: group.items.filter(({ feature }) => mayOpenFeature(feature, canOpen)),
   })).filter(({ items }) => items.length);
 }
 
@@ -35,5 +40,5 @@ export function workspaceHome(canOpen) {
 export function mayOpenRoute(name, canOpen) {
   const feature = byRoute.get(name);
   if (!feature) return true; // Profil dan halaman publik tidak memiliki izin fitur.
-  return canOpen(feature);
+  return mayOpenFeature(feature, canOpen);
 }
