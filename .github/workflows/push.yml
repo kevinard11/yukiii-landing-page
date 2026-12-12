@@ -28,6 +28,8 @@ jobs:
           name: go-coverage
           path: backend/coverage.out
       - working-directory: backend
+        env:
+          GOTOOLCHAIN: go1.26.12
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
 
   frontend:
