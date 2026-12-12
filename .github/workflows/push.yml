@@ -1,10 +1,7 @@
 name: KevInside CI
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main]
   push:
-    branches: [main]
 permissions:
   contents: read
 env:
@@ -117,3 +114,15 @@ jobs:
           scanners: vuln
           severity: HIGH,CRITICAL
           exit-code: '1'
+
+  merge-gate:
+    name: CI required
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    needs: [backend, frontend, integration, source-security, containers]
+    env:
+      JOB_RESULTS: ${{ toJSON(needs.*.result) }}
+    steps:
+      - name: Require every job to pass
+        run: |
+          jq -e 'length == 5 and all(.[]; . == "success")' <<< "$JOB_RESULTS"

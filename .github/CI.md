@@ -1,7 +1,6 @@
 # CI KevInside
 
-Workflow berjalan pada pull request ke main, push ke main, atau melalui tombol
-Run workflow. Gunakan tab Actions untuk melihat hasil dan mengunduh coverage Go
+Workflow `push.yml` berjalan pada setiap push atau melalui tombol Run workflow. Gunakan tab Actions untuk melihat hasil dan mengunduh coverage Go
 serta Vitest. Workflow ini membangun image untuk Compose dan K3s di runner.
 
 - Backend menjalankan golangci-lint, Go Test dengan coverage, dan govulncheck.
@@ -20,3 +19,10 @@ Baseline verifikasi lokal menggunakan Go 1.26.3. govulncheck melaporkan
 temuan pada toolchain tersebut dan dependency seperti pgx. Workflow memakai
 patch Go terbaru yang tersedia di seri 1.26. Tinjau hasil pemindaian sebelum
 menjadikan job ini syarat merge.
+
+
+Pada GitHub Rulesets untuk `main`, aktifkan Require a pull request before
+merging dan Require status checks to pass. Pilih check `CI required` dari GitHub
+Actions setelah workflow dijalankan. Check ini gagal jika salah satu job gagal,
+dilewati, atau dibatalkan. Aktifkan juga Require branches to be up to date before
+merging agar commit terbaru diuji terhadap main.
