@@ -15,3 +15,8 @@ serta Vitest. Workflow ini membangun image untuk Compose dan K3s di runner.
 Untuk menjalankan bagian utama secara lokal, gunakan `go test ./...` dari
 backend, lalu `npm ci`, `npm run lint`, `npm test`, dan `npm run build` dari
 frontend. Jalankan `sh scripts/test-security.sh` dari root dengan Docker aktif.
+
+Baseline verifikasi lokal menggunakan Go 1.26.3. govulncheck melaporkan
+temuan pada toolchain tersebut dan dependency seperti pgx. Workflow memakai
+patch Go terbaru yang tersedia di seri 1.26. Tinjau hasil pemindaian sebelum
+menjadikan job ini syarat merge.
