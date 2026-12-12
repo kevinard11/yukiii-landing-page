@@ -137,6 +137,8 @@ func (c AuthCookieConfig) ForRequest(r *http.Request) AuthCookieConfig {
 
 // Set writes the JWT as a host-only HttpOnly cookie; Secure is configured for the public deployment edge.
 func (c AuthCookieConfig) Set(w http.ResponseWriter, token string) {
+	// Production menolak Secure=false. Cookie tanpa Secure hanya diperlukan untuk HTTP development.
+	// nosemgrep: go.lang.security.audit.net.cookie-missing-secure.cookie-missing-secure
 	http.SetCookie(w, &http.Cookie{
 		Name:     c.Name,
 		Value:    token,
@@ -151,6 +153,8 @@ func (c AuthCookieConfig) Set(w http.ResponseWriter, token string) {
 
 // Clear expires the browser session cookie using the same host-only path and security settings.
 func (c AuthCookieConfig) Clear(w http.ResponseWriter) {
+	// Production menolak Secure=false. Cookie tanpa Secure hanya diperlukan untuk HTTP development.
+	// nosemgrep: go.lang.security.audit.net.cookie-missing-secure.cookie-missing-secure
 	http.SetCookie(w, &http.Cookie{
 		Name:     c.Name,
 		Value:    "",
