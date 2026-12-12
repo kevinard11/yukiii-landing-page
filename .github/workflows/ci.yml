@@ -82,7 +82,7 @@ jobs:
       - name: Semgrep Community Edition
         if: ${{ !cancelled() }}
         run: |
-          docker run --rm -v "$PWD:/src:ro" -w /src semgrep/semgrep:1.125.0 semgrep scan --config p/default --error --exclude node_modules backend frontend/src
+          docker run --rm -v "$PWD:/src:ro" -w /src semgrep/semgrep:1.125.0 semgrep scan --metrics=off --config p/default --error --exclude node_modules backend frontend/src
       - name: Trivy dependencies
         if: ${{ !cancelled() }}
         uses: aquasecurity/trivy-action@0.35.0
