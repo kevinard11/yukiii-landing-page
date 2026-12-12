@@ -3,7 +3,7 @@ import { can } from "../stores/permissions.js";
 // onMounted memuat album user dan detail foto saat halaman Album dibuka.
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { authSession, clearAuthSession } from "../stores/authSession.js";
+import { clearAuthSession } from "../stores/authSession.js";
 import { createAlbum, deleteAlbum, deleteAlbumPhoto, getAlbum, getAlbumPhoto, listAlbums, updateAlbum, uploadAlbumPhoto } from "../services/albumService.js";
 
 const router = useRouter();

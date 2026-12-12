@@ -1,0 +1,119 @@
+name: KevInside CI
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  GOWORK: 'off'
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.11.4
+          working-directory: backend
+      - working-directory: backend
+        run: |
+          go test ./... -coverprofile=coverage.out
+          go tool cover -func=coverage.out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-coverage
+          path: backend/coverage.out
+      - working-directory: backend
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitest-coverage
+          path: frontend/coverage/
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix frontend
+      - name: PostgreSQL migrations, queries and API
+        run: sh scripts/test-security.sh
+
+  source-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --redact --log-opts=-1
+      - name: Semgrep Community Edition
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src semgrep/semgrep:1.125.0 semgrep scan --config p/default --error --exclude node_modules backend frontend/src
+      - name: Trivy dependencies
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          skip-dirs: frontend/node_modules
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+
+  containers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [backend, frontend]
+        target: [k3s, development]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hadolint
+        if: matrix.target == 'k3s'
+        run: docker run --rm -i hadolint/hadolint:v2.14.0 < ${{ matrix.app }}/Dockerfile
+      - name: Build Docker image
+        if: ${{ !cancelled() }}
+        run: docker build --target ${{ matrix.target }} -t kevinside/${{ matrix.app }}:${{ matrix.target }} ${{ matrix.app }}
+      - name: Trivy image
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@0.35.0
+        with:
+          image-ref: kevinside/${{ matrix.app }}:${{ matrix.target }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'

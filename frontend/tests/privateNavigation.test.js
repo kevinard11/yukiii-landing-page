@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, test, vi } from "vitest";
+afterEach(() => vi.restoreAllMocks());
 import { can, canOpen, clearPermissions, loadPermissions } from "../src/stores/permissions.js";
 import { mayOpenRoute, navigationFor, workspaceHome } from "../src/router/privateNavigation.js";
 
-test("izin sesi menentukan sidebar, tujuan awal, akses URL langsung, dan tombol aksi", async (t) => {
+test("izin sesi menentukan sidebar, tujuan awal, akses URL langsung, dan tombol aksi", async () => {
   const permission = (feature, action = "read") => ({ feature, action });
   let response = [permission("todos"), permission("healthcheck_nginx")];
-  t.mock.method(globalThis, "fetch", async (path) => {
+  vi.spyOn(globalThis, "fetch").mockImplementation( async (path) => {
     assert.equal(path, "/api/rbac/me");
     return new Response(JSON.stringify(response), { status: 200 });
   });

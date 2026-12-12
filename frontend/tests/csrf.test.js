@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, test, vi } from "vitest";
+afterEach(() => vi.restoreAllMocks());
 import { clearCSRFToken, requestFormData, requestJson } from "../src/services/apiClient.js";
 
-test("cookie dipulihkan dengan CSRF, termasuk untuk multipart dan pencabutan sesi", async (t) => {
+test("cookie dipulihkan dengan CSRF, termasuk untuk multipart dan pencabutan sesi", async () => {
   const sent = [];
-  t.mock.method(globalThis, "fetch", async (path, options) => {
+  vi.spyOn(globalThis, "fetch").mockImplementation( async (path, options) => {
     sent.push({ path, options });
     if (path === "/session") {
       return Response.json({ user: { user_id: 1 }, csrf_token: "csrf-from-session" });

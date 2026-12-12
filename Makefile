@@ -350,5 +350,5 @@ up-vm:
 .PHONY: test-security
 test-security:
 	cd backend && GOWORK=off go test ./...
-	cd frontend && node --test tests/*.test.js
+	cd frontend && npm test
 	sh scripts/test-security.sh

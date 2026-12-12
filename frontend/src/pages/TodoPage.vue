@@ -5,7 +5,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import TodoDetailDialog from "../components/TodoDetailDialog.vue";
 import { pageDetailLocation, todoDetailLocation, workspaceItemID } from "../utils/workspaceLinks.js";
 import { useRoute, useRouter } from "vue-router";
-import { authSession, clearAuthSession } from "../stores/authSession.js";
+import { clearAuthSession } from "../stores/authSession.js";
 import { createTodo, deleteTodo, listTodos, updateTodo } from "../services/todoService.js";
 import { listPages } from "../services/pageService.js";
 import { isTodoVisibleOnBoard } from "../utils/todoVisibility.js";

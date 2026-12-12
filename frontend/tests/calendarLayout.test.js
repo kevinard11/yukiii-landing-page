@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { calendarAgendaItems, layoutTimedCalendarItems } from "../src/utils/calendarLayout.js";
 
 const at = hour => Date.UTC(2026, 11, 8, hour);
