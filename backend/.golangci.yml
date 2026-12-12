@@ -5,3 +5,9 @@ linters:
     - govet
     - ineffassign
     - staticcheck
+  exclusions:
+    rules:
+      # Pesan TOTP ditampilkan utuh pada UI, termasuk tanda bacanya.
+      - path: internal/business/totp_service\.go$
+        linters: [staticcheck]
+        text: 'ST1005: error strings should not end with punctuation'

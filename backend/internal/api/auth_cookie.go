@@ -47,7 +47,7 @@ func AuthCookieConfigFromEnv(appEnv string) (AuthCookieConfig, error) {
 		return AuthCookieConfig{}, errors.New("AUTH_COOKIE_SECURE harus true saat APP_ENV=production; TLS dapat dihentikan di reverse proxy")
 	}
 
-	sameSite := http.SameSiteLaxMode
+	var sameSite http.SameSite
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("AUTH_COOKIE_SAME_SITE"))) {
 	case "", "lax":
 		sameSite = http.SameSiteLaxMode
