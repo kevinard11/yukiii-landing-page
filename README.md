@@ -16,6 +16,12 @@ Kubernetes memakai PostgreSQL dan volume sendiri, terpisah dari database Docker 
 
 Dev dan Compose menggunakan origin `http://localhost:5173` atau `http://127.0.0.1:5173`; K3s lokal menggunakan port `5174`. Masing-masing memakai nama cookie default terpisah: `kevinside_dev_session`, `kevinside_docker_session`, dan `kevinside_k3s_session`. Browser tidak membedakan cookie berdasarkan port; pemisahan nama mencegah sesi saling menimpa. Setelah pembaruan, login kembali pada setiap mode. Dev dan Compose sama-sama menggunakan port host 5173/8080, sehingga perlu dijalankan bergantian kecuali port dan origin dikonfigurasi ulang.
 
+Untuk fitur yang membutuhkan MinIO dan Wazuh lokal, jalankan `make up` di masing-masing repo
+`yukiii-minio` dan `yukiii-wazuh`, lalu pilih `make dev` atau `make up` di KevInside.
+Backend membaca CA gateway dari `EDGE_TLS_CA_FILE` untuk koneksi HTTPS ke MinIO dan probe Wazuh.
+Target dev dan Compose memasangnya otomatis. Agar browser dapat membuka URL gambar MinIO,
+CA lokal juga perlu dipercaya oleh browser atau sistem operasi.
+
 Untuk K3s, `AUTH_ALLOWED_ORIGINS`, `AUTH_COOKIE_NAME`, dan `PASSWORD_RESET_URL` tersedia pada `kubernetes/overlays/local/config.env`; jalankan ulang deployment agar perubahan environment masuk ke Pod. Untuk dev/Compose, `.env` dapat mengatur `AUTH_ALLOWED_ORIGINS` dan `AUTH_COOKIE_NAME`. Nilai `AUTH_COOKIE_NAME` yang diisi eksplisit akan mengganti nama cookie default pada kedua mode tersebut. Jangan gunakan daftar origin lokal ini sebagai konfigurasi production.
 
 IP audit ditentukan dari koneksi langsung kecuali proxy yang menghubungi backend tercantum dalam `TRUSTED_PROXIES`. Vite lokal saat ini meneruskan request ke backend, sehingga backend dapat melihat IP Vite/Pod, bukan IP pengguna asli. Di VPS, atur NGINX agar membersihkan atau membentuk header `X-Forwarded-For` secara tepercaya, teruskan rantai proxy yang benar, dan konfigurasikan `TRUSTED_PROXIES` hanya untuk proxy yang benar-benar dikendalikan. Pastikan juga jaringan mencegah akses langsung ke backend yang bisa melewati proxy. IP publik asli hanya dapat dicatat jika seluruh hop meneruskan alamat asli dengan benar; NAT, CDN, atau gateway dapat mengubah alamat yang terlihat. Jangan percaya seluruh jaringan Pod tanpa isolasi karena Pod lain dapat memalsukan header.

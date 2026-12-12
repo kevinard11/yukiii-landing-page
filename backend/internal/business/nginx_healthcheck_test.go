@@ -49,3 +49,23 @@ func TestNginxHealthCheckVerifiesListenerWithoutUpstream(t *testing.T) {
 		t.Fatal("listener yang sudah berhenti masih dilaporkan tersedia")
 	}
 }
+
+func TestHTTPSHealthCheckWithPrivateGatewayCA(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/login", http.StatusFound)
+	}))
+	defer server.Close()
+	caFile := filepath.Join(t.TempDir(), "ca.crt")
+	certificate := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	if err := os.WriteFile(caFile, certificate, 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), serviceHealthTimeout)
+	defer cancel()
+	if err := HTTPSHealthCheck(server.URL, "")(ctx); err == nil {
+		t.Fatal("gateway dengan CA yang tidak dipercaya seharusnya ditolak")
+	}
+	if err := HTTPSHealthCheck(server.URL, caFile)(ctx); err != nil {
+		t.Fatal(err)
+	}
+}

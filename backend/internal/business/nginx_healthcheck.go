@@ -3,12 +3,12 @@ package business
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"fmt"
 	"net"
 	"net/url"
-	"os"
 	"strings"
+
+	"example.com/starter/backend/internal/config"
 )
 
 // NginxHealthCheck memeriksa listener HTTPS gateway tanpa memanggil aplikasi di belakangnya.
@@ -28,25 +28,14 @@ func NginxHealthCheck(endpoint, dialAddress, caFile string) HealthCheckFunc {
 			address = net.JoinHostPort(target.Hostname(), port)
 		}
 
-		config := &tls.Config{ServerName: target.Hostname(), MinVersion: tls.VersionTLS12}
-		if caFile != "" {
-			// Gunakan CA lokal hanya untuk koneksi ini. Selalu verifikasi rantai dan nama sertifikat.
-			pem, err := os.ReadFile(caFile)
-			if err != nil {
-				return fmt.Errorf("baca CA gateway: %w", err)
-			}
-			roots, err := x509.SystemCertPool()
-			if err != nil {
-				return fmt.Errorf("baca CA sistem: %w", err)
-			}
-			if !roots.AppendCertsFromPEM(pem) {
-				return fmt.Errorf("file CA gateway tidak berisi sertifikat PEM")
-			}
-			config.RootCAs = roots
+		roots, err := config.EdgeTLSRoots(caFile)
+		if err != nil {
+			return err
 		}
+		tlsConfig := &tls.Config{ServerName: target.Hostname(), MinVersion: tls.VersionTLS12, RootCAs: roots}
 
 		// Handshake tetap berhasil saat upstream mengembalikan 502, asalkan gateway sendiri sehat.
-		connection, err := (&tls.Dialer{Config: config}).DialContext(ctx, "tcp", address)
+		connection, err := (&tls.Dialer{Config: tlsConfig}).DialContext(ctx, "tcp", address)
 		if err != nil {
 			return fmt.Errorf("verifikasi TLS gateway %s: %w", target.Hostname(), err)
 		}

@@ -310,7 +310,7 @@ func main() {
 // wazuhHealthCheck memilih probe HTTPS ketika Nginx digunakan.
 func wazuhHealthCheck() business.HealthCheckFunc {
 	if endpoint := strings.TrimSpace(os.Getenv("WAZUH_HEALTHCHECK_URL")); endpoint != "" {
-		return business.HTTPSHealthCheck(endpoint)
+		return business.HTTPSHealthCheck(endpoint, strings.TrimSpace(os.Getenv("EDGE_TLS_CA_FILE")))
 	}
 	address := strings.TrimSpace(os.Getenv("WAZUH_HEALTHCHECK_ADDRESS"))
 	if address == "" {

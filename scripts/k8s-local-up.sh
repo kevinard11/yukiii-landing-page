@@ -58,15 +58,15 @@ fi
 # Buat overlay runtime tanpa menyimpan perubahan IP dan CA ke source code.
 if [ "${EDGE_VM:-0}" = 1 ]; then
   terraform_dir=${TERRAFORM_DIR:-../yukiii-terraform}
-  nginx_dir=${NGINX_DIR:-../yukiii-nginx}
-  sh "$nginx_dir/scripts/certificates.sh"
+  traefik_dir=${TRAEFIK_DIR:-../yukiii-traefic}
+  sh "$traefik_dir/scripts/certificates.sh"
   make -C "$terraform_dir" edge-start
   edge_ip=$(sh "$terraform_dir/scripts/vm-ip.sh" "${EDGE_VM_NAME:-yukiii-nginx}")
   wazuh_ip=$(sh "$terraform_dir/scripts/vm-ip.sh" "${WAZUH_VM_NAME:-yukiii-wazuh}")
   edge_overlay=$(mktemp -d kubernetes/overlays/.edge.XXXXXX)
-  origins=$(python3 "$nginx_dir/scripts/profiles.py" origins k3s)
-  vite_hosts=$(python3 "$nginx_dir/scripts/profiles.py" vite-hosts k3s)
-  python3 scripts/k8s-edge-overlay.py "$edge_overlay" "$nginx_dir/runtime/pki/ca.crt" "$nginx_dir/runtime/audit-proxy.token" "$edge_ip" "$wazuh_ip" "$origins" "$vite_hosts"
+  origins=$(python3 "$traefik_dir/scripts/profiles.py" origins k3s)
+  vite_hosts=$(python3 "$traefik_dir/scripts/profiles.py" vite-hosts k3s)
+  python3 scripts/k8s-edge-overlay.py "$edge_overlay" "$traefik_dir/runtime/pki/ca.crt" "$traefik_dir/runtime/audit-proxy.token" "$edge_ip" "$wazuh_ip" "$origins" "$vite_hosts"
   overlay=$edge_overlay
 fi
 
@@ -88,8 +88,8 @@ kubectl --context "$context" -n kevinside rollout status deployment/backend --ti
 kubectl --context "$context" -n kevinside rollout status deployment/frontend --timeout=240s
 kubectl --context "$context" -n kevinside get pods,svc,pvc
 if [ "${EDGE_VM:-0}" = 1 ]; then
-  NGINX_DIR=$(cd "$nginx_dir" && pwd)
-  export NGINX_DIR
+  TRAEFIK_DIR=$(cd "$traefik_dir" && pwd)
+  export TRAEFIK_DIR
   make -C "$terraform_dir" edge-configure VM_NAME="$vm_name" WORKER_NAME="${K8S_WORKER_NAME:-kevinside-k3s-worker}"
 fi
 printf '\nAkses frontend: KUBECONFIG="%s" make k8s-forward KUBE_CONTEXT="%s"\n' "$config_path" "$context"

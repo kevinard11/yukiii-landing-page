@@ -29,7 +29,7 @@ def main():
         # Hubungi IP gateway dari Pod sambil memverifikasi nama DNS pada sertifikat.
         "NGINX_HEALTHCHECK_DIAL_ADDRESS": f"{edge_ip}:443",
         "NGINX_HEALTHCHECK_CA_FILE": "/edge-ca/ca.crt",
-        "SSL_CERT_DIR": "/edge-ca",
+        "EDGE_TLS_CA_FILE": "/edge-ca/ca.crt",
         "AUDIT_PROXY_TOKEN_FILE": "/edge-audit/token",
     }
     patch = {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	edgeconfig "example.com/starter/backend/internal/config"
 	"example.com/starter/backend/internal/storage"
 	miniosdk "github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
@@ -52,11 +53,25 @@ func New(config Config) (*Client, error) {
 
 // newSDKClient membuat client MinIO dengan credential dan skema TLS yang sama.
 func newSDKClient(endpoint string, config Config) (*miniosdk.Client, error) {
-	return miniosdk.New(endpoint, &miniosdk.Options{
+	options := &miniosdk.Options{
 		Creds:  credentials.NewStaticV4(config.AccessKey, config.SecretKey, ""),
 		Secure: config.UseSSL,
 		Region: config.Region,
-	})
+	}
+	if config.UseSSL && config.CAFile != "" {
+		roots, err := edgeconfig.EdgeTLSRoots(config.CAFile)
+		if err != nil {
+			return nil, err
+		}
+		transport, err := miniosdk.DefaultTransport(true)
+		if err != nil {
+			return nil, err
+		}
+		// Pertahankan pengaturan transport SDK dan verifikasi nama pada sertifikat.
+		transport.TLSClientConfig.RootCAs = roots
+		options.Transport = transport
+	}
+	return miniosdk.New(endpoint, options)
 }
 
 // Bucket mengembalikan nama bucket konfigurasi.

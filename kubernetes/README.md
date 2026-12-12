@@ -12,7 +12,7 @@ Konfigurasi ini untuk belajar pada satu VM Linux dengan K3s. PostgreSQL memiliki
 
 ## Image frontend dan backend
 
-Bangun image di Mac dengan `make k8s-images`. K3s menggunakan containerd di VM, sehingga image Docker Desktop tidak otomatis tersedia di VM. Contoh alur untuk VM Multipass bernama `kevinside-k3s`:
+Bangun image di Mac dengan `make k8s-images`. Target ini mengompilasi binary backend saat build image. Pod menjalankan binary langsung, dan startup probe memberi waktu hingga sekitar dua menit untuk membuka port 8080. K3s menggunakan containerd di VM, sehingga image Docker Desktop tidak otomatis tersedia di VM. Contoh alur untuk VM Multipass bernama `kevinside-k3s`:
 
 ```sh
 docker save kevinside-backend:local kevinside-frontend:local -o /tmp/kevinside-images.tar

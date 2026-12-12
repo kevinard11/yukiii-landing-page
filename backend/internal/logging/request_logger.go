@@ -146,6 +146,11 @@ func (l *RequestLogger) clientIP(request *http.Request) string {
 	// Dalam mode gateway, header IP hanya dipercaya jika Nginx menyertakan token privat.
 	tokens := request.Header.Values("X-Kevinside-Gateway-Token")
 	addresses := request.Header.Values("X-Kevinside-Client-IP")
+	// Traefik menghapus header IP khusus dan membentuk X-Real-IP dari koneksi.
+	// Header ini tetap membutuhkan token privat dan hanya boleh berisi satu IP.
+	if len(addresses) == 0 {
+		addresses = request.Header.Values("X-Real-IP")
+	}
 	if len(tokens) == 1 && len(addresses) == 1 &&
 		subtle.ConstantTimeCompare([]byte(tokens[0]), []byte(l.gatewayToken)) == 1 {
 		if address, err := netip.ParseAddr(addresses[0]); err == nil {

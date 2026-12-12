@@ -25,6 +25,8 @@ spec:
       labels:
         app: backend
     spec:
+      # Gunakan DNS Service. Variabel otomatis seperti BACKEND_PORT dapat bertabrakan dengan konfigurasi Go.
+      enableServiceLinks: false
       containers:
         - name: backend
           # Image ini dibangun lokal dan diimpor ke runtime K3s.
@@ -39,6 +41,9 @@ spec:
             - secretRef:
                 name: kevinside-secrets
           env:
+            # Port listener aplikasi tetap sama dengan port Service dan probe.
+            - name: BACKEND_PORT
+              value: "8080"
             - name: FRONTEND_HEALTHCHECK_URL
               value: http://frontend:5173/
             - name: DB_PASSWORD
@@ -48,6 +53,12 @@ spec:
                   key: POSTGRES_PASSWORD
           # Probe TCP memeriksa port backend tanpa memanggil API yang memerlukan token.
           # Probe ini memeriksa koneksi, bukan kesehatan seluruh dependency aplikasi.
+          # Kubernetes menunggu startup selesai sebelum menjalankan liveness dan readiness.
+          startupProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 24
           readinessProbe:
             tcpSocket:
               port: 8080

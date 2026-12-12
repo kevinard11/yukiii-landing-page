@@ -1,4 +1,4 @@
-# Mode make up: backend keluar melalui alias HTTPS Nginx.
+# Mode make up: backend keluar melalui alias HTTPS Traefik.
 services:
   backend:
     ports: !override
@@ -19,7 +19,7 @@ services:
       NGINX_HEALTHCHECK_DIAL_ADDRESS: ${NGINX_HEALTHCHECK_DIAL_ADDRESS:-yukiii-minio.com:443}
       NGINX_HEALTHCHECK_CA_FILE: /edge-ca/ca.crt
       WAZUH_HEALTHCHECK_URL: https://yukiii-wazuh.com/
-      SSL_CERT_DIR: /edge-ca
+      EDGE_TLS_CA_FILE: /edge-ca/ca.crt
       AUDIT_PROXY_TOKEN_FILE: /edge-audit/token
     # Go dapat memerlukan waktu untuk compile pada startup pertama.
     healthcheck:
@@ -29,8 +29,8 @@ services:
       start_period: 120s
       retries: 10
     volumes:
-      - ${EDGE_AUDIT_TOKEN_FILE:?Tentukan token audit Nginx}:/edge-audit/token:ro
-      - ${EDGE_CA_FILE:?Tentukan sertifikat CA Nginx}:/edge-ca/ca.crt:ro
+      - ${EDGE_AUDIT_TOKEN_FILE:?Tentukan token audit gateway}:/edge-audit/token:ro
+      - ${EDGE_CA_FILE:?Tentukan sertifikat CA gateway}:/edge-ca/ca.crt:ro
   frontend:
     environment:
       EDGE_VITE_HOSTS: ${EDGE_VITE_HOSTS:-yukiii-kevinside.com}

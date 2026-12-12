@@ -2,6 +2,18 @@
 
 Pedoman ini berlaku di seluruh repo KevInside. Gunakan sebagai titik awal untuk perubahan aplikasi, database, dan infrastruktur terkait. Kontrak API, konfigurasi aktif, dan target Make harus diperiksa pada branch yang sedang dikerjakan. Beberapa target infrastruktur berkembang di branch terpisah pada repo layanan. Pastikan target tersedia sebelum menjalankannya.
 
+## Gateway Traefik
+
+Target `dev`, `up`, dan `k8s-two-nodes` menggunakan repo `yukiii-traefic`
+melalui `TRAEFIK_DIR`. Referensi Nginx pada panduan lama menjelaskan topologi
+sebelumnya dan berlaku sebagai referensi rollback. Nama VM gateway
+`yukiii-nginx` dan variabel API healthcheck `NGINX_HEALTHCHECK_*` masih dipakai
+untuk kompatibilitas. Untuk shutdown proxy lab gunakan `make edge-proxy-stop`
+dari `yukiii-terraform`. Untuk startup lab, jalankan `make lab-vm-start` lalu
+`make lab-services-up` di Terraform, kemudian `make k8s-two-nodes` di KevInside.
+`make dev-stop` menghapus container PostgreSQL, pgAdmin dan Traefik DEV serta
+mempertahankan volume. Lihat README di `yukiii-traefic` untuk CA dan dashboard.
+
 ## Cara bekerja
 
 - Pahami tujuan, periksa perubahan lokal, dan ikuti pola yang sudah dipakai. Gunakan branch baru bila diminta. Pertahankan perubahan pengguna yang sudah ada dan pisahkan tugas yang berbeda saat melakukan commit. Push dan merge mengikuti permintaan pengguna.

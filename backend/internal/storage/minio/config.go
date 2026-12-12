@@ -16,6 +16,7 @@ type Config struct {
 	SecretKey      string
 	Bucket         string
 	UseSSL         bool
+	CAFile         string
 }
 
 // ConfigFromEnv returns enabled=false when MINIO_ENDPOINT is empty. This keeps
@@ -27,6 +28,7 @@ func ConfigFromEnv() (config Config, enabled bool, err error) {
 	}
 	// Endpoint dipakai backend untuk operasi storage; PublicEndpoint dipakai
 	// hanya untuk URL bertanda tangan yang akan dibuka langsung oleh browser.
+	config.CAFile = strings.TrimSpace(os.Getenv("EDGE_TLS_CA_FILE"))
 	config.PublicEndpoint = strings.TrimSpace(os.Getenv("MINIO_PUBLIC_ENDPOINT"))
 	config.Region = strings.TrimSpace(os.Getenv("MINIO_REGION"))
 	if config.Region == "" {

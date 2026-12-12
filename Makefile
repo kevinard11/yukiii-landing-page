@@ -1,11 +1,12 @@
 .PHONY: up down stop build rebuild logs ps restart clean wazuh-network dev dev-backend dev-frontend dev-postgres dev-postgres-start dev-postgres-ensure dev-postgres-stop dev-postgres-reload dev-postgres-logs dev-pgadmin dev-pgadmin-stop dev-pgadmin-logs dev-stop dev-logs dev-app-logs backend-start backend-stop backend-reload backend-logs frontend-start frontend-stop frontend-logs api-docs git-status git-push git-commit-push
 
 APP_ENV ?= development
-NGINX_DIR ?= ../yukiii-nginx
+UPDATE_HOSTS ?= 1
+TRAEFIK_DIR ?= ../yukiii-traefic
 TERRAFORM_DIR ?= ../yukiii-terraform
-export EDGE_AUDIT_TOKEN_FILE := $(abspath $(NGINX_DIR)/runtime/audit-proxy.token)
-export EDGE_CA_FILE := $(abspath $(NGINX_DIR)/runtime/pki/ca.crt)
-# Semua target utama memakai gateway Nginx secara otomatis.
+export EDGE_AUDIT_TOKEN_FILE := $(abspath $(TRAEFIK_DIR)/runtime/audit-proxy.token)
+export EDGE_CA_FILE := $(abspath $(TRAEFIK_DIR)/runtime/pki/ca.crt)
+# Semua target utama memakai gateway Traefik secara otomatis.
 APP_COMPOSE = docker compose $(COMPOSE_ENV_ARGS) -f docker-compose.yml -f docker-compose.edge.yml
 
 COMPOSE_ENV_FILE ?= .env
@@ -17,15 +18,15 @@ LOG_NETWORK_SUBNET := $(if $(strip $(LOG_NETWORK_SUBNET)),$(LOG_NETWORK_SUBNET),
 
 # Docker commands return to the prompt; use logs to follow output.
 up: wazuh-network
-	$(MAKE) -C "$(NGINX_DIR)" local-up APP_MODE=compose
+	$(MAKE) -C "$(TRAEFIK_DIR)" local-up APP_MODE=compose
 	docker compose $(COMPOSE_ENV_ARGS) up --build -d --force-recreate postgres
 	$(MAKE) dev-postgres-ensure COMPOSE_ENV_FILE="$(COMPOSE_ENV_FILE)"
 	@set -e; \
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(docker compose $(COMPOSE_ENV_ARGS) config --environment | sed -n 's/^TOTP_ENCRYPTION_KEY=//p'); fi; \
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(sh scripts/totp-local-key.sh .totp.key); fi; \
 	export TOTP_ENCRYPTION_KEY; \
-	export EDGE_AUTH_ORIGINS=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" origins compose); \
-	export EDGE_VITE_HOSTS=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" vite-hosts compose); \
+	export EDGE_AUTH_ORIGINS=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" origins compose); \
+	export EDGE_VITE_HOSTS=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" vite-hosts compose); \
 	if [ "$(APP_ENV)" = "production" ]; then \
 		$(APP_COMPOSE) up --build -d backend frontend; \
 	else \
@@ -80,7 +81,7 @@ WAZUH_LOCAL_HEALTHCHECK_ADDRESS ?= 127.0.0.1:55000
 
 # Menjalankan service development lokal tanpa container aplikasi.
 dev:
-	$(MAKE) -C "$(NGINX_DIR)" local-up APP_MODE=dev
+	$(MAKE) -C "$(TRAEFIK_DIR)" local-up APP_MODE=dev
 	$(MAKE) dev-postgres-start
 	$(MAKE) dev-pgadmin
 	$(MAKE) backend-start
@@ -142,8 +143,8 @@ dev-stop:
 	@status=0; \
 	$(MAKE) frontend-stop || status=1; \
 	$(MAKE) backend-stop || status=1; \
-	$(MAKE) dev-pgadmin-stop || status=1; \
-	docker compose stop || status=1; \
+	docker compose $(COMPOSE_ENV_ARGS) --profile dev rm --stop --force pgadmin postgres || status=1; \
+	$(MAKE) -C "$(TRAEFIK_DIR)" down || status=1; \
 	exit $$status
 
 # Mengikuti log aplikasi lokal dan PostgreSQL secara bersamaan.
@@ -160,11 +161,12 @@ backend-start:
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(sh scripts/totp-local-key.sh .totp.key) || exit 1; fi; \
 	export TOTP_ENCRYPTION_KEY TOTP_ISSUER="$${TOTP_ISSUER:-KevInside Local}"; \
 	export MINIO_ENDPOINT=yukiii-minio.com:443 MINIO_PUBLIC_ENDPOINT=yukiii-minio.com:443 MINIO_USE_SSL=true; \
-	origins=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" origins dev) || exit 1; \
+	origins=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" origins dev) || exit 1; \
 	sh scripts/reload-dev-on-domain-change.sh backend "$$origins" || exit 1; \
 	export AUTH_COOKIE_SECURE=true AUTH_ALLOWED_ORIGINS="$$origins" PASSWORD_RESET_URL=https://yukiii-kevinside.com/reset-password; \
 	export AUTH_LOCAL_HTTP_ORIGINS=http://localhost:5173,http://127.0.0.1:5173; \
 	export NGINX_HEALTHCHECK_DIAL_ADDRESS="$${NGINX_HEALTHCHECK_DIAL_ADDRESS:-127.0.0.1:443}" NGINX_HEALTHCHECK_CA_FILE="$${NGINX_HEALTHCHECK_CA_FILE:-$(EDGE_CA_FILE)}"; \
+	export EDGE_TLS_CA_FILE="$${EDGE_TLS_CA_FILE:-$(EDGE_CA_FILE)}"; \
 	export WAZUH_HEALTHCHECK_URL=https://yukiii-wazuh.com/ WAZUH_SYSLOG_ADDRESS=127.0.0.1:514 WAZUH_SYSLOG_ENABLED=true; \
 	if [ -s "$(EDGE_AUDIT_TOKEN_FILE)" ]; then export AUDIT_PROXY_TOKEN_FILE="$(EDGE_AUDIT_TOKEN_FILE)"; fi; \
 	if [ -f backend/tmp/backend.pid ] && kill -0 "$$(cat backend/tmp/backend.pid)" 2>/dev/null; then echo "Backend sudah berjalan (PID $$(cat backend/tmp/backend.pid))."; else cd backend && mkdir -p tmp && GOWORK=off go build -o tmp/backend-server . && (nohup env JWT_SECRET="$(JWT_SECRET)" APP_ENV="$(APP_ENV)" AUTH_COOKIE_NAME="$${AUTH_COOKIE_NAME:-kevinside_dev_session}" AUTH_COOKIE_SECURE="$${AUTH_COOKIE_SECURE:-}" AUTH_COOKIE_SAME_SITE="$${AUTH_COOKIE_SAME_SITE:-lax}" AUTH_ALLOWED_ORIGINS="$${AUTH_ALLOWED_ORIGINS:-}" SWAGGER_ENABLED="$(SWAGGER_ENABLED)" WAZUH_SYSLOG_ENABLED="$${WAZUH_SYSLOG_ENABLED:-false}" WAZUH_HEALTHCHECK_ADDRESS="$${WAZUH_LOCAL_HEALTHCHECK_ADDRESS:-$(WAZUH_LOCAL_HEALTHCHECK_ADDRESS)}" ./tmp/backend-server >tmp/backend.log 2>&1 </dev/null & pid=$$!; echo "$$pid" >tmp/backend.pid && printf '%s:%s\n' "$$pid" "$$origins" >tmp/edge-domains) && echo "Backend berjalan di background. Log: backend/tmp/backend.log"; fi
@@ -184,7 +186,7 @@ backend-logs:
 
 # Memasang dependency bila perlu lalu menjalankan frontend di background.
 frontend-start:
-	@hosts=$$(python3 "$(NGINX_DIR)/scripts/profiles.py" vite-hosts dev) || exit 1; \
+	@hosts=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" vite-hosts dev) || exit 1; \
 	sh scripts/reload-dev-on-domain-change.sh frontend "$$hosts" || exit 1; \
 	if [ -f frontend/tmp/frontend.pid ] && kill -0 "$$(cat frontend/tmp/frontend.pid)" 2>/dev/null; then echo "Frontend sudah berjalan (PID $$(cat frontend/tmp/frontend.pid))."; else cd frontend && if [ ! -x node_modules/.bin/vite ]; then npm install; fi && mkdir -p tmp && (nohup env EDGE_VITE_HOSTS="$$hosts" ./node_modules/.bin/vite --host 0.0.0.0 --strictPort >tmp/frontend.log 2>&1 </dev/null & pid=$$!; echo "$$pid" >tmp/frontend.pid && printf '%s:%s\n' "$$pid" "$$hosts" >tmp/edge-domains) && echo "Frontend berjalan di background. Log: frontend/tmp/frontend.log"; fi
 
@@ -230,7 +232,7 @@ k8s-check:
 
 # Image dibangun di Docker saat ini; impor ke containerd K3s dilakukan terpisah.
 k8s-images:
-	docker build -t kevinside-backend:local ./backend
+	docker build --target k3s -t kevinside-backend:local ./backend
 	docker build --target k3s -t kevinside-frontend:local ./frontend
 
 # Database dan migrasi disiapkan sebelum aplikasi. Secret dibuat melalui README.
@@ -322,8 +324,8 @@ k8s-two-node-hosts:
 	vm="$${EDGE_VM_NAME:-yukiii-nginx}"; \
 	multipass start "$$vm"; \
 	ip=$$(sh "$(TERRAFORM_DIR)/scripts/vm-ip.sh" "$$vm"); \
-	hosts_script="$(NGINX_DIR)/scripts/hosts.sh"; \
-	if ! sh "$$hosts_script" --check "$$ip" k3s; then \
+	hosts_script="$(TRAEFIK_DIR)/scripts/hosts.sh"; \
+	if [ "$(UPDATE_HOSTS)" = 1 ] && ! sh "$$hosts_script" --check "$$ip" k3s; then \
 		echo "Arahkan domain ke VM proxy $$ip. Masukkan password admin Mac jika diminta."; \
 		sudo sh "$$hosts_script" "$$ip" k3s; \
 	fi
