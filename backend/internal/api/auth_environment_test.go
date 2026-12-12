@@ -85,6 +85,12 @@ func TestDevelopmentLoopbackSessionWithHTTPSGateway(t *testing.T) {
 			if cookie.Name != tc.cookieName || cookie.Secure != tc.secure || !cookie.HttpOnly || cookie.Domain != "" {
 				t.Fatalf("atribut cookie tidak sesuai untuk %s", tc.origin)
 			}
+			logoutResponse := httptest.NewRecorder()
+			config.ForRequest(login).Clear(logoutResponse)
+			expired := logoutResponse.Result().Cookies()
+			if len(expired) != 1 || expired[0].Name != tc.cookieName || expired[0].Secure != tc.secure || expired[0].MaxAge >= 0 {
+				t.Fatalf("atribut penghapusan cookie tidak sesuai untuk %s", tc.origin)
+			}
 			if tc.env == "production" {
 				if containsOrigin(config.AllowedOrigins, tc.origin) {
 					t.Fatal("origin HTTP lokal diizinkan di production")

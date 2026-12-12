@@ -17,13 +17,23 @@
   // Memperbarui nilai bertingkat pada object body berdasarkan nama field.
   function setPath(target, path, value) {
     const parts = path.split(".");
+    const writeField = (object, key, field) =>
+      Object.defineProperty(object, key, {
+        value: field,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+
     let current = target;
     for (const part of parts.slice(0, -1)) {
-      if (!current[part] || typeof current[part] !== "object")
-        current[part] = {};
-      current = current[part];
+      // Field JSON hanya boleh menelusuri properti milik object itu sendiri.
+      const existing = Object.getOwnPropertyDescriptor(current, part)?.value;
+      const child = existing && typeof existing === "object" ? existing : {};
+      writeField(current, part, child);
+      current = child;
     }
-    current[parts[parts.length - 1]] = value;
+    writeField(current, parts[parts.length - 1], value);
   }
 
   // Mengubah object body bertingkat menjadi daftar field untuk mode form.

@@ -27,6 +27,11 @@ spec:
     spec:
       # Gunakan DNS Service. Variabel otomatis seperti BACKEND_PORT dapat bertabrakan dengan konfigurasi Go.
       enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
       containers:
         - name: backend
           # Image ini dibangun lokal dan diimpor ke runtime K3s.

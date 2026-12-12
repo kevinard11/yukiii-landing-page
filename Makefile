@@ -28,9 +28,9 @@ up: wazuh-network
 	export EDGE_AUTH_ORIGINS=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" origins compose); \
 	export EDGE_VITE_HOSTS=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" vite-hosts compose); \
 	if [ "$(APP_ENV)" = "production" ]; then \
-		$(APP_COMPOSE) up --build -d backend frontend; \
+		$(APP_COMPOSE) up --build --renew-anon-volumes -d backend frontend; \
 	else \
-		$(APP_COMPOSE) --profile dev up --build -d backend frontend pgadmin; \
+		$(APP_COMPOSE) --profile dev up --build --renew-anon-volumes -d backend frontend pgadmin; \
 	fi
 
 # The external network remains available when the separate Wazuh stack is stopped.
@@ -350,5 +350,5 @@ up-vm:
 .PHONY: test-security
 test-security:
 	cd backend && GOWORK=off go test ./...
-	cd frontend && node --test tests/*.test.js
+	cd frontend && npm test
 	sh scripts/test-security.sh

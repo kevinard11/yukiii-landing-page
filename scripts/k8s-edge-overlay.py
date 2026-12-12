@@ -38,7 +38,7 @@ def main():
             "hostAliases": [{"ip": edge_ip, "hostnames": ["yukiii-minio.com", "yukiii-wazuh.com", "yukiii-kevinside.com"]}],
             "volumes": [
                 {"name": "edge-ca", "configMap": {"name": "kevinside-edge-ca"}},
-                {"name": "edge-audit", "secret": {"secretName": "kevinside-edge-audit", "defaultMode": 256}},
+                {"name": "edge-audit", "secret": {"secretName": "kevinside-edge-audit", "defaultMode": 0o440}},
             ],
             "containers": [{
                 "name": "backend",

@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { addISODate, calendarDateKey, calendarHours, calendarItemOnDay, calendarLocalBoundary, monthGrid, shiftCalendarDay } from "../src/utils/calendarDates.js";
 

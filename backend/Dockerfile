@@ -1,5 +1,5 @@
 # Siapkan dependency bersama untuk Compose dan build image K3s.
-FROM golang:1.26-alpine AS source
+FROM golang:1.26.12-alpine AS source
 
 WORKDIR /app
 
@@ -14,9 +14,13 @@ RUN CGO_ENABLED=0 go build -trimpath -o /usr/local/bin/kevinside .
 
 # Image Alpine ringan membawa binary serta CA sistem untuk koneksi TLS.
 FROM alpine:3.23 AS k3s
+# Ambil patch keamanan dari repositori Alpine 3.23 yang sama.
+# hadolint ignore=DL3017
+RUN apk upgrade --no-cache
 WORKDIR /app
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /usr/local/bin/kevinside /usr/local/bin/kevinside
+USER 10001:10001
 EXPOSE 8080
 CMD ["/usr/local/bin/kevinside"]
 

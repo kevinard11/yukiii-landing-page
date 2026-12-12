@@ -23,7 +23,7 @@ import RolesPage from "../pages/RolesPage.vue";
 import { mayOpenRoute, workspaceHome } from "./privateNavigation.js";
 import { canOpen, loadPermissions } from "../stores/permissions.js";
 import AuthenticatedLayout from "../layouts/AuthenticatedLayout.vue";
-import { authSession, authSessionReady, isAuthenticated, restoreAuthSession } from "../stores/authSession.js";
+import { authSessionReady, isAuthenticated, restoreAuthSession } from "../stores/authSession.js";
 
 // Daftar route memisahkan setiap halaman supaya navigasi tidak bergantung pada anchor satu halaman.
 const routes = [

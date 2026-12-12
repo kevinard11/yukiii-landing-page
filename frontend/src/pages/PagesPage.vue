@@ -3,7 +3,7 @@ import { can } from "../stores/permissions.js";
 // onMounted memuat daftar dokumen dan task yang dapat ditautkan ke halaman.
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { authSession, clearAuthSession } from "../stores/authSession.js";
+import { clearAuthSession } from "../stores/authSession.js";
 import { pageDetailLocation, todoDetailLocation, workspaceItemID } from "../utils/workspaceLinks.js";
 import { listTodos } from "../services/todoService.js";
 import {

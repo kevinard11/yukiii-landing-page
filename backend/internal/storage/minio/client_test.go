@@ -67,12 +67,16 @@ func TestCheckBucketWithPrivateGatewayCA(t *testing.T) {
 		t.Fatal("gateway dengan CA yang tidak dipercaya seharusnya ditolak")
 	}
 
+	// Penolakan CA dapat menghabiskan deadline karena retry SDK. Skenario CA
+	// tepercaya memerlukan konteks sendiri agar hasilnya tidak bergantung pada durasi retry.
+	trustedContext, trustedCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer trustedCancel()
 	cfg.CAFile = caFile
 	client, err = New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := client.CheckBucket(ctx); err != nil {
+	if err := client.CheckBucket(trustedContext); err != nil {
 		t.Fatal(err)
 	}
 }
