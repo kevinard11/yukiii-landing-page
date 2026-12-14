@@ -177,6 +177,9 @@ func containsOrigin(allowedOrigins []string, requestOrigin string) bool {
 // isPublicRequest memeriksa public request pada lapisan HTTP API.
 func isPublicRequest(r *http.Request) bool {
 	switch {
+	case r.Method == http.MethodPost && (r.URL.Path == gameCasualPath+"/games" ||
+		(strings.HasPrefix(r.URL.Path, gameCasualPath+"/games/") && strings.HasSuffix(r.URL.Path, "/moves"))):
+		return true
 	case r.Method == http.MethodPost && (r.URL.Path == "/login" || r.URL.Path == "/login/totp" || r.URL.Path == "/signup" || r.URL.Path == "/reset-password"):
 		return true
 	case r.Method == http.MethodPatch && r.URL.Path == "/reset-password":

@@ -14,6 +14,7 @@ import (
 const (
 	gameAssetPrefix = "/apps/minesweeper"
 	gameAPIPrefix   = "/api/minesweeper"
+	gameCasualPath  = gameAPIPrefix + "/casual"
 	gameAccountPath = gameAPIPrefix + "/account"
 )
 
@@ -84,6 +85,9 @@ func RegisterMinesweeper(assets, api *http.ServeMux, rawURL, key string, permiss
 	publicFiles := MinesweeperProxy(rawURL, "", false, gameAssetPrefix, "")
 	assets.HandleFunc("GET "+gameAssetPrefix+"/{$}", publicFiles)
 	assets.HandleFunc("GET "+gameAssetPrefix+"/assets/{file}", publicFiles)
+	casual := MinesweeperProxy(rawURL, "", false, gameCasualPath, "/api")
+	api.HandleFunc("POST "+gameCasualPath+"/games", casual)
+	api.HandleFunc("POST "+gameCasualPath+"/games/{game_id}/moves", casual)
 	account := MinesweeperProxy(rawURL, key, true, gameAccountPath, "/api/account")
 	for _, pattern := range []string{
 		"GET " + gameAccountPath + "/current", "GET " + gameAccountPath + "/dashboard",
