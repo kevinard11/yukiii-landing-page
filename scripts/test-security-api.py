@@ -19,14 +19,15 @@ BASE, CONTAINER, MINIO, DEV, PREVIEW = sys.argv[1:]
 
 
 class Client:
-    def __init__(self, bearer=None):
+    def __init__(self, bearer=None, *, base=BASE):
+        self.base = base
         self.jar = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
         self.bearer = bearer
         self.csrf = None
 
     def call(self, method, path, expected, payload=None, *, csrf=True, origin=None, multipart=None):
-        headers = {"Origin": origin or BASE} if origin != "" else {}
+        headers = {"Origin": origin or self.base} if origin != "" else {}
         if self.bearer:
             headers["Authorization"] = "Bearer " + self.bearer
         if csrf and self.csrf:
@@ -42,7 +43,7 @@ class Client:
                 'Content-Disposition: form-data; name="file"; filename="sample.png"\r\n'
                 "Content-Type: image/png\r\n\r\n"
             ).encode() + multipart + f"\r\n--{boundary}--\r\n".encode()
-        request = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+        request = urllib.request.Request(self.base + path, data=data, headers=headers, method=method)
         try:
             response = self.opener.open(request, timeout=15)
         except urllib.error.HTTPError as error:
@@ -57,6 +58,15 @@ class Client:
         state = self.call("GET", "/session", 200)
         self.csrf = state["csrf_token"]
         return state["user"]
+
+
+def play_as_guest(client):
+    guest_path = "/api/minesweeper/casual/games"
+    game = client.call("POST", guest_path, 201, {})
+    board = client.call("POST", f"{guest_path}/{game['id']}/moves", 200,
+                        {"action": "reveal", "row": 4, "column": 4})
+    assert board["cells"][40]["number"] == 0
+    client.call("GET", "/session", 401)
 
 
 public = Client()
@@ -95,7 +105,8 @@ if os.environ.get("TEST_MINESWEEPER") == "1":
     assert admin.call("GET", health, 200)["status"] == "ok"
     alice.call("GET", health, 403)
     account_endpoint = "/api/minesweeper/account/games"
-    public.call("POST", "/api/minesweeper/casual/games", 401, {})
+    public.call("POST", "/api/minesweeper/casual/games", 403, {}, origin="https://untrusted.invalid")
+    play_as_guest(public)
     public.call("POST", account_endpoint, 401, {})
     alice.call("POST", account_endpoint, 403, {}, csrf=False)
     alice.call("POST", account_endpoint, 403, {}, origin="https://untrusted.invalid")
@@ -141,7 +152,7 @@ if os.environ.get("TEST_MINESWEEPER") == "1":
             INSERT INTO public.rbac_role_permissions (role_id, permission_id, scope)
             SELECT source.role_id, source.permission_id, 'own' FROM ({role_permission}) source
         """)
-    print("Minesweeper: sesi, CSRF/origin, RBAC, resume, dan kepemilikan lulus.")
+    print("Minesweeper: mode tamu, sesi, CSRF/origin, RBAC, resume, dan kepemilikan lulus.")
     # Skenario setelah blok ini mengharapkan Bob belum memiliki sesi dan Alice
     # baru mempunyai satu sesi. Cabut sesi tambahan Bob sebelum melanjutkan.
     bob.call("POST", "/logout", 204)
@@ -562,8 +573,7 @@ print("TOTP lulus: enrolmen, QR, cookie setelah verifikasi, kode pemulihan, repl
 
 # Verifikasi proxy yang dipakai server Vite dev dan build preview K3s.
 for frontend in (DEV, PREVIEW):
-    BASE = frontend
-    proxy = Client()
+    proxy = Client(base=frontend)
     for attempt in range(40):
         try:
             proxy.call("GET", "/session", 401)
@@ -572,6 +582,8 @@ for frontend in (DEV, PREVIEW):
             if attempt == 39:
                 raise
             time.sleep(.25)
+    if os.environ.get("TEST_MINESWEEPER") == "1":
+        play_as_guest(proxy)
     proxy.login("security_alice", third_password)
     proxy.call("GET", "/sessions", 200)
     proxy.call("POST", "/logout", 204)

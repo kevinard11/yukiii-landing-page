@@ -427,7 +427,7 @@ Simpan cadangan kunci bersama cadangan PostgreSQL. Penggantian kunci tanpa pemin
 ## Minesweeper di Enjoy dan dashboard
 
 Minesweeper tetap memakai repository dan PostgreSQL tersendiri. Menu **Enjoy**
-menampilkan katalog game. Login diperlukan untuk bermain. Menu dashboard **Minesweeper** mengikuti izin RBAC
+membuka permainan tamu tanpa login. Menu dashboard **Minesweeper** mengikuti izin RBAC
 `minesweeper:read` dari migrasi 042. Role admin dan user mendapat izin awal,
 sementara role kustom dapat diberi izin melalui RBAC. Permainan yang dibuat
 dari dashboard langsung menyimpan progres dan hasil. Ranking menampilkan
