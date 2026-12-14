@@ -4,6 +4,7 @@ import hmac
 import http.cookiejar
 import hashlib
 import json
+import os
 import secrets
 import struct
 import zlib
@@ -88,6 +89,63 @@ bob_id = signup("security_bob")
 carol_id = signup("security_carol")
 alice, alice_other, bob, carol = Client(), Client(), Client(), Client()
 alice.login("security_alice", password)
+
+if os.environ.get("TEST_MINESWEEPER") == "1":
+    health = "/api/health/minesweeper"
+    assert admin.call("GET", health, 200)["status"] == "ok"
+    alice.call("GET", health, 403)
+    account_endpoint = "/api/minesweeper/account/games"
+    public.call("POST", "/api/minesweeper/casual/games", 401, {})
+    public.call("POST", account_endpoint, 401, {})
+    alice.call("POST", account_endpoint, 403, {}, csrf=False)
+    alice.call("POST", account_endpoint, 403, {}, origin="https://untrusted.invalid")
+    saved = alice.call("POST", account_endpoint, 201, {"difficulty": "beginner"})
+    assert alice.call("GET", "/api/minesweeper/account/current", 200)["id"] == saved["id"]
+    action = {"action": "reveal", "row": 4, "column": 4}
+    bob.login("security_bob", password)
+    bob.call("POST", f"{account_endpoint}/{saved['id']}/moves", 404, action)
+    board = alice.call("POST", f"{account_endpoint}/{saved['id']}/moves", 200, action)
+    assert board["cells"][40]["number"] == 0
+    overview = alice.call("GET", "/api/minesweeper/account/dashboard", 200)
+    assert "statistics" in overview and "ranking" in overview
+    # Database KevInside milik fixture ini sementara. Cabut izin role tanpa
+    # mengubah sesi untuk memastikan backend memeriksa izin pada tiap request.
+    role_permission = """
+        SELECT r.role_id, p.permission_id FROM public."role" r
+        CROSS JOIN public.rbac_permissions p
+        WHERE r.role_name = 'user' AND p.feature = 'minesweeper' AND p.action = 'read'
+    """
+    def set_game_permission(sql):
+        subprocess.run(
+            ["docker", "exec", CONTAINER, "psql", "-q", "-v", "ON_ERROR_STOP=1",
+             "-U", "kevinside", "-d", "kevinside", "-c", sql],
+            check=True,
+        )
+    admin_player_id = signup("security_minesweeper_admin")
+    set_game_permission(f"""
+        UPDATE public."user"
+        SET role_id = (SELECT role_id FROM public."role" WHERE role_name = 'admin' AND NOT is_deleted)
+        WHERE user_id = {int(admin_player_id)}
+    """)
+    admin_player = Client()
+    admin_player.login("security_minesweeper_admin", password)
+    admin_game = admin_player.call("POST", account_endpoint, 201, {"difficulty": "beginner"})
+    assert admin_player.call("GET", "/api/minesweeper/account/current", 200)["id"] == admin_game["id"]
+    admin_player.call("POST", "/logout", 204)
+    set_game_permission(f"DELETE FROM public.rbac_role_permissions WHERE (role_id, permission_id) IN ({role_permission})")
+    try:
+        alice.call("GET", "/api/minesweeper/account/dashboard", 403)
+        alice.call("POST", account_endpoint, 403, {})
+    finally:
+        set_game_permission(f"""
+            INSERT INTO public.rbac_role_permissions (role_id, permission_id, scope)
+            SELECT source.role_id, source.permission_id, 'own' FROM ({role_permission}) source
+        """)
+    print("Minesweeper: sesi, CSRF/origin, RBAC, resume, dan kepemilikan lulus.")
+    # Skenario setelah blok ini mengharapkan Bob belum memiliki sesi dan Alice
+    # baru mempunyai satu sesi. Cabut sesi tambahan Bob sebelum melanjutkan.
+    bob.call("POST", "/logout", 204)
+    bob = Client()
 alice_other.login("security_alice", password)
 bob.login("security_bob", password)
 carol.login("security_carol", password)

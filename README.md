@@ -423,3 +423,38 @@ Migrasi `038_totp_mfa.sql` dan `039_totp_profile_policy.sql` berlaku di semua li
 | Klaster lain | Isi `TOTP_ENCRYPTION_KEY` pada Secret backend dengan 32 byte acak dalam format hex, misalnya hasil `openssl rand -hex 32`. Gunakan kunci yang sama pada semua replika yang memakai database tersebut. |
 
 Simpan cadangan kunci bersama cadangan PostgreSQL. Penggantian kunci tanpa pemindahan data akan membuat secret TOTP yang sudah terdaftar tidak dapat dibaca. Sinkronkan jam host dan node K3s untuk kode TOTP. Jika DEV sudah hidup saat mengubah source, jalankan `make dev-postgres-ensure` sebelum `make backend-reload`.
+
+## Minesweeper di Enjoy dan dashboard
+
+Minesweeper tetap memakai repository dan PostgreSQL tersendiri. Menu **Enjoy**
+menampilkan katalog game. Login diperlukan untuk bermain. Menu dashboard **Minesweeper** mengikuti izin RBAC
+`minesweeper:read` dari migrasi 042. Role admin dan user mendapat izin awal,
+sementara role kustom dapat diberi izin melalui RBAC. Permainan yang dibuat
+dari dashboard langsung menyimpan progres dan hasil. Ranking menampilkan
+waktu kemenangan terbaik per akun di tiap tingkat kesulitan.
+
+Frontend memuat iframe same-origin melalui `/apps/minesweeper/`. Backend Go
+meneruskan API permainan, memeriksa sesi serta CSRF untuk akun, dan hanya
+mengirim identitas yang sudah diverifikasi. Cookie dan secret JWT tidak
+dikirim ke Minesweeper. Atur `MINESWEEPER_PROXY_KEY` dengan nilai acak unik
+minimal 32 karakter yang sama di kedua service untuk tiap environment.
+
+| Environment | Jalankan Minesweeper | Konfigurasi KevInside |
+| --- | --- | --- |
+| DEV | `make dev` di Minesweeper | Tambahkan key ke .env. Alamat default backend game adalah http://127.0.0.1:8000. |
+| UAT | `make up` di Minesweeper | Tambahkan key ke file env Compose. Compose KevInside memakai http://minesweeper:8000 melalui yukiii-edge. |
+| Prod lab K3s | Jalankan stack Minesweeper tersendiri pada host/VM yang bisa dijangkau pod KevInside | Tambahkan MINESWEEPER_URL dan MINESWEEPER_PROXY_KEY ke kubernetes/secret.local.env. Deploy ulang KevInside agar Secret dibaca. |
+
+Untuk K3s, set MINESWEEPER_BIND_IP pada stack game ke alamat interface privat
+yang dapat dijangkau node dan gunakan alamat itu pada MINESWEEPER_URL.
+Jika lintas host, gunakan jaringan privat yang dibatasi firewall atau HTTPS
+dengan sertifikat tepercaya. Pakai database dan key yang terpisah untuk
+setiap environment dan jangan menyimpan secret di Git. Akses browser tetap
+melalui origin KevInside yang sudah dikonfigurasi untuk login.
+
+
+Healthcheck Minesweeper tersedia di **Home → Healthcheck** pada akun admin.
+Ia memeriksa /api/health di alamat internal MINESWEEPER_URL, termasuk akses
+PostgreSQL bila dikonfigurasi. Akses langsung ke UI tamu melalui Traefik
+tersedia di https://yukiii-minesweeper.com. Permainan akun tetap dibuka melalui
+dashboard KevInside agar origin serta sesi tetap konsisten.

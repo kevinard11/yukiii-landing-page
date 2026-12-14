@@ -6,7 +6,7 @@ vm_name=${K8S_VM_NAME:-kevinside-k3s}
 node_names=${K8S_NODE_NAMES:-$vm_name}
 overlay=${K8S_OVERLAY:-kubernetes/overlays/local}
 config_path=${K8S_KUBECONFIG:-"$PWD/kubernetes/kubeconfig.local.yaml"}
-secret_path=kubernetes/secret.local.env
+secret_path=${K8S_SECRET_ENV_FILE:-kubernetes/secret.local.env}
 umask 077
 
 # Ambil IP VM; Pod memiliki jaringan tersendiri dan tidak menggunakan localhost Mac.

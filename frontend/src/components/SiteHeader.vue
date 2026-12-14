@@ -19,6 +19,7 @@ const navigationItems = [
   { label: "Project", route: "/projects" },
   { label: "Portofolio", route: "/portfolio" },
   { label: "Feature", route: "/features" },
+  { label: "Enjoy", route: "/enjoy" },
 ];
 
 // Tutup menu setelah navigasi agar drawer mobile tidak menutupi halaman tujuan.

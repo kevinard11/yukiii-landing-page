@@ -159,6 +159,7 @@ dev-app-logs:
 backend-start:
 	@if [ -f "$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env)" ]; then set -a; . ./$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env); set +a; fi; \
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(sh scripts/totp-local-key.sh .totp.key) || exit 1; fi; \
+	export MINESWEEPER_URL="$${MINESWEEPER_URL:-http://127.0.0.1:8000}"; \
 	export TOTP_ENCRYPTION_KEY TOTP_ISSUER="$${TOTP_ISSUER:-KevInside Local}"; \
 	export MINIO_ENDPOINT=yukiii-minio.com:443 MINIO_PUBLIC_ENDPOINT=yukiii-minio.com:443 MINIO_USE_SSL=true; \
 	origins=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" origins dev) || exit 1; \
@@ -223,6 +224,7 @@ git-commit-push:
 # Kubernetes lokal memakai context eksplisit agar tidak salah memilih cluster.
 KUBE_CONTEXT ?=
 K8S_OVERLAY ?= kubernetes/overlays/local
+export K8S_SECRET_ENV_FILE ?= kubernetes/secret.local.env
 KUBECTL_K8S = kubectl --context $(KUBE_CONTEXT)
 
 .PHONY: k8s-check k8s-images k8s-apply k8s-status k8s-logs k8s-forward k8s-stop
@@ -237,9 +239,9 @@ k8s-images:
 
 # Database dan migrasi disiapkan sebelum aplikasi. Secret dibuat melalui README.
 k8s-apply: k8s-check
-	@test -f kubernetes/secret.local.env || { echo 'Buat kubernetes/secret.local.env sesuai README.'; exit 1; }
+	@test -f "$(K8S_SECRET_ENV_FILE)" || { echo 'Buat kubernetes/secret.local.env sesuai README.'; exit 1; }
 	$(KUBECTL_K8S) apply -f kubernetes/base/namespace.yaml
-	$(KUBECTL_K8S) -n kevinside create secret generic kevinside-secrets --from-env-file=kubernetes/secret.local.env --dry-run=client -o yaml | $(KUBECTL_K8S) apply -f -
+	$(KUBECTL_K8S) -n kevinside create secret generic kevinside-secrets --from-env-file="$(K8S_SECRET_ENV_FILE)" --dry-run=client -o yaml | $(KUBECTL_K8S) apply -f -
 	$(KUBECTL_K8S) -n kevinside apply -f kubernetes/base/postgres.yaml
 	$(KUBECTL_K8S) -n kevinside rollout status statefulset/postgres --timeout=180s
 	$(KUBECTL_K8S) -n kevinside create configmap kevinside-db-scripts --from-file=database --dry-run=client -o yaml | $(KUBECTL_K8S) apply -f -

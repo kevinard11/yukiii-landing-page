@@ -7,6 +7,7 @@ const backendTarget = process.env.VITE_API_PROXY_TARGET || 'http://localhost:808
 // Semua prefix API diteruskan agar request ber-token mencapai backend Go, termasuk CRUD To-Do.
 const backendApiPaths = [
   '/api',
+  '/apps/minesweeper',
   '/login',
   '/session',
   '/logout',
