@@ -91,7 +91,8 @@ func main() {
 			os.Getenv("NGINX_HEALTHCHECK_DIAL_ADDRESS"),
 			strings.TrimSpace(os.Getenv("NGINX_HEALTHCHECK_CA_FILE")),
 		),
-		"frontend": business.HTTPHealthCheck(envOr("FRONTEND_HEALTHCHECK_URL", "http://localhost:5173/"), false),
+		"minesweeper": business.HTTPHealthCheck(strings.TrimRight(os.Getenv("MINESWEEPER_URL"), "/")+"/api/health", false),
+		"frontend":    business.HTTPHealthCheck(envOr("FRONTEND_HEALTHCHECK_URL", "http://localhost:5173/"), false),
 	})
 	serviceHealthHandler := api.NewServiceHealthHandler(serviceHealth)
 	userService := business.NewUserService(userRepository)
@@ -219,6 +220,7 @@ func main() {
 	register("GET /api/health", api.Health)
 	register("GET /api/health/minio", serviceHealthHandler.MinIO)
 	register("GET /api/health/wazuh", serviceHealthHandler.Wazuh)
+	register("GET /api/health/minesweeper", serviceHealthHandler.Minesweeper)
 	register("GET /api/health/frontend", serviceHealthHandler.Frontend)
 	register("GET /api/health/nginx", serviceHealthHandler.Nginx)
 	register("GET /api/dashboard/summary", api.NewDashboardHandler(repository.NewDashboardRepository(dbPool)).Summary)
@@ -291,6 +293,7 @@ func main() {
 	register("GET /audit-logs", auditLogHandler.List)
 
 	rootMux := http.NewServeMux()
+	api.RegisterMinesweeper(rootMux, apiMux, os.Getenv("MINESWEEPER_URL"), os.Getenv("MINESWEEPER_PROXY_KEY"), permissionService)
 	apidocs.Register(rootMux)
 	// Audit mengelilingi autentikasi agar principal tersedia dan mencatat status akhir response.
 	rootMux.Handle("/", audit.Middleware(auditLogService, requestLogger.ClientIP)(api.RequireAuth(authTokenService, authCookieConfig, apiMux, userRepository, sessionRepository)))

@@ -2356,6 +2356,28 @@ paths:
       summary: Check Frontend availability
       tags:
       - System
+  /api/health/minesweeper:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ServiceHealth'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Check Minesweeper availability
+      tags:
+      - System
   /api/health/minio:
     get:
       description: Checks configured MinIO connectivity and bucket access. Requires
