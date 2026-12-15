@@ -16,6 +16,7 @@ const cards = [
   { key: "backend", label: "BACKEND", title: "Go API", icon: "Go" },
   { key: "minio", label: "OBJECT STORAGE", title: "MinIO", icon: "S3" },
   { key: "wazuh", label: "SECURITY MONITORING", title: "Wazuh", icon: "W" },
+  { key: "minesweeper", label: "GAME", title: "Minesweeper", icon: "✷" },
   { key: "nginx", label: "REVERSE PROXY", title: "Nginx", icon: "N" },
 ];
 const healthCards = computed(() => cards.filter(({ key }) => can(`healthcheck_${key}`)));

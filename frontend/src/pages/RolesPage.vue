@@ -24,6 +24,7 @@ const featureLabels = {
   roles: "RBAC", calendar: "Kalender", todos: "To-Do", pages: "Pages", albums: "Album", snippets: "Snippet",
   dashboard: "Dashboard", dashboard_calendar: "Dashboard · Kalender", audit_logs: "Audit Log", healthcheck_backend: "Healthcheck · Backend",
   sessions: "Sesi pengguna",
+  healthcheck_minesweeper: "Healthcheck · Minesweeper", minesweeper: "Minesweeper",
   healthcheck_frontend: "Healthcheck · Frontend", healthcheck_nginx: "Healthcheck · Nginx",
   healthcheck_minio: "Healthcheck · MinIO", healthcheck_wazuh: "Healthcheck · Wazuh",
   trash: "Trash", system: "System",

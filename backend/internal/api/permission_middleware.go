@@ -118,6 +118,8 @@ func resourceOwnerID(ctx context.Context, actorID int64) int64 {
 func featurePermission(method, path string) (string, string) {
 	var feature string
 	switch {
+	case strings.HasPrefix(path, gameAccountPath+"/"):
+		return "minesweeper", "read"
 	case path == "/api/admin/users/{user_id}/sessions":
 		return "sessions", "revoke"
 	case path == "/api/rbac/users" || path == "/api/rbac/users/{user_id}/role":
@@ -148,6 +150,8 @@ func featurePermission(method, path string) (string, string) {
 		return "audit_logs", "read"
 	case path == "/api/health":
 		return "healthcheck_backend", "read"
+	case path == "/api/health/minesweeper":
+		return "healthcheck_minesweeper", "read"
 	case path == "/api/health/frontend":
 		return "healthcheck_frontend", "read"
 	case path == "/api/health/nginx":

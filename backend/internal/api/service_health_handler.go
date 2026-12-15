@@ -76,3 +76,16 @@ func (h *ServiceHealthHandler) Frontend(w http.ResponseWriter, r *http.Request) 
 // @Failure 403 {object} ErrorResponse
 // @Router /api/health/nginx [get]
 func (h *ServiceHealthHandler) Nginx(w http.ResponseWriter, r *http.Request) { h.check(w, r, "nginx") }
+
+// Minesweeper memeriksa backend game yang terhubung ke KevInside.
+// @Summary Check Minesweeper availability
+// @Tags System
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} models.ServiceHealth
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Router /api/health/minesweeper [get]
+func (h *ServiceHealthHandler) Minesweeper(w http.ResponseWriter, r *http.Request) {
+	h.check(w, r, "minesweeper")
+}

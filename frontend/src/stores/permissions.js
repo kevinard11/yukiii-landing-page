@@ -24,7 +24,7 @@ export function can(feature, action = "read") {
   return permissions.value.some((item) => item.feature === feature && item.action === action);
 }
 
-export const healthServices = ["backend", "frontend", "minio", "wazuh", "nginx"];
+export const healthServices = ["backend", "frontend", "minio", "wazuh", "nginx", "minesweeper"];
 
 export function canOpen(feature) {
   return feature === "healthcheck" ? healthServices.some((service) => can(`healthcheck_${service}`)) : can(feature);

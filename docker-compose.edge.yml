@@ -8,6 +8,8 @@ services:
       wazuh-logs:
       edge:
     environment:
+      MINESWEEPER_URL: ${MINESWEEPER_URL:-http://minesweeper:8000}
+      MINESWEEPER_PROXY_KEY: ${MINESWEEPER_PROXY_KEY:-}
       AUTH_COOKIE_SECURE: "true"
       AUTH_LOCAL_HTTP_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
       AUTH_ALLOWED_ORIGINS: ${EDGE_AUTH_ORIGINS:-https://yukiii-kevinside.com}

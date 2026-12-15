@@ -1,5 +1,6 @@
 // createRouter memetakan URL browser ke komponen halaman yang berbeda.
 import { createRouter, createWebHistory } from "vue-router";
+import MinesweeperPage from "../pages/MinesweeperPage.vue";
 import CalendarPage from "../pages/CalendarPage.vue";
 import HomePage from "../pages/HomePage.vue";
 import ProfilePage from "../pages/ProfilePage.vue";
@@ -58,6 +59,8 @@ const routes = [
     meta: { title: "Feature — KevInside" },
   },
   { path: "/try-features", name: "try-features", component: TryFeaturesPage, meta: { title: "Coba Fitur — KevInside" } },
+  { path: "/enjoy", name: "enjoy", component: MinesweeperPage, meta: { title: "Enjoy — KevInside", enjoyLayout: true } },
+  { path: "/enjoy/minesweeper", name: "enjoy-minesweeper", component: MinesweeperPage, props: { detail: true }, meta: { title: "Minesweeper — KevInside", enjoyLayout: true } },
   { path: "/login", name: "login", component: LoginPage, meta: { title: "Login — KevInside" } },
   { path: "/signup", name: "signup", component: SignupPage, meta: { title: "Buat akun — KevInside" } },
   {
@@ -66,6 +69,7 @@ const routes = [
     meta: { requiresAuth: true },
     children: [
       { path: "", name: "dashboard", component: DashboardPage, meta: { title: "Home — KevInside" } },
+      { path: "minesweeper", name: "dashboard-minesweeper", component: MinesweeperPage, props: { account: true }, meta: { title: "Minesweeper — KevInside" } },
       { path: "healthcheck", name: "dashboard-healthcheck", component: HealthcheckPage, meta: { title: "Healthcheck — KevInside" } },
       { path: "calendar", name: "dashboard-calendar", component: CalendarPage, meta: { title: "Kalender — KevInside", feature: "calendar" } },
       { path: "todo", name: "dashboard-todo", component: TodoPage, meta: { title: "To-Do — KevInside" } },
@@ -94,12 +98,18 @@ const router = createRouter({
 // Route guard mencegah user tanpa sesi membuka dashboard secara langsung.
 router.beforeEach(async (to) => {
   // Jika app dibuka langsung di dashboard/login, backend memvalidasi cookie sebelum route diputuskan.
-  if ((to.meta.requiresAuth || to.name === "login" || to.name === "home") && !authSessionReady.value) {
+  if ((to.meta.requiresAuth || to.name === "login" || to.name === "home" || to.name === "enjoy-minesweeper") && !authSessionReady.value) {
     await restoreAuthSession();
   }
 
   if (to.meta.requiresAuth && !isAuthenticated.value) {
     return { name: "login", query: { redirect: to.fullPath } };
+  }
+
+  // Katalog tetap dapat dibuka dari tombol kembali. Detail meneruskan akun yang aktif ke dashboard.
+  if (to.name === "enjoy-minesweeper" && isAuthenticated.value) {
+    await loadPermissions();
+    return { name: canOpen("minesweeper") ? "dashboard-minesweeper" : workspaceHome(canOpen) };
   }
 
   // Ambil izin terbaru saat berpindah halaman. API sendiri tetap memeriksa setiap request.
