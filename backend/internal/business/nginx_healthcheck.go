@@ -14,7 +14,7 @@ import (
 	"example.com/starter/backend/internal/config"
 )
 
-var errGatewayNotConfigured = errors.New("Target healthcheck belum dikonfigurasi.")
+var errGatewayNotConfigured = errors.New("target healthcheck belum dikonfigurasi")
 
 // NginxHealthCheck memeriksa listener Nginx yang dikonfigurasi untuk rollback.
 func NginxHealthCheck(endpoint, dialAddress, caFile string) HealthCheckFunc {

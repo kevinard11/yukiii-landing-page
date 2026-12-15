@@ -195,7 +195,7 @@ func RegisterMinesweeper(assets, api *http.ServeMux, rawURL, key string, permiss
 	assets.HandleFunc("GET "+gameAssetPrefix+"/retry.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		_, _ = io.WriteString(w, minesweeperRetryJS)
+		http.ServeContent(w, r, "retry.js", time.Time{}, strings.NewReader(minesweeperRetryJS))
 	})
 	assets.HandleFunc("GET "+gameAssetPrefix+"/{$}", publicFiles)
 	assets.HandleFunc("GET "+gameAssetPrefix+"/assets/{file}", publicFiles)
