@@ -7,8 +7,9 @@ Pedoman ini berlaku di seluruh repo KevInside. Gunakan sebagai titik awal untuk 
 Target `dev`, `up`, dan `k8s-two-nodes` menggunakan repo `yukiii-traefic`
 melalui `TRAEFIK_DIR`. Referensi Nginx pada panduan lama menjelaskan topologi
 sebelumnya dan berlaku sebagai referensi rollback. Nama VM gateway
-`yukiii-nginx` dan variabel API healthcheck `NGINX_HEALTHCHECK_*` masih dipakai
-untuk kompatibilitas. Untuk shutdown proxy lab gunakan `make edge-proxy-stop`
+`yukiii-nginx` masih dipakai untuk kompatibilitas. Healthcheck Traefik memakai
+`TRAEFIK_HEALTHCHECK_*` dan ping internal. Pakai `NGINX_HEALTHCHECK_*` hanya
+untuk listener HTTPS Nginx pada rollback. Untuk shutdown proxy lab gunakan `make edge-proxy-stop`
 dari `yukiii-terraform`. Untuk startup lab, jalankan `make lab-vm-start` lalu
 `make lab-services-up` di Terraform, kemudian `make k8s-two-nodes` di KevInside.
 `make dev-stop` menghapus container PostgreSQL, pgAdmin dan Traefik DEV serta

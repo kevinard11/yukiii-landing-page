@@ -10,7 +10,6 @@ export const resumeContent = {
     "RESTful API",
     "Microservices",
     "MySQL",
-    "SAP integration",
     "Python",
     "Backend development",
   ],

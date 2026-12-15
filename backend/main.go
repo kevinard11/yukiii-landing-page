@@ -86,8 +86,13 @@ func main() {
 			return albumObjectStore.CheckBucket(ctx)
 		},
 		"wazuh": wazuhHealthCheck(),
+		"traefik": business.TraefikHealthCheck(
+			os.Getenv("TRAEFIK_HEALTHCHECK_URL"),
+			os.Getenv("TRAEFIK_HEALTHCHECK_DIAL_ADDRESS"),
+			os.Getenv("TRAEFIK_HEALTHCHECK_CA_FILE"),
+		),
 		"nginx": business.NginxHealthCheck(
-			envOr("NGINX_HEALTHCHECK_URL", "https://yukiii-kevinside.com/"),
+			os.Getenv("NGINX_HEALTHCHECK_URL"),
 			os.Getenv("NGINX_HEALTHCHECK_DIAL_ADDRESS"),
 			strings.TrimSpace(os.Getenv("NGINX_HEALTHCHECK_CA_FILE")),
 		),
@@ -223,6 +228,7 @@ func main() {
 	register("GET /api/health/minesweeper", serviceHealthHandler.Minesweeper)
 	register("GET /api/health/frontend", serviceHealthHandler.Frontend)
 	register("GET /api/health/nginx", serviceHealthHandler.Nginx)
+	register("GET /api/health/traefik", serviceHealthHandler.Traefik)
 	register("GET /api/dashboard/summary", api.NewDashboardHandler(repository.NewDashboardRepository(dbPool)).Summary)
 	register("GET /user", userHandler.GetAllUser)
 	register("POST /albums", albumHandler.CreateAlbum)

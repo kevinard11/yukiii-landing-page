@@ -27,8 +27,9 @@ def main():
         "WAZUH_SYSLOG_ADDRESS": f"{wazuh_ip}:514",
         "WAZUH_HEALTHCHECK_URL": "https://yukiii-wazuh.com/",
         # Hubungi IP gateway dari Pod sambil memverifikasi nama DNS pada sertifikat.
-        "NGINX_HEALTHCHECK_DIAL_ADDRESS": f"{edge_ip}:443",
-        "NGINX_HEALTHCHECK_CA_FILE": "/edge-ca/ca.crt",
+        "TRAEFIK_HEALTHCHECK_URL": origins.split(",", 1)[0] + "/.well-known/kevinside/traefik",
+        "TRAEFIK_HEALTHCHECK_DIAL_ADDRESS": f"{edge_ip}:443",
+        "TRAEFIK_HEALTHCHECK_CA_FILE": "/edge-ca/ca.crt",
         "EDGE_TLS_CA_FILE": "/edge-ca/ca.crt",
         "AUDIT_PROXY_TOKEN_FILE": "/edge-audit/token",
     }

@@ -1,4 +1,4 @@
-// Konten contoh profil dipusatkan di file ini agar mudah Anda ganti tanpa mengubah layout.
+// Konten profil dipusatkan di file ini agar mudah Anda ganti tanpa mengubah layout.
 export const profileContent = {
   // Nama panggilan dipakai pada halaman Profile; nama lengkap khusus untuk CV.
   name: "Kevin",
@@ -9,20 +9,20 @@ export const profileContent = {
   githubUrl: "https://github.com/kevinard11",
   // Biarkan kosong untuk menampilkan placeholder; isi path setelah foto profil tersedia.
   imageSrc: "",
-  headline: "Belajar membangun aplikasi dari frontend sampai infrastrukturnya.",
+  headline: "Membangun KevInside dari aplikasi hingga deployment.",
   biography: [
-    "Halo, saya Kevin. Saya memiliki pengalaman bekerja dan membangun backend menggunakan Java dan Python. Saat ini saya sedang memperluas kemampuan di bidang frontend serta mengembangkan pengalaman membangun backend menggunakan Go.",
-    "Saya juga tertarik pada infrastruktur dan virtualisasi. Saya menggunakan Docker dan ingin mendalami Kubernetes serta Terraform. Di sisi keamanan dan jaringan, saya mempelajari monitoring SIEM dan firewall.",
+    "Halo, saya Kevin. Saya punya pengalaman membangun backend dengan Java dan Python. Di KevInside, saya memperluas praktik itu dengan membuat portal Vue, API Go, dan database PostgreSQL untuk produktivitas sehari-hari.",
+    "Saya juga mencoba membuat game untuk belajar Python. Game pertama saya adalah Minesweeper, dengan Python untuk logika permainan dan Vue untuk tampilannya. Saya membawanya ke halaman Enjoy agar bisa dimainkan tanpa login, dengan opsi menyimpan progres dan mencatat hasil setelah masuk.",
+    "Saya menggunakan KevInside untuk mempelajari operasi aplikasi secara langsung, mulai dari Docker dan Traefik, integrasi penyimpanan dan log dengan MinIO dan Wazuh, hingga lab K3s dua node yang dikelola lewat Terraform dan Multipass. GitHub Actions dan GHCR mendukung alur rilis ke Codespaces.",
   ],
   interests: [
-    "Belajar frontend",
-    "Backend dengan Go",
-    "Infrastruktur & virtualisasi",
-    "Docker",
-    "Kubernetes",
-    "Terraform",
-    "SIEM & security monitoring",
-    "Firewall & networking",
+    "Vue dan Go",
+    "Python dan FastAPI",
+    "PostgreSQL",
+    "Docker dan Traefik",
+    "K3s, Terraform, dan Multipass",
+    "GitHub Actions dan GHCR",
+    "Object storage dan SIEM",
   ],
   workingStyle: [
     {
