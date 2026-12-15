@@ -23,7 +23,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [backend, frontend]
+        include:
+          - app: backend
+            context: backend
+            target: k3s
+          - app: frontend
+            context: frontend
+            target: k3s
+          - app: migrations
+            context: database
+            target: runtime
     steps:
       - name: Check out merged source
         uses: actions/checkout@v4
@@ -57,9 +66,9 @@ jobs:
       - name: Build and publish production image
         uses: docker/build-push-action@v6
         with:
-          context: ./${{ matrix.app }}
-          file: ./${{ matrix.app }}/Dockerfile
-          target: k3s
+          context: ./${{ matrix.context }}
+          file: ./${{ matrix.context }}/Dockerfile
+          target: ${{ matrix.target }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
