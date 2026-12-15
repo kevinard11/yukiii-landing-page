@@ -6,6 +6,14 @@ import { can } from "../stores/permissions.js";
 import { requestJson } from "../services/apiClient.js";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
 
+const statusLabels = {
+  idle: "Memeriksa",
+  checking: "Memeriksa",
+  online: "Berjalan",
+  offline: "Tidak tersedia",
+  unconfigured: "Belum dikonfigurasi",
+};
+const probeStatuses = { ok: "online", not_configured: "unconfigured" };
 const router = useRouter();
 const checkedAt = ref("");
 
@@ -17,7 +25,8 @@ const cards = [
   { key: "minio", label: "OBJECT STORAGE", title: "MinIO", icon: "S3" },
   { key: "wazuh", label: "SECURITY MONITORING", title: "Wazuh", icon: "W" },
   { key: "minesweeper", label: "GAME", title: "Minesweeper", icon: "✷" },
-  { key: "nginx", label: "REVERSE PROXY", title: "Nginx", icon: "N" },
+  { key: "traefik", label: "REVERSE PROXY", title: "Traefik", icon: "T" },
+  { key: "nginx", label: "GATEWAY ROLLBACK", title: "Nginx", icon: "N" },
 ];
 const healthCards = computed(() => cards.filter(({ key }) => can(`healthcheck_${key}`)));
 const serviceStates = reactive(Object.fromEntries(cards.map(({key}) => [key, {status: "idle", message: ""}])));
@@ -46,7 +55,7 @@ async function loadService(service, request, checkingMessage) {
 
   try {
     const result = await request();
-    serviceStates[service].status = result.status === "ok" ? "online" : "offline";
+    serviceStates[service].status = probeStatuses[result.status] ?? "offline";
     serviceStates[service].message = result.message || (result.status === "ok" ? "Service berjalan." : "Service tidak tersedia.");
   } catch (error) {
     // Token yang sudah tidak valid mengakhiri sesi dan membawa user kembali ke login.
@@ -73,7 +82,7 @@ onMounted(refreshHealthcheck);
       <div>
         <p class="dashboard-eyebrow"><span class="dashboard-eyebrow-mark"></span> SYSTEM HEALTH</p>
         <h1>Halo, {{ authSession.user?.username || "Admin" }}<span>.</span></h1>
-        <p class="dashboard-lead">Status backend, object storage, dan security monitoring yang terhubung ke KevInside.</p>
+        <p class="dashboard-lead">Status aplikasi, reverse proxy, penyimpanan, dan layanan pendukung KevInside.</p>
       </div>
       <div class="dashboard-welcome-art" aria-hidden="true"><span>K</span><i></i><b>✳</b></div>
     </section>
@@ -95,7 +104,7 @@ onMounted(refreshHealthcheck);
             <p>{{ serviceStates[card.key].message }}</p>
           </div>
           <span class="health-status-pill" :class="`is-${serviceStates[card.key].status}`">
-            <i></i>{{ serviceStates[card.key].status === "online" ? "Berjalan" : serviceStates[card.key].status === "offline" ? "Tidak tersedia" : "Memeriksa" }}
+            <i></i>{{ statusLabels[serviceStates[card.key].status] }}
           </span>
         </article>
       </div>

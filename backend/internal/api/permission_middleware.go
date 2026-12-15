@@ -154,6 +154,8 @@ func featurePermission(method, path string) (string, string) {
 		return "healthcheck_minesweeper", "read"
 	case path == "/api/health/frontend":
 		return "healthcheck_frontend", "read"
+	case path == "/api/health/traefik":
+		return "healthcheck_traefik", "read"
 	case path == "/api/health/nginx":
 		return "healthcheck_nginx", "read"
 	case path == "/api/dashboard/calendar":

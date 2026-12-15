@@ -77,6 +77,19 @@ func (h *ServiceHealthHandler) Frontend(w http.ResponseWriter, r *http.Request) 
 // @Router /api/health/nginx [get]
 func (h *ServiceHealthHandler) Nginx(w http.ResponseWriter, r *http.Request) { h.check(w, r, "nginx") }
 
+// Traefik memeriksa ping pada gateway yang dikonfigurasi.
+// @Summary Check Traefik availability
+// @Tags System
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} models.ServiceHealth
+// @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
+// @Router /api/health/traefik [get]
+func (h *ServiceHealthHandler) Traefik(w http.ResponseWriter, r *http.Request) {
+	h.check(w, r, "traefik")
+}
+
 // Minesweeper memeriksa backend game yang terhubung ke KevInside.
 // @Summary Check Minesweeper availability
 // @Tags System
