@@ -1,5 +1,8 @@
 .DS_Store
 frontend/.vite/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/coverage/
 .env
 backend/tmp/
 frontend/tmp/
