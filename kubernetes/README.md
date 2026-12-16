@@ -8,7 +8,7 @@ Konfigurasi ini untuk belajar pada satu VM Linux dengan K3s. PostgreSQL memiliki
 2. Periksa dan pilih context secara eksplisit dengan `kubectl config get-contexts`. Semua perintah Makefile di bawah harus memakai `KUBE_CONTEXT=<context-lokal>`.
 3. Siapkan storage class yang mendukung `ReadWriteOnce`. K3s biasanya menyediakan local-path storage. Storage lokal satu node bukan backup dan tidak melindungi data jika VM/disk hilang.
 4. Salin `kubernetes/secret.example.env` ke `kubernetes/secret.local.env`, lalu isi password PostgreSQL dan JWT secret unik minimal 32 karakter. File lokal ini diabaikan Git. Secret Kubernetes bukan enkripsi otomatis: batasi akses cluster dan atur enkripsi saat dibutuhkan.
-5. Nilai lokal di `overlays/local/config.env` menonaktifkan token dev, MinIO, dan Wazuh secara default. Untuk mengaktifkan MinIO, isi `MINIO_ENDPOINT` dengan `host:port` yang dapat dijangkau dari Pod, serta access key dan secret key dalam file secret lokal. Untuk Wazuh isi alamat VM dan aktifkan `WAZUH_SYSLOG_ENABLED`. Alamat `localhost` di Pod menunjuk Pod itu sendiri, bukan Mac atau VM lain.
+5. Nilai lokal di `overlays/local/config.env` menonaktifkan token dev, MinIO, dan Wazuh secara default. Untuk mengaktifkan MinIO, isi `MINIO_ENDPOINT` dengan `host:port` yang dapat dijangkau dari Pod, serta access key dan secret key dalam file secret lokal. Untuk Wazuh isi alamat VM dan aktifkan `WAZUH_SYSLOG_ENABLED`. Alamat `localhost` di Pod menunjuk Pod itu sendiri, bukan Mac atau VM lain. Antrean syslog Wazuh memakai volume disk sementara per Pod. Antrean bertahan saat container backend restart dan berakhir saat Pod diganti.
 
 ## Image frontend dan backend
 

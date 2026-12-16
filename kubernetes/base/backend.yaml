@@ -32,6 +32,11 @@ spec:
         runAsUser: 10001
         runAsGroup: 10001
         fsGroup: 10001
+      # Satu antrean per Pod, dapat ditulis UID 10001 dan bertahan saat container restart.
+      volumes:
+        - name: wazuh-queue
+          emptyDir:
+            sizeLimit: 24Mi
       containers:
         - name: backend
           # Image ini dibangun lokal dan diimpor ke runtime K3s.
@@ -56,6 +61,11 @@ spec:
                 secretKeyRef:
                   name: kevinside-secrets
                   key: POSTGRES_PASSWORD
+            - name: WAZUH_SYSLOG_QUEUE_PATH
+              value: /var/lib/kevinside/wazuh-syslog-queue.log
+          volumeMounts:
+            - name: wazuh-queue
+              mountPath: /var/lib/kevinside
           # Probe TCP memeriksa port backend tanpa memanggil API yang memerlukan token.
           # Probe ini memeriksa koneksi, bukan kesehatan seluruh dependency aplikasi.
           # Kubernetes menunggu startup selesai sebelum menjalankan liveness dan readiness.
