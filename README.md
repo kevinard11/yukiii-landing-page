@@ -269,7 +269,7 @@ make dev
 
 PostgreSQL, frontend, dan backend berjalan di background, lalu prompt langsung kembali. Jika dependency Vite belum terpasang, Make memasangnya. Buka <http://localhost:5173>.
 
-Untuk menjalankan hanya PostgreSQL beserta pemeriksaan database dan schema, gunakan `make dev-postgres`. Database tersedia di `localhost:5432`. Target ini membuat ulang container PostgreSQL agar bind mount terbaru untuk folder `database/` terpasang; volume data bernama tetap dipertahankan.
+Untuk menjalankan hanya PostgreSQL beserta pemeriksaan database dan schema, gunakan `make dev-postgres`. Database tersedia di `localhost:5432`. Target ini memakai kembali container PostgreSQL jika konfigurasinya sama. Gunakan `make dev-postgres-reload` untuk memaksa container dibuat ulang sambil mempertahankan volume data.
 
 Perintah terpisah:
 

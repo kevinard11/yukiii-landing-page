@@ -10,7 +10,7 @@ COPY . .
 
 # Kompilasi untuk K3s saat Docker membangun image, sebelum pod mulai.
 FROM source AS build
-RUN CGO_ENABLED=0 go build -trimpath -o /usr/local/bin/kevinside .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /usr/local/bin/kevinside .
 
 # Image Alpine ringan membawa binary serta CA sistem untuk koneksi TLS.
 FROM alpine:3.23 AS k3s
