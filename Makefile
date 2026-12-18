@@ -19,8 +19,6 @@ LOG_NETWORK_SUBNET := $(if $(strip $(LOG_NETWORK_SUBNET)),$(LOG_NETWORK_SUBNET),
 # Docker commands return to the prompt; use logs to follow output.
 up: wazuh-network
 	$(MAKE) -C "$(TRAEFIK_DIR)" local-up APP_MODE=compose
-	docker compose $(COMPOSE_ENV_ARGS) up --build -d --force-recreate postgres
-	$(MAKE) dev-postgres-ensure COMPOSE_ENV_FILE="$(COMPOSE_ENV_FILE)"
 	@set -e; \
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(docker compose $(COMPOSE_ENV_ARGS) config --environment | sed -n 's/^TOTP_ENCRYPTION_KEY=//p'); fi; \
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(sh scripts/totp-local-key.sh .totp.key); fi; \
@@ -101,8 +99,7 @@ dev-postgres: dev-postgres-start
 
 # Menyalakan PostgreSQL dan memastikan skrip database diterapkan.
 dev-postgres-start:
-	# Recreate to pick up bind-mount changes (for example /docker-bootstrap).
-	docker compose up -d --force-recreate postgres
+	docker compose $(COMPOSE_ENV_ARGS) up -d postgres
 	$(MAKE) dev-postgres-ensure
 
 # Menunggu PostgreSQL siap lalu menjalankan bootstrap database.
