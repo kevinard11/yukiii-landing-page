@@ -5,6 +5,9 @@ RUN CGO_ENABLED=0 GOFLAGS=-trimpath go install github.com/evanw/esbuild/cmd/esbu
 
 # Menyiapkan dependency Vue/Vite lalu menjalankan server development di container.
 FROM node:22-alpine AS source
+# Ambil patch keamanan paket Alpine pada image dasar.
+# hadolint ignore=DL3017
+RUN apk upgrade --no-cache
 
 WORKDIR /app
 

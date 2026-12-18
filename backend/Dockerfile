@@ -1,5 +1,8 @@
 # Siapkan dependency bersama untuk Compose dan build image K3s.
 FROM golang:1.26.12-alpine AS source
+# Ambil patch keamanan paket Alpine pada image dasar.
+# hadolint ignore=DL3017
+RUN apk upgrade --no-cache
 
 WORKDIR /app
 
