@@ -43,7 +43,7 @@
   [data-public-theme] .paper-label { color: #745950; }
 
   [data-public-theme="light"] :is(
-    .footer-heading, .footer-bottom, .footer-brand-column > p, .footer-note p, .feature-number,
+    .footer-heading, .footer-bottom, .footer-brand-column > p, .footer-note p,
     .profile-side-note p, .highlight-caption, .resume-section-heading > span, .experience-heading > span,
     .education-period, .education-gpa, .card-kicker, .project-overview > span, .project-contribution span,
     .password-guidance
@@ -136,7 +136,7 @@
     .eyebrow, .hero-description, .window-brand-text, .tiny-label, .mini-card-label,
     .mini-card small, .workspace-caption, .floating-note, .hero-bottom-row,
     .section-label, .intro-grid > p, .card-kicker, .project-card-copy p,
-    .features-heading-note, .feature-number, .feature-item p, .page-overline,
+    .feature-item p, .page-overline,
     .page-copy, .project-overview > span, .project-overview > p, .project-detail-meta, .project-detail-copy > p,
     .project-contribution span, .project-contribution b, .profile-role,
     .profile-headline, .profile-side-note p, .profile-about-copy > p, .highlight-caption,
