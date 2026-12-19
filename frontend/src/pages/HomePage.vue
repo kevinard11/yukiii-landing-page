@@ -8,7 +8,7 @@ import FeaturesSection from "../components/FeaturesSection.vue";
 </script>
 
 <template>
-  <div>
+  <div class="home-page">
     <HeroCarousel />
     <IntroSection />
     <ProjectSection />

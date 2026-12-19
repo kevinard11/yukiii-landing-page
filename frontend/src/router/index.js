@@ -92,8 +92,11 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
   // Setiap perpindahan halaman kembali ke bagian atas, kecuali posisi tersimpan saat tombol Back.
-  scrollBehavior(_to, _from, savedPosition) {
-    return savedPosition || { top: 0 };
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    // Pertahankan posisi panel ketika hanya pilihan simulasi yang berubah.
+    if (to.name === "try-features" && from.name === to.name) return false;
+    return { top: 0 };
   },
 });
 

@@ -43,7 +43,7 @@
   [data-public-theme] .paper-label { color: #745950; }
 
   [data-public-theme="light"] :is(
-    .footer-heading, .footer-bottom, .footer-brand-column > p, .footer-note p, .feature-number,
+    .footer-heading, .footer-bottom, .footer-brand-column > p, .footer-note p,
     .profile-side-note p, .highlight-caption, .resume-section-heading > span, .experience-heading > span,
     .education-period, .education-gpa, .card-kicker, .project-overview > span, .project-contribution span,
     .password-guidance
@@ -136,7 +136,7 @@
     .eyebrow, .hero-description, .window-brand-text, .tiny-label, .mini-card-label,
     .mini-card small, .workspace-caption, .floating-note, .hero-bottom-row,
     .section-label, .intro-grid > p, .card-kicker, .project-card-copy p,
-    .features-heading-note, .feature-number, .feature-item p, .page-overline,
+    .feature-item p, .page-overline,
     .page-copy, .project-overview > span, .project-overview > p, .project-detail-meta, .project-detail-copy > p,
     .project-contribution span, .project-contribution b, .profile-role,
     .profile-headline, .profile-side-note p, .profile-about-copy > p, .highlight-caption,
@@ -268,5 +268,47 @@
   [data-public-theme] :is(.game-option, .profile-game-story):is(:hover, :focus-visible) {
     border-color: #8971ec;
     box-shadow: inset 0 0 0 1px #8971ec, 0 6px 18px #4931bf21;
+  }
+}
+
+/* Efek kaca hanya untuk aksi Home. Padding dan garis sudah disiapkan
+   sebelum hover agar tombol lain tidak bergeser. */
+@media screen {
+  .home-page {
+    --glass-surface: linear-gradient(125deg, #ffffffcf, #ffffff59 55%, #c8d6ff80);
+    --glass-edge: #ffffffed;
+    --glass-text: #1c3990;
+    --glass-reflection: #ffffffb3;
+  }
+
+  [data-public-theme="dark"] .home-page,
+  .home-page .light-button {
+    --glass-surface: linear-gradient(125deg, #d1e5ff40, #738cd32e 55%, #abcaff3d);
+    --glass-edge: #d7e8ff80;
+    --glass-text: #fff;
+    --glass-reflection: #ffffff42;
+  }
+
+  [data-public-theme] .home-page .hero-actions a,
+  [data-public-theme] .home-page :is(.section-link, .light-button) {
+    border-radius: 13px;
+    white-space: nowrap;
+    transition: color 180ms, background-color 180ms, box-shadow 180ms, border-color 180ms;
+  }
+
+  .home-page .hero-actions .text-link,
+  .home-page .section-link {
+    padding: 12px 10px;
+    border: 1px solid transparent;
+  }
+
+  [data-public-theme] .home-page :is(.hero-actions a, .section-link, .light-button, .carousel-arrow):is(:hover, :focus-visible) {
+    color: var(--glass-text);
+    background: var(--glass-surface);
+    border-color: var(--glass-edge);
+    box-shadow: inset 0 1px 0 var(--glass-reflection), 0 5px 16px #203f8821;
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    text-decoration: none;
   }
 }

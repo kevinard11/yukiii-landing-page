@@ -3,7 +3,7 @@
   .content-width,
   .header-inner,
   .hero-section { width: min(100% - 44px, 1320px); }
-  .hero-slide { grid-template-columns: .95fr 1.05fr; gap: 18px; padding-inline: 51px; }
+  .hero-slide { grid-template-columns: .95fr 1.05fr; gap: 18px; padding-inline: 62px; }
   .hero-copy h1 { font-size: clamp(37px, 5vw, 52px); }
   .workspace-window { transform: perspective(1000px) rotateY(-4deg) rotateX(1deg) scale(.96); }
   .project-grid { gap: 15px; }
@@ -62,7 +62,7 @@
   .eyebrow { margin-bottom: 15px; font-size: 9px; }
   .hero-copy h1 { max-width: 490px; font-size: clamp(37px, 10vw, 52px); }
   .hero-description { max-width: 470px; margin-top: 15px; font-size: 13px; line-height: 1.65; }
-  .hero-actions { gap: 17px; margin-top: 21px; }
+  .hero-actions { margin-top: 21px; }
   .primary-button { min-height: 43px; padding-inline: 14px; font-size: 11px; }
   .text-link { font-size: 11px; }
   .hero-art { min-height: 300px; margin-top: 3px; justify-items: center; }
@@ -101,15 +101,6 @@
   .portfolio-window { width: 84%; height: 206px; }
   .portfolio-sun { width: 225px; height: 225px; }
 
-  .features-section { padding-top: 76px; padding-bottom: 81px; }
-  .features-section .section-heading-row h2 { max-width: 450px; }
-  .features-heading-note { max-width: 330px; }
-  .feature-list { margin-top: 27px; }
-  .feature-item { min-height: 98px; grid-template-columns: 24px 39px 1fr 15px; gap: 10px; }
-  .feature-icon { width: 33px; height: 33px; }
-  .feature-item h3 { font-size: 12px; }
-  .feature-item p { max-width: 255px; font-size: 10px; line-height: 1.5; }
-  .feature-arrow { font-size: 14px; }
 
   .footer-main { grid-template-columns: 1fr 1fr; gap: 35px 20px; padding-top: 38px; padding-bottom: 35px; }
   .footer-brand-column { grid-column: 1 / -1; }

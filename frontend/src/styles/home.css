@@ -12,12 +12,26 @@
 }
 
 .carousel-track {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 510px;
-  transition: transform 600ms cubic-bezier(0.22, 0.68, 0, 1);
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.carousel-track.is-dragging,
+.carousel-track.is-dragging a { cursor: grabbing; }
+
+.carousel-track.is-dragging .hero-slide,
+.hero-slide.is-repositioned {
+  transition: none;
 }
 
 .hero-slide {
+  grid-area: 1 / 1;
+  transition: transform 420ms cubic-bezier(.22, .68, 0, 1);
   position: relative;
   display: grid;
   min-width: 100%;
@@ -42,6 +56,7 @@
 }
 
 .hero-copy {
+  container-type: inline-size;
   position: relative;
   z-index: 2;
   max-width: 475px;
@@ -85,10 +100,18 @@
 }
 
 .hero-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
   align-items: center;
-  gap: 23px;
+  gap: 8px;
   margin-top: 29px;
+}
+
+.hero-actions a { text-align: center; }
+
+@container (min-width: 435px) {
+  .hero-actions { grid-template-columns: repeat(4, max-content); gap: 4px; }
+  .hero-actions .primary-button { padding-inline: 13px; }
 }
 
 .primary-button {
@@ -526,4 +549,41 @@
   color: var(--muted);
   font-size: 15px;
   line-height: 1.8;
+}
+
+.carousel-playback {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin-right: 10px;
+  color: var(--blue);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.carousel-playback:is(:hover, :focus-visible) {
+  background: var(--action-tint);
+  color: var(--action-color);
+}
+
+.hero-bottom-row .carousel-dots { margin-right: auto; }
+
+/* Hanya ilustrasi yang mengikuti kursor. Transformasi perspektif bawaan
+   pada jendela tetap berlaku karena gerakan diterapkan ke pembungkusnya. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hero-art {
+    transition: transform 380ms ease-out, scale 420ms ease-out;
+  }
+
+  .hero-frame:hover .hero-art {
+    transform: perspective(1000px) translateX(calc(var(--hero-offset, 0) * 10px))
+      rotateY(calc(var(--hero-offset, 0) * 9deg))
+      rotateZ(calc(var(--hero-offset, 0) * 2deg));
+    scale: 1.055;
+    transition-duration: 180ms, 420ms;
+  }
 }
