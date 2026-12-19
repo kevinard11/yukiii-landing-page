@@ -1,0 +1,63 @@
+// Contoh penggunaan fitur dengan data ilustratif, tanpa membaca data akun.
+export const heroHighlights = [
+  {
+    eyebrow: "Sorotan fitur · Dashboard",
+    title: "Mulai dari tugas yang paling dekat tenggatnya.",
+    description: "Cek tugas yang perlu perhatian, agenda hari ini, dan catatan terakhir dari Dashboard.",
+    action: "Buka Dashboard",
+    route: "/dashboard",
+    tone: "lavender",
+    icon: "M3 3h7v10H3ZM14 3h7v6h-7ZM3 17h7v4H3ZM14 13h7v8h-7Z",
+    visualTitle: "Pagi di ruang kerja",
+    steps: [
+      ["To-Do", "Periksa revisi yang jatuh tempo hari ini"],
+      ["Kalender", "Cek jadwal presentasi tim"],
+      ["Pages", "Buka kembali catatan rapat terakhir"],
+    ],
+  },
+  {
+    eyebrow: "Sorotan fitur · Kalender",
+    title: "Beri waktu untuk setiap rencana.",
+    description: "Pilih hari, atur jam mulai dan selesai, lalu lihat agenda yang sudah kamu buat di Kalender.",
+    action: "Buka Kalender",
+    route: "/dashboard/calendar",
+    tone: "blue",
+    icon: "M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 15l3 3 5-5",
+    visualTitle: "Agenda hari ini",
+    steps: [
+      ["08.30", "Susun rencana mingguan"],
+      ["13.00", "Diskusi desain dengan tim"],
+      ["16.30", "Tinjau hasil pekerjaan"],
+    ],
+  },
+  {
+    eyebrow: "Sorotan fitur · Snippet",
+    title: "Kode favorit, siap disalin lagi.",
+    description: "Simpan potongan kode, beri tanda bintang, lalu temukan kembali lewat pencarian atau filter bahasa.",
+    action: "Buka Snippet",
+    route: "/dashboard/snippets",
+    tone: "peach",
+    icon: "m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
+    visualTitle: "Koleksi kode pribadi",
+    steps: [
+      ["Simpan", "Beri judul dan pilih bahasa Python"],
+      ["Favorit", "Tandai kode yang sering dipakai"],
+      ["Salin", "Buka Favorit saya dan salin kodenya"],
+    ],
+  },
+  {
+    eyebrow: "Enjoy · Minesweeper",
+    title: "Satu ronde pendek di sela kesibukan.",
+    description: "Langsung main tanpa login. Masuk dengan akun untuk menyimpan progres dan mencatat hasil di papan peringkat.",
+    action: "Main sekarang",
+    route: "/enjoy/minesweeper",
+    tone: "blue",
+    icon: "M7 6h10q3 0 4 6l1 5q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-5q1-6 4-6ZM6 11h4m-2-2v4m7-1h.1M18 10h.1",
+    visualTitle: "Cara bermain",
+    steps: [
+      ["Buka", "Pilih petak dan baca angka petunjuk"],
+      ["Tandai", "Pasang bendera di lokasi ranjau"],
+      ["Perluas", "Klik angka saat bendera sudah sesuai"],
+    ],
+  },
+];

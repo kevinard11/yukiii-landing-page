@@ -3,7 +3,7 @@
   .content-width,
   .header-inner,
   .hero-section { width: min(100% - 44px, 1320px); }
-  .hero-slide { grid-template-columns: .95fr 1.05fr; gap: 18px; padding-inline: 51px; }
+  .hero-slide { grid-template-columns: .95fr 1.05fr; gap: 18px; padding-inline: 62px; }
   .hero-copy h1 { font-size: clamp(37px, 5vw, 52px); }
   .workspace-window { transform: perspective(1000px) rotateY(-4deg) rotateX(1deg) scale(.96); }
   .project-grid { gap: 15px; }
@@ -62,7 +62,7 @@
   .eyebrow { margin-bottom: 15px; font-size: 9px; }
   .hero-copy h1 { max-width: 490px; font-size: clamp(37px, 10vw, 52px); }
   .hero-description { max-width: 470px; margin-top: 15px; font-size: 13px; line-height: 1.65; }
-  .hero-actions { gap: 17px; margin-top: 21px; }
+  .hero-actions { margin-top: 21px; }
   .primary-button { min-height: 43px; padding-inline: 14px; font-size: 11px; }
   .text-link { font-size: 11px; }
   .hero-art { min-height: 300px; margin-top: 3px; justify-items: center; }
