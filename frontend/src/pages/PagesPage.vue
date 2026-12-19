@@ -1,4 +1,6 @@
 <script setup>
+import PageTopology from "../components/PageTopology.vue";
+import { isTopologyTable } from "../utils/pageTopology.js";
 import { can } from "../stores/permissions.js";
 // onMounted memuat daftar dokumen dan task yang dapat ditautkan ke halaman.
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
@@ -561,6 +563,7 @@ onMounted(() => {
             <aside v-else-if="block.type === 'callout'" class="page-content-callout" :class="`callout-${block.data.variant || 'info'}`">{{ block.data.text }}</aside>
             <ul v-else-if="block.type === 'bullet_list'" class="page-content-list"><li v-for="(item, itemIndex) in block.data.items" :key="itemIndex">{{ item }}</li></ul>
             <ol v-else-if="block.type === 'ordered_list'" class="page-content-list"><li v-for="(item, itemIndex) in block.data.items" :key="itemIndex">{{ item }}</li></ol>
+            <PageTopology v-else-if="block.type === 'table' && isTopologyTable(block.data.rows)" :rows="block.data.rows" />
             <div v-else-if="block.type === 'table'" class="page-content-table-wrap"><table class="page-content-table"><tbody><tr v-for="(row, rowIndex) in block.data.rows" :key="rowIndex"><template v-for="(cell, cellIndex) in row" :key="cellIndex"><th v-if="rowIndex === 0">{{ cell }}</th><td v-else>{{ cell }}</td></template></tr></tbody></table></div>
             <hr v-else-if="block.type === 'divider'" class="page-content-divider" />
             <figure v-else-if="block.type === 'image'" class="page-content-image">
