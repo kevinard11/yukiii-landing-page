@@ -75,7 +75,7 @@
     border-color: var(--line);
   }
 
-  [data-public-theme="dark"] :is(.brand-name, .main-nav > a, .signed-in-name) { color: var(--ink); }
+  [data-public-theme="dark"] :is(.brand-name, .signed-in-name) { color: var(--ink); }
 
   /* Latar kecil menjaga dua logo asli tetap kontras tanpa memfilter gambar. */
   [data-public-theme="dark"] .brand-logo {
@@ -84,17 +84,13 @@
     background: #edf2ff;
   }
 
-  [data-public-theme="dark"] :is(.site-theme-toggle, .menu-toggle, .login-button, .carousel-arrow, .resume-print-button) {
+  [data-public-theme="dark"] :is(.site-theme-toggle, .menu-toggle, .carousel-arrow, .resume-print-button) {
     border-color: var(--public-control-border);
     background: var(--public-control);
     color: var(--ink);
   }
 
-  [data-public-theme="dark"] :is(.main-nav > a:hover, .main-nav > a.is-active) {
-    color: var(--blue-dark);
-  }
-
-  [data-public-theme="dark"] :is(.site-theme-toggle:hover, .login-button:hover, .main-nav > a.login-button.is-active, .carousel-arrow:hover, .resume-print-button:hover) {
+  [data-public-theme="dark"] :is(.site-theme-toggle:hover, .carousel-arrow:hover, .resume-print-button:hover) {
     background: #334d72;
     color: var(--ink);
   }
@@ -157,7 +153,7 @@
     .profile-highlight-card > span, .profile-highlight-card > b, .github-link, .github-link span,
     .capability-arrow, .capability-number, .feature-note span, .resume-contact-details span,
     .resume-contact-details a, .resume-print-button span, .resume-section-label, .experience-index,
-    .education-gpa b, .recognition-icon, .recognition-type, .auth-eyebrow, .auth-switch a, .try-grid a
+    .education-gpa b, .recognition-type, .auth-eyebrow, .auth-switch a, .try-grid a
   ) { color: var(--blue); }
 
   [data-public-theme="dark"] :is(
@@ -208,8 +204,69 @@
     border-color: var(--line);
     background: var(--public-surface);
   }
-  [data-public-theme="dark"] .main-nav > a.is-active:not(.login-button) {
-    background: var(--public-control);
-    color: var(--blue-dark);
+}
+
+/* Interaksi bersama untuk halaman publik, tanpa mengubah workspace atau cetak CV. */
+@media screen {
+  [data-public-theme] {
+    --action-color: #4931bf;
+    --action-tint: #ebe7ff;
+  }
+
+  [data-public-theme="dark"] {
+    --action-color: #e1d9ff;
+    --action-tint: #403666;
+  }
+
+  [data-public-theme] :is(
+    .text-link, .section-link, .profile-contact, .resume-contact-details a,
+    .footer-column a, .try-grid a, .auth-switch a, .auth-totp-actions button, summary
+  ) {
+    border-radius: 4px;
+    transition: background-color 160ms, color 160ms, box-shadow 160ms;
+  }
+
+  [data-public-theme] :is(
+    .text-link, .section-link, .profile-contact, .resume-contact-details a,
+    .footer-column a, .try-grid a, .auth-switch a, .auth-totp-actions button, summary
+  ):is(:hover, :focus-visible) {
+    background-color: var(--action-tint);
+    color: var(--action-color);
+    box-shadow: 0 0 0 4px var(--action-tint);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+
+  [data-public-theme] .brand:is(:hover, :focus-visible) .brand-name {
+    color: var(--action-color);
+  }
+
+  [data-public-theme] :is(.primary-button, .try-grid button):not(:disabled):is(:hover, :focus-visible) {
+    background: #593dcc;
+    border-color: #8069ee;
+    color: white;
+    box-shadow: 0 5px 14px #5133b933;
+  }
+
+  [data-public-theme] :is(
+    .light-button, .resume-print-button, .carousel-arrow, .site-theme-toggle,
+    .menu-toggle, .game-back, .identity-choice label, .try-grid label
+  ):is(:hover, :focus-visible) {
+    background: var(--action-tint);
+    color: var(--action-color);
+    border-color: var(--action-color);
+  }
+
+  [data-public-theme] .carousel-dots button:is(:hover, :focus-visible) {
+    background: var(--action-color);
+  }
+
+  [data-public-theme] :is(.auth-input, .try-grid input, .try-grid textarea):hover {
+    border-color: var(--blue);
+  }
+
+  [data-public-theme] :is(.game-option, .profile-game-story):is(:hover, :focus-visible) {
+    border-color: #8971ec;
+    box-shadow: inset 0 0 0 1px #8971ec, 0 6px 18px #4931bf21;
   }
 }

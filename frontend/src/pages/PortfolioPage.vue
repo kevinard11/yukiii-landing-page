@@ -1,5 +1,6 @@
 <script setup>
 // Data CV dan identitas kontak dipisahkan supaya informasi profesional mudah diperbarui.
+import ResumeIcon from "../components/ResumeIcon.vue";
 import PageIntro from "../components/PageIntro.vue";
 import { profileContent } from "../data/profileContent.js";
 import { resumeContent } from "../data/resumeContent.js";
@@ -41,13 +42,23 @@ function printResume() {
     </section>
 
     <section class="content-width resume-summary">
-      <p class="resume-section-label">PROFILE</p>
+      <h2 class="resume-section-label">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0Z" />
+        </svg>
+        PROFILE
+      </h2>
       <p>{{ resumeContent.summary }}</p>
     </section>
 
     <section class="content-width resume-section">
       <div class="resume-section-heading">
-        <p class="resume-section-label">EXPERIENCE OF WORK</p>
+        <h2 class="resume-section-label">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 7V4h8v3M3 7h18v13H3ZM3 12q9 4 18 0m-9 1v3" />
+          </svg>
+          WORK EXPERIENCE
+        </h2>
         <span>01 — 07</span>
       </div>
       <div class="experience-list">
@@ -62,7 +73,7 @@ function printResume() {
           <div class="experience-main">
             <div class="experience-heading">
               <div>
-                <h2>{{ item.role }}</h2>
+                <h2>{{ item.role }} <ResumeIcon :name="item.icon" /></h2>
                 <p>{{ item.company }}</p>
               </div>
               <span v-if="item.duration">{{ item.duration }}</span>
@@ -78,7 +89,12 @@ function printResume() {
     <section class="content-width resume-lower-grid">
       <div class="resume-lower-column">
         <div class="resume-section-heading">
-          <p class="resume-section-label">EDUCATION</p>
+          <h2 class="resume-section-label">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 9l10-5 10 5-10 5ZM6 11v6q6 5 12 0v-6m4-2v7" />
+            </svg>
+            EDUCATION
+          </h2>
           <span>02</span>
         </div>
         <article
@@ -87,7 +103,7 @@ function printResume() {
           class="education-item"
         >
           <span class="education-period">{{ education.period }}</span>
-          <h2>{{ education.degree }}</h2>
+          <h2>{{ education.degree }} <ResumeIcon :name="education.icon" /></h2>
           <p>{{ education.institution }}</p>
           <span class="education-gpa"
             >GPA <b>{{ education.gpa }}</b></span
@@ -97,21 +113,24 @@ function printResume() {
 
       <div class="resume-lower-column">
         <div class="resume-section-heading">
-          <p class="resume-section-label">AWARD & VOLUNTEER</p>
+          <h2 class="resume-section-label">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 2v6m-4 1h8" />
+            </svg>
+            AWARD & VOLUNTEER
+          </h2>
           <span>03</span>
         </div>
         <article class="resume-recognition-card award-card">
-          <span class="recognition-icon">✦</span>
           <p class="recognition-type">AWARD · {{ resumeContent.award.year }}</p>
-          <h2>{{ resumeContent.award.title }}</h2>
+          <h2>{{ resumeContent.award.title }} <ResumeIcon name="medal" /></h2>
           <p>{{ resumeContent.award.organization }}</p>
         </article>
         <article class="resume-recognition-card volunteer-card">
-          <span class="recognition-icon">✳</span>
           <p class="recognition-type">
             VOLUNTEER · {{ resumeContent.volunteer.year }}
           </p>
-          <h2>{{ resumeContent.volunteer.role }}</h2>
+          <h2>{{ resumeContent.volunteer.role }} <ResumeIcon name="megaphone" /></h2>
           <p>{{ resumeContent.volunteer.organization }}</p>
         </article>
       </div>
@@ -119,13 +138,18 @@ function printResume() {
 
     <section class="content-width resume-skills">
       <div class="resume-section-heading">
-        <p class="resume-section-label">SKILLS & TECHNOLOGIES</p>
+        <h2 class="resume-section-label">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />
+          </svg>
+          SKILLS & TECHNOLOGIES
+        </h2>
         <span>04</span>
       </div>
       <div class="resume-skill-tags">
-        <span v-for="skill in resumeContent.skills" :key="skill">{{
-          skill
-        }}</span>
+        <span v-for="skill in resumeContent.skills" :key="skill.name">
+          {{ skill.name }} <ResumeIcon :name="skill.icon" />
+        </span>
       </div>
     </section>
   </div>
