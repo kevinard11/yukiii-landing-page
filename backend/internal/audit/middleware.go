@@ -63,7 +63,7 @@ func shouldRecord(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/api/health", "/api/health/minio", "/api/health/wazuh", "/api/health/frontend", "/api/health/nginx", "/api/rbac/me", "/session":
+	case "/api/health", "/api/health/minio", "/api/health/wazuh", "/api/health/frontend", "/api/health/nginx", "/api/health/traefik", "/api/rbac/me", "/session":
 		return false
 	}
 	return r.URL.Path != "/swagger" && !strings.HasPrefix(r.URL.Path, "/swagger/") && !strings.HasPrefix(r.URL.Path, "/swagger-")

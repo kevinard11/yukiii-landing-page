@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minesweeper sedang tidak tersedia</title>
+  <script src="/apps/minesweeper/retry.js" defer></script>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: clamp(1rem, 5vw, 3rem); background: light-dark(#edf5fa, #111a2b); color: light-dark(#17283a, #e8efff); }
+    main { max-width: 34rem; margin: auto; padding: clamp(1.3rem, 5vw, 2.6rem); border: 1px solid light-dark(#ccdaeb, #354766); border-radius: 1.1rem; background: light-dark(#fbfdff, #1b2941); }
+    .flag { display: grid; width: 3rem; height: 3rem; place-items: center; border-radius: .8rem; background: #ffdf96; color: #532c22; font-size: 1.5rem; }
+    h1 { margin: 1rem 0 .55rem; font-size: clamp(1.25rem, 4vw, 1.9rem); }
+    p { margin: 0 0 1.25rem; line-height: 1.6; }
+    button { font: inherit; border: 0; cursor: pointer; display: inline-block; padding: .65rem 1rem; border-radius: .55rem; background: #3158ba; color: #fff; font-weight: 650; text-decoration: none; }
+    button:enabled:hover { background: #233f93; }
+    button:disabled { background: light-dark(#e0e8f5, #324562); color: light-dark(#435673, #d3dff5); cursor: not-allowed; }
+    dialog { width: min(26rem, calc(100% - 2rem)); padding: 1.4rem; border: 1px solid light-dark(#ccdaeb, #354766); border-radius: .9rem; background: light-dark(#fbfdff, #1b2941); color: inherit; }
+    dialog::backdrop { background: #111a2b88; }
+    dialog h2 { margin: 0 0 .55rem; font-size: 1.15rem; }
+    button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="flag" aria-hidden="true">⚑</span>
+    <h1>Minesweeper sedang tidak tersedia</h1>
+    <p>Papan belum bisa dimuat.{{if .}} Progres akun yang sudah tersimpan bisa dilanjutkan saat layanan kembali.{{end}}</p>
+    <button id="retry" type="button" data-retry-url="/apps/minesweeper/{{if .}}?account=1{{end}}">Coba lagi</button>
+    <p id="retry-status" role="status"></p>
+    <dialog id="offline-dialog" aria-labelledby="offline-title">
+      <h2 id="offline-title">Minesweeper belum siap</h2>
+      <p>Layanan masih belum bisa dihubungi. Coba lagi beberapa saat lagi.</p>
+      <button id="offline-close" type="button" autofocus>Tutup</button>
+    </dialog>
+  </main>
+</body>
+</html>

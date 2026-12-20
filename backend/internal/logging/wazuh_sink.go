@@ -178,6 +178,12 @@ func (s *WazuhSink) forwardLoop() {
 
 // flushPending mengirim pending untuk pencatatan dan pengiriman log.
 func (s *WazuhSink) flushPending() {
+	// Lewati probe jaringan saat tidak ada log yang menunggu.
+	info, err := os.Stat(s.queuePath)
+	if err != nil || info.Size() == 0 {
+		return
+	}
+
 	// Pertahankan antrean saat probe Wazuh gagal.
 	if s.probe != nil {
 		ctx, cancel := context.WithTimeout(s.ctx, wazuhProbeTimeout)

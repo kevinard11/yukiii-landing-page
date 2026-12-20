@@ -3,7 +3,7 @@
   position: sticky;
   z-index: 20;
   top: 0;
-  height: 76px;
+  height: 94px;
   border-bottom: 1px solid rgba(226, 231, 240, 0.9);
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(16px);
@@ -39,88 +39,118 @@
 
 .main-nav {
   display: flex;
-  height: 100%;
   align-items: center;
-  gap: clamp(18px, 2.6vw, 38px);
+  gap: clamp(4px, 1.25vw, 22px);
 }
 
-.main-nav > a {
+.nav-icon {
   position: relative;
-  display: inline-flex;
-  height: 100%;
-  align-items: center;
-  color: #3d4a60;
-  font-size: 13px;
-  transition: color 160ms ease;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  color: var(--muted);
+  transition: color 160ms, background-color 160ms, box-shadow 160ms;
 }
 
-/* RouterLink login memakai tombol visual, jadi tidak mengikuti tinggi link navigasi biasa. */
-.main-nav > a.login-button { height: 39px; }
-.main-nav > .login-button::after { display: none; }
-.signed-in-name { max-width: 130px; overflow: hidden; color: #52627a; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.nav-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
-.main-nav > a::after {
-  position: absolute;
-  right: 0;
-  bottom: 18px;
-  left: 0;
-  height: 2px;
-  transform: scaleX(0);
-  transform-origin: left;
-  background: var(--blue);
+.nav-icon.is-active {
+  background: color-mix(in srgb, var(--blue) 13%, transparent);
+  color: var(--blue-dark);
+}
+
+.nav-icon.is-active::after {
   content: "";
-  transition: transform 180ms ease;
-}
-
-.main-nav > a:hover {
-  color: var(--blue-dark);
-}
-
-.main-nav > a.is-active {
-  color: var(--blue-dark);
-  font-weight: 700;
-}
-
-.main-nav > a:hover::after {
-  transform: scaleX(1);
-}
-
-.main-nav > a.is-active::after {
-  transform: scaleX(1);
-}
-
-.main-nav > a.login-button.is-active {
-  border-color: #8799df;
-  background: #f1f4ff;
+  position: absolute;
+  bottom: -7px;
+  width: 14px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--blue);
 }
 
 .login-button {
-  display: inline-flex;
-  min-height: 39px;
-  align-items: center;
-  justify-content: center;
-  gap: 15px;
-  padding: 0 16px;
-  border: 1px solid #cdd6e6;
-  border-radius: 4px;
-  background: #fff;
-  color: #263b66;
-  cursor: pointer;
+  margin-left: clamp(6px, 1vw, 16px);
+  padding: 0 10px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: #3158d4;
+  color: white;
   font-size: 13px;
+  cursor: pointer;
+}
+
+.main-nav :is(.nav-icon, .login-button):is(:hover, :focus-visible) {
+  background: var(--blue-dark);
+  color: var(--paper);
+  box-shadow: 0 5px 14px #3158d42b;
+}
+
+/* Label mengambang di bawah indikator tanpa menggeser konten halaman. */
+.nav-icon::before {
+  content: attr(aria-label);
+  position: absolute;
+  top: calc(100% + 11px);
+  z-index: 1;
+  left: 50%;
+  transform: translate(-50%, -4px);
+  padding: 6px 13px;
+  border-radius: 10px;
+  box-shadow: 0 5px 14px #12203a26;
+  white-space: nowrap;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 15px;
   font-weight: 650;
-  transition: border-color 160ms ease, background 160ms ease;
+  line-height: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms, transform 140ms;
 }
 
-.login-button:hover {
-  border-color: #7289d6;
-  background: #f5f7ff;
+.nav-icon:is(:hover, :focus-visible)::before {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
-.login-button span {
-  color: var(--blue);
-  font-size: 16px;
+.signed-in-name {
+  min-width: 0;
+  max-width: 130px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.menu-toggle {
-  display: none;
+.menu-toggle { display: none; }
+
+/* Ruang kiri dan kanan sama agar enam tujuan utama berada di tengah layar. */
+@media (min-width: 981px) {
+  .header-inner { position: relative; }
+  .main-nav {
+    margin-inline: auto;
+    gap: clamp(16px, 2vw, 34px);
+  }
+  .site-brand-group { width: 220px; }
+  .header-inner::after { content: ""; width: 220px; }
+  .main-nav .login-button {
+    position: absolute;
+    right: 0;
+  }
+  .main-nav .signed-in-name {
+    position: absolute;
+    right: 90px;
+  }
 }

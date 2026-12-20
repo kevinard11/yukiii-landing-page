@@ -1,30 +1,32 @@
 // createRouter memetakan URL browser ke komponen halaman yang berbeda.
 import { createRouter, createWebHistory } from "vue-router";
-import MinesweeperPage from "../pages/MinesweeperPage.vue";
-import CalendarPage from "../pages/CalendarPage.vue";
 import HomePage from "../pages/HomePage.vue";
-import ProfilePage from "../pages/ProfilePage.vue";
-import ProjectsPage from "../pages/ProjectsPage.vue";
-import PortfolioPage from "../pages/PortfolioPage.vue";
-import FeaturesPage from "../pages/FeaturesPage.vue";
-import TryFeaturesPage from "../pages/TryFeaturesPage.vue";
-import LoginPage from "../pages/LoginPage.vue";
-import SignupPage from "../pages/SignupPage.vue";
-import DashboardPage from "../pages/DashboardPage.vue";
-import HealthcheckPage from "../pages/HealthcheckPage.vue";
-import TodoPage from "../pages/TodoPage.vue";
-import PagesPage from "../pages/PagesPage.vue";
-import AlbumPage from "../pages/AlbumPage.vue";
-import AdminSettingsPage from "../pages/AdminSettingsPage.vue";
-import UserProfilePage from "../pages/UserProfilePage.vue";
-import TrashPage from "../pages/TrashPage.vue";
-import SnippetPage from "../pages/SnippetPage.vue";
-import AuditLogPage from "../pages/AuditLogPage.vue";
-import RolesPage from "../pages/RolesPage.vue";
 import { mayOpenRoute, workspaceHome } from "./privateNavigation.js";
 import { canOpen, loadPermissions } from "../stores/permissions.js";
-import AuthenticatedLayout from "../layouts/AuthenticatedLayout.vue";
 import { authSessionReady, isAuthenticated, restoreAuthSession } from "../stores/authSession.js";
+
+// Halaman di luar beranda dimuat saat rutenya dibuka.
+const MinesweeperPage = () => import("../pages/MinesweeperPage.vue");
+const CalendarPage = () => import("../pages/CalendarPage.vue");
+const ProfilePage = () => import("../pages/ProfilePage.vue");
+const ProjectsPage = () => import("../pages/ProjectsPage.vue");
+const PortfolioPage = () => import("../pages/PortfolioPage.vue");
+const FeaturesPage = () => import("../pages/FeaturesPage.vue");
+const TryFeaturesPage = () => import("../pages/TryFeaturesPage.vue");
+const LoginPage = () => import("../pages/LoginPage.vue");
+const SignupPage = () => import("../pages/SignupPage.vue");
+const DashboardPage = () => import("../pages/DashboardPage.vue");
+const HealthcheckPage = () => import("../pages/HealthcheckPage.vue");
+const TodoPage = () => import("../pages/TodoPage.vue");
+const PagesPage = () => import("../pages/PagesPage.vue");
+const AlbumPage = () => import("../pages/AlbumPage.vue");
+const AdminSettingsPage = () => import("../pages/AdminSettingsPage.vue");
+const UserProfilePage = () => import("../pages/UserProfilePage.vue");
+const TrashPage = () => import("../pages/TrashPage.vue");
+const SnippetPage = () => import("../pages/SnippetPage.vue");
+const AuditLogPage = () => import("../pages/AuditLogPage.vue");
+const RolesPage = () => import("../pages/RolesPage.vue");
+const AuthenticatedLayout = () => import("../layouts/AuthenticatedLayout.vue");
 
 // Daftar route memisahkan setiap halaman supaya navigasi tidak bergantung pada anchor satu halaman.
 const routes = [
@@ -90,8 +92,11 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
   // Setiap perpindahan halaman kembali ke bagian atas, kecuali posisi tersimpan saat tombol Back.
-  scrollBehavior(_to, _from, savedPosition) {
-    return savedPosition || { top: 0 };
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    // Pertahankan posisi panel ketika hanya pilihan simulasi yang berubah.
+    if (to.name === "try-features" && from.name === to.name) return false;
+    return { top: 0 };
   },
 });
 

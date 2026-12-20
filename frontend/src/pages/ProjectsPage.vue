@@ -1,8 +1,8 @@
 <script setup>
 // PageIntro menyamakan pola judul halaman dengan halaman landing lainnya.
 import PageIntro from "../components/PageIntro.vue";
-// Data karya dan roadmap berada di modul khusus agar mudah Anda edit.
-import { nextSteps, projects } from "../data/projectsContent.js";
+// Data karya dan repositori berada di modul khusus agar mudah Anda edit.
+import { kevinsideRepositories, projects } from "../data/projectsContent.js";
 </script>
 
 <template>
@@ -11,21 +11,20 @@ import { nextSteps, projects } from "../data/projectsContent.js";
       number="02"
       eyebrow="PROJECT"
       title="Karya, eksperimen, dan hal yang terus saya kembangkan."
-      description="Beberapa project yang pernah dan sedang saya kerjakan, dari backend aplikasi hingga prototype berbasis AI."
+      description="KevInside, repositori pendukungnya, dan eksperimen lain yang pernah saya kerjakan."
     />
 
-    <section class="content-width project-overview" aria-label="Ringkasan project">
-      <span><b>03</b> PROJECTS</span>
-      <span><b>01</b> PROTOTYPE</span>
-      <span><b>05+</b> TECHNOLOGIES</span>
-      <p>Dipelajari dengan praktik. Dibangun untuk menyelesaikan masalah nyata.</p>
-    </section>
-
     <section class="content-width project-list" aria-label="Daftar project">
-      <article v-for="project in projects" :key="project.number" class="project-detail-card">
-        <div class="project-detail-visual" :class="project.visual" aria-hidden="true">
-          <span class="project-detail-index">{{ project.number }} / SELECTED WORK</span>
-          <div class="project-visual-art"><span>{{ project.symbol }}</span><i></i><b></b></div>
+      <article v-for="project in projects" :key="project.number" class="project-detail-card" :class="project.visual">
+        <div class="project-detail-visual" aria-hidden="true">
+          <div class="project-visual-art">
+            <span v-if="project.visual === 'project-kevinside'">
+              <img src="/assets/kevinside-logo.svg" alt="" />
+            </span>
+            <span v-else>{{ project.symbol }}</span>
+            <i></i>
+            <b></b>
+          </div>
           <span class="project-visual-caption">{{ project.name }}</span>
         </div>
 
@@ -43,9 +42,16 @@ import { nextSteps, projects } from "../data/projectsContent.js";
       </article>
     </section>
 
-    <section class="content-width project-roadmap" aria-labelledby="roadmap-title">
-      <div class="roadmap-copy"><p class="page-overline">NEXT CHAPTER</p><h2 id="roadmap-title">Berikutnya, belajar membangun di skala yang lebih besar.</h2><p>Teknologi yang ingin saya pelajari untuk langkah selanjutnya.</p></div>
-      <div class="roadmap-steps"><span v-for="(step, index) in nextSteps" :key="step"><b>0{{ index + 1 }}</b>{{ step }}</span></div>
+    <section id="kevinside-repositories" class="content-width project-repositories" aria-labelledby="repositories-title">
+      <h2 id="repositories-title">Repositori KevInside</h2>
+      <p>Dari aplikasi dan game hingga layanan pendukung dan lingkungan deployment.</p>
+      <ul class="repository-grid">
+        <li v-for="repo in kevinsideRepositories" :key="repo.name">
+          <p class="page-overline">{{ repo.role }}</p>
+          <a class="section-link" :href="repo.url" target="_blank" rel="noopener noreferrer">{{ repo.name }} ↗</a>
+          <p>{{ repo.summary }}</p>
+        </li>
+      </ul>
     </section>
   </div>
 </template>

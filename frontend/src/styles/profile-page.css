@@ -24,6 +24,38 @@
 .profile-about { display: grid; grid-template-columns: .85fr 1fr; gap: 10%; padding-block: 105px 110px; }
 .profile-section-heading .page-overline { margin: 0 0 23px; }
 .profile-section-heading h2 { margin: 0; color: #202e47; font-size: clamp(34px, 4vw, 50px); font-weight: 570; letter-spacing: -.06em; line-height: 1.08; }
+.profile-game-story {
+  --mine-size: clamp(5rem, 9vw, 7.25rem);
+  --mine-glyph-size: .9rem;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  min-height: 8rem;
+  margin-top: clamp(1.35rem, 4vw, 2.5rem);
+  padding: 1.1rem 1.25rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, #946cf3 25%, var(--line));
+  border-radius: 1rem;
+  background: linear-gradient(135deg, color-mix(in srgb, #a98bf8 21%, var(--paper)), color-mix(in srgb, #f5ac74 20%, var(--paper)));
+  color: var(--ink);
+  font-size: .9rem;
+  font-weight: 700;
+}
+.profile-game-story::before {
+  position: absolute;
+  inset: -55% auto auto -11%;
+  z-index: -1;
+  width: 12rem;
+  aspect-ratio: 1;
+  border: 1px solid #9775ef69;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.2rem #9a77ea20, 0 0 0 2.5rem #a58ce319;
+  content: "";
+}
+.profile-game-story:hover > span { text-decoration: underline; text-underline-offset: .2em; }
 .profile-about-copy > p { margin: 0 0 15px; color: #65738a; font-size: 14px; line-height: 1.9; }
 .interest-block { margin-top: 32px; }
 .interest-block > .page-overline { font-size: 9px; }

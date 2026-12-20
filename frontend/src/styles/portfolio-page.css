@@ -11,7 +11,30 @@
 .resume-print-button { display: inline-flex; min-height: 38px; align-items: center; gap: 16px; padding: 0 13px; border: 1px solid #cfd7e6; border-radius: 3px; background: white; color: #35496f; cursor: pointer; font-size: 10px; font-weight: 650; white-space: nowrap; }
 .resume-print-button span { color: #6478d3; font-size: 15px; }
 .resume-summary { display: grid; grid-template-columns: 190px 1fr; gap: 30px; padding-block: 46px; border-bottom: 1px solid var(--line); }
-.resume-section-label { margin: 0; color: #6678c9; font-size: 9px; font-weight: 750; letter-spacing: .16em; }
+.resume-section-label {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: 10px;
+  margin: 0;
+  color: #4054ac;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .1em;
+}
+.resume-section-label svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
 .resume-summary > p:last-child { max-width: 880px; margin: 0; color: #53627a; font-size: 13px; line-height: 1.9; }
 .resume-section { padding-top: 54px; }
 .resume-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 17px; }
@@ -20,7 +43,7 @@
 .experience-item { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 18px; padding: 27px 0 29px; border-bottom: 1px solid #e7eaf0; }
 .experience-index { padding-top: 3px; color: #8090d2; font-size: 10px; font-weight: 700; letter-spacing: .08em; }
 .experience-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 22px; }
-.experience-heading h2, .education-item h2, .resume-recognition-card h2 { margin: 0; color: #26354e; font-size: 16px; font-weight: 670; letter-spacing: -.025em; }
+.experience-heading h2, .education-item h2, .resume-recognition-card h2 { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 0; color: #26354e; font-size: 16px; font-weight: 670; letter-spacing: -.025em; }
 .experience-heading p { margin: 6px 0 0; color: #6b7890; font-size: 11px; }
 .experience-heading > span { padding-top: 2px; color: #8a95a7; font-size: 9px; white-space: nowrap; }
 .experience-main ul { display: grid; gap: 8px; margin: 16px 0 0; padding-left: 17px; color: #68768b; font-size: 11px; line-height: 1.8; }
@@ -32,14 +55,13 @@
 .education-item > p, .resume-recognition-card > p:last-child { margin: 5px 0 0; color: #6c7990; font-size: 10px; }
 .education-gpa { position: absolute; top: 48px; right: 0; color: #8994a7; font-size: 8px; }
 .education-gpa b { display: block; margin-top: 4px; color: #405581; font-size: 13px; }
-.resume-recognition-card { position: relative; min-height: 145px; margin-top: 16px; padding: 21px 48px 20px 20px; border: 1px solid #e7eaf0; background: white; }
-.recognition-icon { position: absolute; top: 17px; right: 17px; color: #6579d1; font-size: 18px; }
+.resume-recognition-card { position: relative; min-height: 145px; margin-top: 16px; padding: 21px 20px 20px; border: 1px solid #e7eaf0; background: white; }
 .recognition-type { margin: 0 0 10px; color: #8190cf; font-size: 8px; font-weight: 730; letter-spacing: .13em; }
 .resume-recognition-card h2 { font-size: 12px; line-height: 1.55; }
 .resume-skills { padding-top: 50px; padding-bottom: 70px; }
 .resume-skills .resume-section-heading { padding-bottom: 15px; border-bottom: 1px solid #e7eaf0; }
 .resume-skill-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.resume-skill-tags span { padding: 8px 10px; border: 1px solid #e3e7ef; border-radius: 2px; color: #59677f; font-size: 9px; }
+.resume-skill-tags span { display: inline-flex; align-items: center; gap: 6px; break-inside: avoid; padding: 8px 10px; border: 1px solid #e3e7ef; border-radius: 2px; color: #59677f; font-size: 9px; }
 
 @media (max-width: 760px) {
   .resume-page .page-intro-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
@@ -64,6 +86,9 @@
   .resume-contact-bar, .resume-summary, .resume-section, .resume-lower-grid, .resume-skills { width: 100%; }
   .resume-contact-bar { padding-block: 10px; }
   .resume-section { padding-top: 24px; }
+  .resume-section-heading { break-after: avoid; }
+  .resume-section-label { break-inside: avoid; font-size: 11px; }
+  .resume-section-label svg { width: 26px; height: 26px; padding: 3px; }
   .experience-item, .education-item, .resume-recognition-card { break-inside: avoid; }
   .resume-lower-grid { gap: 25px; padding-top: 30px; }
   .resume-skills { padding-top: 30px; }

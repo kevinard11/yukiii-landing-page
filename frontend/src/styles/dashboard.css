@@ -22,6 +22,7 @@
 .health-card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
 .health-card { display: flex; min-height: 145px; align-items: flex-start; gap: 15px; padding: 21px; border: 1px solid #e5e9f1; border-radius: 4px; background: #fff; box-shadow: 0 5px 15px rgba(33,52,91,.035); }
 .health-card-icon { display: grid; width: 43px; height: 43px; flex: 0 0 auto; place-items: center; border-radius: 10px; font-size: 14px; font-weight: 750; }
+.traefik-health-icon { background: #e0f5fa; color: #176b81; }
 .frontend-health-icon { background: #e9edff; color: #536ad0; }.backend-health-icon { background: #e7f4ee; color: #3f8a65; font-size: 13px; }
 .minio-health-icon { background: #fff0e8; color: #bf633a; font-size: 12px; }.wazuh-health-icon { background: #f1eafa; color: #7950a8; }
 .health-card-content { min-width: 0; flex: 1; }
@@ -31,6 +32,7 @@
 .health-status-pill { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; margin-left: auto; padding: 6px 8px; border-radius: 20px; font-size: 8px; white-space: nowrap; }
 .health-status-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .health-status-pill.is-online { background: #edf8f1; color: #388158; }.health-status-pill.is-offline { background: #fff0ef; color: #b24f49; }.health-status-pill.is-checking { background: #fff7e8; color: #a2772e; }
+.health-status-pill.is-unconfigured { background: #edf1f7; color: #54677d; }
 .health-check-time { margin: 11px 0 0; color: #939daf; font-size: 9px; text-align: right; }
 @media (max-width: 760px) {
   .dashboard-welcome { min-height: 285px; padding: 38px 25px; }

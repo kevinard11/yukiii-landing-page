@@ -269,7 +269,7 @@ make dev
 
 PostgreSQL, frontend, dan backend berjalan di background, lalu prompt langsung kembali. Jika dependency Vite belum terpasang, Make memasangnya. Buka <http://localhost:5173>.
 
-Untuk menjalankan hanya PostgreSQL beserta pemeriksaan database dan schema, gunakan `make dev-postgres`. Database tersedia di `localhost:5432`. Target ini membuat ulang container PostgreSQL agar bind mount terbaru untuk folder `database/` terpasang; volume data bernama tetap dipertahankan.
+Untuk menjalankan hanya PostgreSQL beserta pemeriksaan database dan schema, gunakan `make dev-postgres`. Database tersedia di `localhost:5432`. Target ini memakai kembali container PostgreSQL jika konfigurasinya sama. Gunakan `make dev-postgres-reload` untuk memaksa container dibuat ulang sambil mempertahankan volume data.
 
 Perintah terpisah:
 
@@ -377,20 +377,24 @@ Repo `yukiii-nginx` memuat panduan sertifikat, domain dan firewall. Setelah meny
 Admin dapat membuat role di **Admin → Role dan akses**, memberi beberapa izin fitur, dan
 menetapkannya ke pengguna. Untuk izin berbasis pemilik, pilih milik sendiri, semua pengguna,
 atau daftar role pemilik. Kebijakan login global memerlukan izin System Edit dengan cakupan
-semua pengguna. Healthcheck memiliki izin terpisah untuk backend, frontend, MinIO, Wazuh,
-dan Nginx. Panduan topologi dan alur muncul sebagai **Panduan RBAC KevInside** di Pages admin.
+semua pengguna. Healthcheck memiliki izin terpisah untuk backend, frontend,
+MinIO, Wazuh, Minesweeper, Traefik, dan Nginx. Panduan topologi dan alur muncul sebagai **Panduan RBAC KevInside** di Pages admin.
 
 Startup yang menjalankan migrasi perlu menerapkan migrasi RBAC sebelum backend baru melayani
 request. Jika hanya memulai backend secara manual, jalankan migrasi database terpisah lebih
-dahulu. Probe frontend memakai `FRONTEND_HEALTHCHECK_URL` (default lokal
-`http://localhost:5173/`), sementara probe gateway memakai `NGINX_HEALTHCHECK_URL`
-(default `https://yukiii-kevinside.com/`) untuk menentukan nama pada sertifikat TLS.
-Probe Nginx memeriksa listener HTTPS secara langsung, sehingga status gateway tetap
-terpisah dari frontend dan layanan lain. Dev memakai loopback, Compose memakai alias
-di jaringan Docker, dan K3s two-node memakai IP VM gateway. `NGINX_HEALTHCHECK_CA_FILE`
-menentukan CA tambahan untuk sertifikat privat. Jika kosong, backend memakai CA sistem.
-`NGINX_HEALTHCHECK_DIAL_ADDRESS` dapat mengatur alamat koneksi tanpa mengganti nama
-yang diverifikasi pada sertifikat.
+dahulu. Probe frontend memakai `FRONTEND_HEALTHCHECK_URL`. Traefik memakai
+`TRAEFIK_HEALTHCHECK_URL` untuk ping internal pada `/.well-known/kevinside/traefik`.
+DEV memakai loopback laptop, Compose memakai alias Docker, dan Prod lab K3s
+memakai IP VM gateway. Jika perlu, gunakan `TRAEFIK_HEALTHCHECK_DIAL_ADDRESS`
+dan `TRAEFIK_HEALTHCHECK_CA_FILE` untuk mengatur tujuan koneksi dan CA privat
+sambil tetap memverifikasi nama sertifikat. Codespaces memeriksa gateway dari
+jaringan Docker internalnya.
+
+Nginx memerlukan `NGINX_HEALTHCHECK_URL` sendiri dan memeriksa identitas pada
+header Server dari listener HTTPS. Isi pengaturan itu hanya pada konfigurasi
+rollback yang memakai Nginx. Bila kosong, widget menampilkan **Belum dikonfigurasi**.
+Panduan **KevInside · Runbook startup semua service** tersedia di Pages admin
+setelah migrasi 046.
 
 Role **Admin** bawaan memiliki semua izin dan tidak dapat diubah. Role **User** awalnya
 mendapat Dashboard, To-Do, Pages, Album, dan Snippet. Admin bisa mengubah izin User tanpa
@@ -433,7 +437,8 @@ sementara role kustom dapat diberi izin melalui RBAC. Permainan yang dibuat
 dari dashboard langsung menyimpan progres dan hasil. Ranking menampilkan
 waktu kemenangan terbaik per akun di tiap tingkat kesulitan.
 
-Frontend memuat iframe same-origin melalui `/apps/minesweeper/`. Backend Go
+Frontend memuat iframe same-origin melalui `/apps/minesweeper/`. Jika game tidak
+tersedia, iframe menampilkan panel **Coba lagi**. Backend Go
 meneruskan API permainan, memeriksa sesi serta CSRF untuk akun, dan hanya
 mengirim identitas yang sudah diverifikasi. Cookie dan secret JWT tidak
 dikirim ke Minesweeper. Atur `MINESWEEPER_PROXY_KEY` dengan nilai acak unik

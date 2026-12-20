@@ -1,5 +1,6 @@
 <script setup>
 // PageIntro menjaga pola heading tetap konsisten dengan halaman lain di landing page.
+import MinesweeperMotif from "../components/MinesweeperMotif.vue";
 import PageIntro from "../components/PageIntro.vue";
 // Data profil dipisahkan supaya isi contoh bisa diganti tanpa mengutak-atik tampilan.
 import { profileContent } from "../data/profileContent.js";
@@ -11,7 +12,7 @@ import { profileContent } from "../data/profileContent.js";
       number="01"
       eyebrow="PROFILE"
       title="Sedikit tentang saya."
-      description="Ruang kecil untuk mengenal siapa yang membangun KevInside dan apa yang membuat saya terus penasaran."
+      description="Perjalanan saya membangun KevInside dan mempelajari cara mengoperasikannya."
     />
 
     <section class="content-width profile-hero" aria-labelledby="profile-name">
@@ -55,11 +56,16 @@ import { profileContent } from "../data/profileContent.js";
       <div class="profile-section-heading">
         <p class="page-overline">01 / CERITA SAYA</p>
         <h2 id="about-title">Perjalanan dimulai<br />dari rasa ingin tahu.</h2>
+        <RouterLink class="profile-game-story" :to="{ name: 'enjoy-minesweeper' }">
+          <MinesweeperMotif />
+          <span>Mainkan Minesweeper <span aria-hidden="true">↗</span></span>
+        </RouterLink>
       </div>
       <div class="profile-about-copy">
         <p v-for="paragraph in profileContent.biography" :key="paragraph">
           {{ paragraph }}
         </p>
+        <RouterLink class="section-link" to="/projects">Lihat repositori KevInside ↗</RouterLink>
         <div class="interest-block">
           <span class="page-overline">YANG SEDANG SAYA MINATI</span>
           <div class="interest-tags">

@@ -19,13 +19,12 @@ LOG_NETWORK_SUBNET := $(if $(strip $(LOG_NETWORK_SUBNET)),$(LOG_NETWORK_SUBNET),
 # Docker commands return to the prompt; use logs to follow output.
 up: wazuh-network
 	$(MAKE) -C "$(TRAEFIK_DIR)" local-up APP_MODE=compose
-	docker compose $(COMPOSE_ENV_ARGS) up --build -d --force-recreate postgres
-	$(MAKE) dev-postgres-ensure COMPOSE_ENV_FILE="$(COMPOSE_ENV_FILE)"
 	@set -e; \
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(docker compose $(COMPOSE_ENV_ARGS) config --environment | sed -n 's/^TOTP_ENCRYPTION_KEY=//p'); fi; \
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(sh scripts/totp-local-key.sh .totp.key); fi; \
 	export TOTP_ENCRYPTION_KEY; \
 	export EDGE_AUTH_ORIGINS=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" origins compose); \
+	export TRAEFIK_HEALTHCHECK_URL="$${TRAEFIK_HEALTHCHECK_URL:-$${EDGE_AUTH_ORIGINS%%,*}/.well-known/kevinside/traefik}"; \
 	export EDGE_VITE_HOSTS=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" vite-hosts compose); \
 	if [ "$(APP_ENV)" = "production" ]; then \
 		$(APP_COMPOSE) up --build --renew-anon-volumes -d backend frontend; \
@@ -100,8 +99,7 @@ dev-postgres: dev-postgres-start
 
 # Menyalakan PostgreSQL dan memastikan skrip database diterapkan.
 dev-postgres-start:
-	# Recreate to pick up bind-mount changes (for example /docker-bootstrap).
-	docker compose up -d --force-recreate postgres
+	docker compose $(COMPOSE_ENV_ARGS) up -d postgres
 	$(MAKE) dev-postgres-ensure
 
 # Menunggu PostgreSQL siap lalu menjalankan bootstrap database.
@@ -166,7 +164,8 @@ backend-start:
 	sh scripts/reload-dev-on-domain-change.sh backend "$$origins" || exit 1; \
 	export AUTH_COOKIE_SECURE=true AUTH_ALLOWED_ORIGINS="$$origins" PASSWORD_RESET_URL=https://yukiii-kevinside.com/reset-password; \
 	export AUTH_LOCAL_HTTP_ORIGINS=http://localhost:5173,http://127.0.0.1:5173; \
-	export NGINX_HEALTHCHECK_DIAL_ADDRESS="$${NGINX_HEALTHCHECK_DIAL_ADDRESS:-127.0.0.1:443}" NGINX_HEALTHCHECK_CA_FILE="$${NGINX_HEALTHCHECK_CA_FILE:-$(EDGE_CA_FILE)}"; \
+	export TRAEFIK_HEALTHCHECK_URL="$${TRAEFIK_HEALTHCHECK_URL:-$${origins%%,*}/.well-known/kevinside/traefik}"; \
+	export TRAEFIK_HEALTHCHECK_DIAL_ADDRESS="$${TRAEFIK_HEALTHCHECK_DIAL_ADDRESS:-127.0.0.1:443}" TRAEFIK_HEALTHCHECK_CA_FILE="$${TRAEFIK_HEALTHCHECK_CA_FILE:-$(EDGE_CA_FILE)}"; \
 	export EDGE_TLS_CA_FILE="$${EDGE_TLS_CA_FILE:-$(EDGE_CA_FILE)}"; \
 	export WAZUH_HEALTHCHECK_URL=https://yukiii-wazuh.com/ WAZUH_SYSLOG_ADDRESS=127.0.0.1:514 WAZUH_SYSLOG_ENABLED=true; \
 	if [ -s "$(EDGE_AUDIT_TOKEN_FILE)" ]; then export AUDIT_PROXY_TOKEN_FILE="$(EDGE_AUDIT_TOKEN_FILE)"; fi; \

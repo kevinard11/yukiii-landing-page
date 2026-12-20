@@ -3,6 +3,7 @@ package business
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -52,6 +53,11 @@ func (s *ServiceHealthService) Check(ctx context.Context, service string) models
 	checkContext, cancel := context.WithTimeout(ctx, serviceHealthTimeout)
 	defer cancel()
 	if err := check(checkContext); err != nil {
+		if errors.Is(err, errGatewayNotConfigured) {
+			result.Status = "not_configured"
+			result.Message = err.Error()
+			return result
+		}
 		// Detail teknis hanya dikembalikan oleh endpoint yang role admin-nya sudah diverifikasi.
 		result.Message = "Tidak tersedia: " + err.Error()
 		result.CheckedAt = time.Now().UTC()

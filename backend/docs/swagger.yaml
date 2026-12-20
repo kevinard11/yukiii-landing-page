@@ -2420,6 +2420,28 @@ paths:
       summary: Check Nginx availability
       tags:
       - System
+  /api/health/traefik:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ServiceHealth'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Check Traefik availability
+      tags:
+      - System
   /api/health/wazuh:
     get:
       description: Checks TCP connectivity to the configured Wazuh probe address.

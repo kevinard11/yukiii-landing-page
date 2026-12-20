@@ -1,10 +1,6 @@
 <script setup>
-// Daftar feature disimpan sebagai data agar nama dan deskripsi mudah diperbarui.
-const features = [
-  { number: "01", icon: "✓", iconClass: "feature-icon-task", title: "To-Do yang terstruktur", description: "Atur prioritas dan pecah pekerjaan menjadi langkah-langkah kecil." },
-  { number: "02", icon: "✳", iconClass: "feature-icon-page", title: "Pages untuk ide Anda", description: "Tulis catatan panjang dengan gambar, tabel, dan referensi." },
-  { number: "03", icon: "▧", iconClass: "feature-icon-album", title: "Album untuk setiap momen", description: "Simpan foto dalam ruang yang teratur dan mudah ditemukan." },
-];
+import FeatureIcon from "./FeatureIcon.vue";
+import { featureDemos } from "../data/featureDemos.js";
 </script>
 
 <template>
@@ -17,12 +13,13 @@ const features = [
       <RouterLink class="section-link" to="/try-features">Coba simulasi fitur →</RouterLink>
     </div>
     <div class="feature-list">
-      <article v-for="feature in features" :key="feature.number" class="feature-item">
-        <span class="feature-number">{{ feature.number }}</span>
-        <span :class="['feature-icon', feature.iconClass]">{{ feature.icon }}</span>
-        <div><h3>{{ feature.title }}</h3><p>{{ feature.description }}</p></div>
-        <span class="feature-arrow">↗</span>
-      </article>
+      <RouterLink v-for="feature in featureDemos" :key="feature.id" class="feature-item"
+        :to="{ name: 'try-features', query: { demo: feature.id } }">
+        <FeatureIcon :feature="feature" />
+        <h3>{{ feature.title }}</h3>
+        <span class="feature-arrow" aria-hidden="true">↗</span>
+        <p>{{ feature.description }}</p>
+      </RouterLink>
     </div>
   </section>
 </template>

@@ -3,25 +3,26 @@ export const resumeContent = {
   summary:
     "Backend engineer dengan pengalaman profesional membangun layanan menggunakan Java, Spring, dan Tibco untuk kebutuhan teknologi finansial, perbankan, serta asuransi. Memiliki latar belakang teknik elektro dan informatika, serta pengalaman tambahan di bidang kontrol, Python, dan analisis sistem.",
   skills: [
-    "Java",
-    "Spring Framework",
-    "Spring Boot",
-    "Tibco",
-    "RESTful API",
-    "Microservices",
-    "MySQL",
-    "SAP integration",
-    "Python",
-    "Backend development",
+    { name: "Java", icon: "coffee" },
+    { name: "Spring Framework", icon: "leaf" },
+    { name: "Spring Boot", icon: "power" },
+    { name: "Tibco", icon: "network" },
+    { name: "RESTful API", icon: "exchange" },
+    { name: "Microservices", icon: "cubes" },
+    { name: "MySQL", icon: "database" },
+    { name: "Python", icon: "python" },
+    { name: "Backend development", icon: "server" },
   ],
   education: [
     {
+      icon: "laptop",
       degree: "Magister of Informatics",
       institution: "Institut Teknologi Bandung (ITB)",
       period: "2023 — 2025",
       gpa: "3.86",
     },
     {
+      icon: "bolt",
       degree: "Bachelor of Electrical Engineering",
       institution: "Sriwijaya University",
       period: "2015 — 2019",
@@ -31,6 +32,7 @@ export const resumeContent = {
   // Urutan pengalaman dipertahankan sesuai urutan yang diberikan Kevin.
   experience: [
     {
+      icon: "flask",
       role: "Laboratory Assistant",
       company: "Control & Computer Laboratory, UNSRI",
       duration: "",
@@ -39,6 +41,7 @@ export const resumeContent = {
       ],
     },
     {
+      icon: "gauge",
       role: "Control Engineer Intern",
       company: "PT. Pupuk Sriwidjaja",
       duration: "2 months",
@@ -48,6 +51,7 @@ export const resumeContent = {
       ],
     },
     {
+      icon: "coffee",
       role: "Java Backend Engineer",
       company: "DANA Indonesia",
       duration: "3 months",
@@ -57,6 +61,7 @@ export const resumeContent = {
       ],
     },
     {
+      icon: "network",
       role: "Middleware Staff",
       company: "Bank KB Bukopin",
       duration: "12 months",
@@ -65,6 +70,7 @@ export const resumeContent = {
       ],
     },
     {
+      icon: "server",
       role: "Backend Developer",
       company: "PT. Kreigan Sentral Teknologi",
       duration: "6 months",
@@ -74,6 +80,7 @@ export const resumeContent = {
       ],
     },
     {
+      icon: "chat",
       role: "Jr. Consultant",
       company: "Midas Teknologi",
       duration: "15 months",
@@ -83,6 +90,7 @@ export const resumeContent = {
       ],
     },
     {
+      icon: "chart",
       role: "Sr. Consultant",
       company: "Accord Innovation",
       duration: "18 months",
