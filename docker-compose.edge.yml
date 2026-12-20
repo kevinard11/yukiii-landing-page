@@ -7,6 +7,7 @@ services:
       default:
       wazuh-logs:
       edge:
+        aliases: [kevinside-capsah-auth]
     environment:
       MINESWEEPER_URL: ${MINESWEEPER_URL:-http://minesweeper:8000}
       MINESWEEPER_PROXY_KEY: ${MINESWEEPER_PROXY_KEY:-}
@@ -36,6 +37,7 @@ services:
       - ${EDGE_CA_FILE:?Tentukan sertifikat CA gateway}:/edge-ca/ca.crt:ro
   frontend:
     environment:
+      CAPSAH_URL: http://capsah-banting:8000
       EDGE_VITE_HOSTS: ${EDGE_VITE_HOSTS:-yukiii-kevinside.com}
     ports: !override
       - "127.0.0.1:5173:5173"

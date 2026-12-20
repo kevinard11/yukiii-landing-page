@@ -52,13 +52,18 @@ export default defineConfig({
     allowedHosts: ['yukiii-kevinside.com', ...(process.env.EDGE_VITE_HOSTS || '').split(',').filter(Boolean)],
     // Pertahankan Host browser pada semua request agar login dan pembacaan sesi memilih cookie yang sama.
     // Sintaks target string Vite memakai changeOrigin: true, sehingga Host berubah menjadi alamat backend.
-    proxy: Object.fromEntries(backendApiPaths.map((path) => [
-      path,
-      {
-        target: backendTarget,
-        changeOrigin: false,
-        ...(authPagePaths.has(path) ? { bypass: bypassAuthNavigation } : {}),
-      },
-    ])),
+    proxy: {
+      ...Object.fromEntries(['/apps/capsah-banting', '/ws/capsah-banting', '/api/capsah-banting'].map(path => [
+        path, { target: process.env.CAPSAH_URL || 'http://127.0.0.1:8011', ws: path.startsWith('/ws/') },
+      ])),
+      ...Object.fromEntries(backendApiPaths.map((path) => [
+        path,
+        {
+          target: backendTarget,
+          changeOrigin: false,
+          ...(authPagePaths.has(path) ? { bypass: bypassAuthNavigation } : {}),
+        },
+      ])),
+    },
   },
 })
