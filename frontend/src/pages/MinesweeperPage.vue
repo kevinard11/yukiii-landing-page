@@ -22,6 +22,10 @@ const props = defineProps({ account: Boolean, detail: Boolean });
         </svg>
         <strong>Minesweeper</strong>
       </RouterLink>
+      <RouterLink class="game-option capsah" :to="{ name: 'enjoy-capsah' }">
+        <span class="mine-mark" aria-hidden="true">♠</span>
+        <strong>Capsah</strong>
+      </RouterLink>
     </div>
   </section>
 </template>
@@ -42,4 +46,6 @@ const props = defineProps({ account: Boolean, detail: Boolean });
 .game-option:focus-visible { outline: 2px solid #326487; outline-offset: 3px; }
 .mine-mark { position: absolute; z-index: -1; width: 7rem; right: .8rem; bottom: -.8rem; color: #377b9b; opacity: .17; transform: rotate(-12deg); }
 iframe { display: block; width: 100%; min-height: 48rem; height: 85vh; border: 1px solid #cddce4; border-radius: .65rem; background: #edf5fa; }
+.game-option.capsah {background:linear-gradient(125deg,#f7f9e8,#c5eadd);color:#124439}
+.capsah .mine-mark{font-size:8rem;line-height:1;color:#085140;transform:rotate(15deg)}
 </style>

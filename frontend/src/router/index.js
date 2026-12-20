@@ -6,6 +6,7 @@ import { canOpen, loadPermissions } from "../stores/permissions.js";
 import { authSessionReady, isAuthenticated, restoreAuthSession } from "../stores/authSession.js";
 
 // Halaman di luar beranda dimuat saat rutenya dibuka.
+const CapsahPage = () => import("../pages/CapsahPage.vue");
 const MinesweeperPage = () => import("../pages/MinesweeperPage.vue");
 const CalendarPage = () => import("../pages/CalendarPage.vue");
 const ProfilePage = () => import("../pages/ProfilePage.vue");
@@ -61,6 +62,7 @@ const routes = [
     meta: { title: "Feature — KevInside" },
   },
   { path: "/try-features", name: "try-features", component: TryFeaturesPage, meta: { title: "Coba Fitur — KevInside" } },
+  { path: "/enjoy/capsah", name: "enjoy-capsah", component: CapsahPage, meta: { title: "Capsah — KevInside", enjoyLayout: true } },
   { path: "/enjoy", name: "enjoy", component: MinesweeperPage, meta: { title: "Enjoy — KevInside", enjoyLayout: true } },
   { path: "/enjoy/minesweeper", name: "enjoy-minesweeper", component: MinesweeperPage, props: { detail: true }, meta: { title: "Minesweeper — KevInside", enjoyLayout: true } },
   { path: "/login", name: "login", component: LoginPage, meta: { title: "Login — KevInside" } },
@@ -71,6 +73,7 @@ const routes = [
     meta: { requiresAuth: true },
     children: [
       { path: "", name: "dashboard", component: DashboardPage, meta: { title: "Home — KevInside" } },
+      { path: "capsah", name: "dashboard-capsah", component: CapsahPage, props: { account: true }, meta: { title: "Capsah — KevInside" } },
       { path: "minesweeper", name: "dashboard-minesweeper", component: MinesweeperPage, props: { account: true }, meta: { title: "Minesweeper — KevInside" } },
       { path: "healthcheck", name: "dashboard-healthcheck", component: HealthcheckPage, meta: { title: "Healthcheck — KevInside" } },
       { path: "calendar", name: "dashboard-calendar", component: CalendarPage, meta: { title: "Kalender — KevInside", feature: "calendar" } },
