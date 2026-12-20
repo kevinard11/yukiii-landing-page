@@ -5,6 +5,7 @@ const menu = [
     { name: "dashboard-healthcheck", feature: "healthcheck", label: "Healthcheck", route: "/dashboard/healthcheck", icon: "◉" },
   ] },
   { label: "Fitur", items: [
+    { name: "dashboard-capsah", feature: "capsah", label: "Capsah", route: "/dashboard/capsah", icon: "♠" },
     { name: "dashboard-minesweeper", feature: "minesweeper", label: "Minesweeper", route: "/dashboard/minesweeper", icon: "✷" },
     { name: "dashboard-calendar", feature: "calendar", label: "Kalender", route: "/dashboard/calendar", icon: "▦" },
     { name: "dashboard-todo", feature: "todos", label: "To-Do", route: "/dashboard/todo", icon: "✓" },
