@@ -10,7 +10,7 @@ const { theme, toggleTheme } = usePublicTheme();
 <template>
   <div
     class="site-shell"
-    :class="{ 'site-shell-authenticated': $route.meta.requiresAuth, 'site-shell-enjoy': $route.meta.enjoyLayout }"
+    :class="{ 'site-shell-authenticated': $route.meta.requiresAuth, 'site-shell-playground': $route.meta.playgroundLayout }"
     :data-public-theme="$route.name && !$route.meta.requiresAuth ? theme : undefined"
   >
     <!-- Route authenticated memakai shell sendiri agar navigasinya berbeda dari landing page. -->
@@ -29,6 +29,6 @@ const { theme, toggleTheme } = usePublicTheme();
 
 
 <style scoped>
-.site-shell-enjoy { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-.site-shell-enjoy > main { flex: 1; }
+.site-shell-playground { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.site-shell-playground > main { flex: 1; }
 </style>

@@ -4,16 +4,16 @@ const props = defineProps({ account: Boolean, detail: Boolean });
 
 <template>
   <section class="minesweeper-page">
-    <RouterLink v-if="props.account || props.detail" class="game-back" aria-label="Kembali ke Enjoy" :to="{ name: 'enjoy' }">
+    <RouterLink v-if="props.account || props.detail" class="game-back" aria-label="Kembali ke Playground" :to="{ name: 'playground' }">
       <span aria-hidden="true">←</span>
     </RouterLink>
-    <h1>{{ props.account || props.detail ? "Minesweeper" : "Enjoy" }}</h1>
+    <h1>{{ props.account || props.detail ? "Minesweeper" : "Playground" }}</h1>
 
     <iframe v-if="props.account || props.detail" title="Minesweeper"
       :src="props.account ? '/apps/minesweeper/?account=1' : '/apps/minesweeper/'" />
 
-    <div v-else class="enjoy-grid">
-      <RouterLink class="game-option" :to="{ name: 'enjoy-minesweeper' }">
+    <div v-else class="playground-grid">
+      <RouterLink class="game-option" :to="{ name: 'playground-minesweeper' }">
         <svg class="mine-mark" viewBox="0 0 80 80" fill="none" aria-hidden="true">
           <path d="M40 4v15m0 42v15M4 40h15m42 0h15M15 15l11 11m28 28 11 11M15 65l11-11m28-28 11-11"
             stroke="currentColor" stroke-width="7" stroke-linecap="round" />
@@ -21,10 +21,14 @@ const props = defineProps({ account: Boolean, detail: Boolean });
           <circle cx="33" cy="33" r="5" fill="white" />
         </svg>
         <strong>Minesweeper</strong>
+        <span>1 pemain · Teka-teki logika</span>
+        <small>Baca petunjuk angka, tandai ranjau, dan buka semua petak aman.</small>
       </RouterLink>
-      <RouterLink class="game-option capsah" :to="{ name: 'enjoy-capsah' }">
+      <RouterLink class="game-option capsah" :to="{ name: 'playground-capsah' }">
         <span class="mine-mark" aria-hidden="true">♠</span>
         <strong>Capsah</strong>
+        <span>2–10 pemain · 1–3 dek</span>
+        <small>Bot, satu perangkat, atau ruang grup</small>
       </RouterLink>
     </div>
   </section>
@@ -39,7 +43,7 @@ const props = defineProps({ account: Boolean, detail: Boolean });
   color: #173047; text-align: left; text-decoration: none; cursor: pointer;
 }
 .game-option strong { font-size: 1.2rem; }
-.enjoy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 19rem)); gap: 1.25rem; }
+.playground-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 19rem)); gap: 1.25rem; }
 .game-back { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; margin-bottom: .8rem; border: 1px solid currentColor; border-radius: .5rem; color: inherit; text-decoration: none; }
 .game-back:hover { text-decoration: underline; }
 .game-option:hover { border-color: #507b94; }

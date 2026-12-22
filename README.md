@@ -428,9 +428,9 @@ Migrasi `038_totp_mfa.sql` dan `039_totp_profile_policy.sql` berlaku di semua li
 
 Simpan cadangan kunci bersama cadangan PostgreSQL. Penggantian kunci tanpa pemindahan data akan membuat secret TOTP yang sudah terdaftar tidak dapat dibaca. Sinkronkan jam host dan node K3s untuk kode TOTP. Jika DEV sudah hidup saat mengubah source, jalankan `make dev-postgres-ensure` sebelum `make backend-reload`.
 
-## Minesweeper di Enjoy dan dashboard
+## Minesweeper di Playground dan dashboard
 
-Minesweeper tetap memakai repository dan PostgreSQL tersendiri. Menu **Enjoy**
+Minesweeper tetap memakai repository dan PostgreSQL tersendiri. Menu **Playground**
 membuka permainan tamu tanpa login. Menu dashboard **Minesweeper** mengikuti izin RBAC
 `minesweeper:read` dari migrasi 042. Role admin dan user mendapat izin awal,
 sementara role kustom dapat diberi izin melalui RBAC. Permainan yang dibuat

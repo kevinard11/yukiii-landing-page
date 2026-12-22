@@ -16,7 +16,7 @@ onMounted(check);
 
 <template>
   <section class="capsah-page">
-    <RouterLink :to="account ? '/dashboard' : '/enjoy'" aria-label="Kembali">←</RouterLink>
+    <RouterLink :to="account ? '/dashboard' : '/playground'" :aria-label="account ? 'Kembali ke dashboard' : 'Kembali ke Playground'">←</RouterLink>
     <iframe v-if="status === 'ready'" title="Capsah" :src="account ? '/apps/capsah-banting/?account=1' : '/apps/capsah-banting/'" />
     <div v-else role="status">
       <h2>♠ Capsah</h2>

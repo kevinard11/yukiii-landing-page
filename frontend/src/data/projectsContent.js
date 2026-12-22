@@ -37,7 +37,7 @@ export const projects = [
     category: "PERSONAL PLATFORM",
     title: "KevInside — ruang digital personal",
     description:
-      "Portal produktivitas dengan To-Do, kalender, Pages, album, dan perpustakaan Snippet. Area Enjoy memuat Minesweeper, sementara dashboard memberikan akses sesuai peran akun.",
+      "Portal produktivitas dengan To-Do, kalender, Pages, album, dan perpustakaan Snippet. Area Playground memuat Minesweeper, sementara dashboard memberikan akses sesuai peran akun.",
     contribution: "Mengembangkan aplikasi, integrasi layanan, CI, serta deployment Docker, K3s, dan Codespaces.",
     result: "Portal Vue dan Go dengan PostgreSQL, rilis GHCR, dan lab integrasi lintas repositori.",
     technologies: ["Vue.js", "Go", "PostgreSQL", "Docker", "GitHub Actions", "GHCR"],

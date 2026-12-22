@@ -46,11 +46,11 @@ export const heroHighlights = [
     ],
   },
   {
-    eyebrow: "Enjoy · Minesweeper",
+    eyebrow: "Playground · Minesweeper",
     title: "Satu ronde pendek di sela kesibukan.",
     description: "Langsung main tanpa login. Masuk dengan akun untuk menyimpan progres dan mencatat hasil di papan peringkat.",
     action: "Main sekarang",
-    route: "/enjoy/minesweeper",
+    route: "/playground/minesweeper",
     tone: "blue",
     icon: "M7 6h10q3 0 4 6l1 5q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-5q1-6 4-6ZM6 11h4m-2-2v4m7-1h.1M18 10h.1",
     visualTitle: "Cara bermain",
