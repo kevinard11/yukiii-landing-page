@@ -127,7 +127,7 @@ onUnmounted(() => { if (image.value) URL.revokeObjectURL(image.value); });
       <footer>
         <RouterLink to="/login">Login →</RouterLink>
         <RouterLink to="/signup">Buat akun →</RouterLink>
-        <RouterLink to="/enjoy/minesweeper">Main Minesweeper →</RouterLink>
+        <RouterLink to="/playground/minesweeper">Main Minesweeper →</RouterLink>
       </footer>
     </section>
   </div>

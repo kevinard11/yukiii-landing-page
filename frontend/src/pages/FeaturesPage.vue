@@ -31,15 +31,15 @@ const groups = [
       number="04"
       eyebrow="FEATURE"
       title="Fitur yang saya bangun di KevInside."
-      description="Kelola pekerjaan dan catatan, main Minesweeper dari Enjoy, serta lihat bagaimana aplikasi diuji dan dioperasikan."
+      description="Kelola pekerjaan dan catatan, main Minesweeper dari Playground, serta lihat bagaimana aplikasi diuji dan dioperasikan."
     />
 
     <section class="content-width feature-game" aria-labelledby="feature-game-title">
       <div class="feature-game-copy">
-        <p class="page-overline">Enjoy</p>
+        <p class="page-overline">Playground</p>
         <h2 id="feature-game-title">Minesweeper</h2>
         <p>Bermain tanpa login dengan timer, flag, dan tiga tingkat kesulitan. Masuk untuk melanjutkan progres dan mencatat hasil ke ranking.</p>
-        <RouterLink class="feature-game-link" :to="{ name: 'enjoy-minesweeper' }">Buka Minesweeper <span aria-hidden="true">↗</span></RouterLink>
+        <RouterLink class="feature-game-link" :to="{ name: 'playground-minesweeper' }">Buka Minesweeper <span aria-hidden="true">↗</span></RouterLink>
       </div>
       <div class="feature-game-art" aria-hidden="true">
         <MinesweeperMotif />

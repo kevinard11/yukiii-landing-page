@@ -37,3 +37,16 @@ test("izin sesi menentukan sidebar, tujuan awal, akses URL langsung, dan tombol 
   clearPermissions();
   assert.deepEqual(visible(), []);
 });
+
+test("Game terpisah dari Fitur dan hanya menampilkan permainan yang diizinkan", () => {
+  const groups = (...allowed) => navigationFor(feature => allowed.includes(feature))
+    .map(group => [group.label, group.items.map(item => item.label)]);
+  assert.deepEqual(groups("capsah", "minesweeper", "pages"), [
+    ["Game", ["Capsah", "Minesweeper"]],
+    ["Fitur", ["Pages"]],
+  ]);
+  assert.deepEqual(groups("minesweeper"), [["Game", ["Minesweeper"]]]);
+  assert.deepEqual(groups("capsah"), [["Game", ["Capsah"]]]);
+  assert.deepEqual(groups("pages"), [["Fitur", ["Pages"]]]);
+  assert.equal(workspaceHome(feature => feature === "capsah"), "dashboard-capsah");
+});

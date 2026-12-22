@@ -19,7 +19,7 @@ const menuItems = [
   { label: "Project", route: "/projects", icon: "M3 19V5h7l2 3h9v11ZM10 11l-2 2 2 2m4-4 2 2-2 2" },
   { label: "Portofolio", route: "/portfolio", icon: "M3 7h18v13H3ZM8 7V4h8v3M3 12q9 4 18 0m-9 1v3" },
   { label: "Feature", route: "/features", child: "try-features", icon: "M3 3h7v7H3ZM14 14h7v7h-7ZM3 14h7v7H3ZM17.5 3v7M14 6.5h7" },
-  { label: "Enjoy", route: "/enjoy", child: "enjoy-minesweeper", icon: "M7 6h10q3 0 4 6l1 5q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-5q1-6 4-6ZM6 11h4m-2-2v4m7-1h.1M18 10h.1" },
+  { label: "Playground", route: "/playground", child: "playground-minesweeper", icon: "M7 6h10q3 0 4 6l1 5q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-5q1-6 4-6ZM6 11h4m-2-2v4m7-1h.1M18 10h.1" },
 ];
 const loginItem = { label: "Login", route: "/login", icon: "M14 3h6v18h-6M3 12h12m-5-5 5 5-5 5" };
 const navigationItems = computed(() => isAuthenticated.value ? menuItems : [...menuItems, loginItem]);

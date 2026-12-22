@@ -62,9 +62,13 @@ const routes = [
     meta: { title: "Feature — KevInside" },
   },
   { path: "/try-features", name: "try-features", component: TryFeaturesPage, meta: { title: "Coba Fitur — KevInside" } },
-  { path: "/enjoy/capsah", name: "enjoy-capsah", component: CapsahPage, meta: { title: "Capsah — KevInside", enjoyLayout: true } },
-  { path: "/enjoy", name: "enjoy", component: MinesweeperPage, meta: { title: "Enjoy — KevInside", enjoyLayout: true } },
-  { path: "/enjoy/minesweeper", name: "enjoy-minesweeper", component: MinesweeperPage, props: { detail: true }, meta: { title: "Minesweeper — KevInside", enjoyLayout: true } },
+  // Pertahankan tautan yang sudah dibagikan sebelum nama menu berubah.
+  { path: "/enjoy", redirect: { name: "playground" } },
+  { path: "/enjoy/capsah", redirect: { name: "playground-capsah" } },
+  { path: "/enjoy/minesweeper", redirect: { name: "playground-minesweeper" } },
+  { path: "/playground/capsah", name: "playground-capsah", component: CapsahPage, meta: { title: "Capsah — KevInside", playgroundLayout: true } },
+  { path: "/playground", name: "playground", component: MinesweeperPage, meta: { title: "Playground — KevInside", playgroundLayout: true } },
+  { path: "/playground/minesweeper", name: "playground-minesweeper", component: MinesweeperPage, props: { detail: true }, meta: { title: "Minesweeper — KevInside", playgroundLayout: true } },
   { path: "/login", name: "login", component: LoginPage, meta: { title: "Login — KevInside" } },
   { path: "/signup", name: "signup", component: SignupPage, meta: { title: "Buat akun — KevInside" } },
   {
@@ -106,7 +110,7 @@ const router = createRouter({
 // Route guard mencegah user tanpa sesi membuka dashboard secara langsung.
 router.beforeEach(async (to) => {
   // Jika app dibuka langsung di dashboard/login, backend memvalidasi cookie sebelum route diputuskan.
-  if ((to.meta.requiresAuth || to.name === "login" || to.name === "home" || to.name === "enjoy-minesweeper") && !authSessionReady.value) {
+  if ((to.meta.requiresAuth || to.name === "login" || to.name === "home" || to.name === "playground-minesweeper") && !authSessionReady.value) {
     await restoreAuthSession();
   }
 
@@ -115,7 +119,7 @@ router.beforeEach(async (to) => {
   }
 
   // Katalog tetap dapat dibuka dari tombol kembali. Detail meneruskan akun yang aktif ke dashboard.
-  if (to.name === "enjoy-minesweeper" && isAuthenticated.value) {
+  if (to.name === "playground-minesweeper" && isAuthenticated.value) {
     await loadPermissions();
     return { name: canOpen("minesweeper") ? "dashboard-minesweeper" : workspaceHome(canOpen) };
   }
