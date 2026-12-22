@@ -56,7 +56,7 @@ import { profileContent } from "../data/profileContent.js";
       <div class="profile-section-heading">
         <p class="page-overline">01 / CERITA SAYA</p>
         <h2 id="about-title">Perjalanan dimulai<br />dari rasa ingin tahu.</h2>
-        <RouterLink class="profile-game-story" :to="{ name: 'enjoy-minesweeper' }">
+        <RouterLink class="profile-game-story" :to="{ name: 'playground-minesweeper' }">
           <MinesweeperMotif />
           <span>Mainkan Minesweeper <span aria-hidden="true">↗</span></span>
         </RouterLink>

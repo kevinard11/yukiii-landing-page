@@ -12,7 +12,7 @@ import { logoutSession } from "../services/authService.js";
 const router = useRouter();
 const logoutError = ref("");
 const sidebarExpanded = ref(window.innerWidth > 760);
-const expandedMenuGroups = ref({ Home: true, Fitur: true, Admin: true });
+const expandedMenuGroups = ref({ Home: true, Game: true, Fitur: true, Admin: true });
 
 // Perubahan izin mengubah menu karena canOpen membaca store reaktif.
 const menuGroups = computed(() => navigationFor(canOpen));

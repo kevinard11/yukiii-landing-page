@@ -12,7 +12,7 @@ export const profileContent = {
   headline: "Membangun KevInside dari aplikasi hingga deployment.",
   biography: [
     "Halo, saya Kevin. Saya punya pengalaman membangun backend dengan Java dan Python. Di KevInside, saya memperluas praktik itu dengan membuat portal Vue, API Go, dan database PostgreSQL untuk produktivitas sehari-hari.",
-    "Saya juga mencoba membuat game untuk belajar Python. Game pertama saya adalah Minesweeper, dengan Python untuk logika permainan dan Vue untuk tampilannya. Saya membawanya ke halaman Enjoy agar bisa dimainkan tanpa login, dengan opsi menyimpan progres dan mencatat hasil setelah masuk.",
+    "Saya juga mencoba membuat game untuk belajar Python. Game pertama saya adalah Minesweeper, dengan Python untuk logika permainan dan Vue untuk tampilannya. Saya membawanya ke halaman Playground agar bisa dimainkan tanpa login, dengan opsi menyimpan progres dan mencatat hasil setelah masuk.",
     "Saya menggunakan KevInside untuk mempelajari operasi aplikasi secara langsung, mulai dari Docker dan Traefik, integrasi penyimpanan dan log dengan MinIO dan Wazuh, hingga lab K3s dua node yang dikelola lewat Terraform dan Multipass. GitHub Actions dan GHCR mendukung alur rilis ke Codespaces.",
   ],
   interests: [

@@ -183,8 +183,8 @@ function guardClick(event) {
             <p class="hero-description">{{ slide.description }}</p>
             <div v-if="slide.route" class="hero-actions">
               <RouterLink class="primary-button" :to="slide.route">{{ slide.action }} →</RouterLink>
-              <RouterLink class="text-link" :to="slide.route === '/enjoy/minesweeper' ? '/login' : '/signup'">
-                {{ slide.route === '/enjoy/minesweeper' ? 'Masuk' : 'Buat akun' }} ↗
+              <RouterLink class="text-link" :to="slide.route === '/playground/minesweeper' ? '/login' : '/signup'">
+                {{ slide.route === '/playground/minesweeper' ? 'Masuk' : 'Buat akun' }} ↗
               </RouterLink>
             </div>
             <div v-else class="hero-actions">
