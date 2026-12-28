@@ -119,7 +119,7 @@
 }
 
 /* Pilihan Pages ditampilkan di dalam form task agar relasi dapat dikelola dari kedua sisi. */
-.todo-page-links-fieldset { display: grid; min-width: 0; max-height: 190px; gap: 5px; overflow-y: auto; padding: 12px; border: 1px solid #e1e6ef; border-radius: 5px; }
+.todo-page-links-fieldset { display: grid; min-width: 0; position: relative; z-index: 4; gap: 5px; overflow: visible; padding: 12px; border: 1px solid #e1e6ef; border-radius: 5px; }
 .todo-page-links-fieldset legend { padding-inline: 5px; color: #5e6b82; font-size: 10px; font-weight: 680; }
 .todo-page-links-fieldset legend small { color: #98a1af; font-weight: 450; }
 .todo-page-link-option { display: flex; min-width: 0; align-items: center; gap: 9px; padding: 6px 4px; border-radius: 4px; cursor: pointer; }
@@ -131,19 +131,15 @@
 .todo-page-links-empty { margin: 4px; }
 
 /* Page picker tetap ringkas dan menampilkan pilihan dalam panel gulir. */
-.todo-page-links-fieldset { position: relative; z-index: 4; max-height: none; overflow: visible; }
-.todo-page-picker { position: relative; }
 /* Ukuran pemilih Pages mengikuti input dan label lain pada form task. */
-.todo-page-picker > summary { display: flex; min-height: 38px; align-items: center; padding: 9px 10px; border: 1px solid #dfe4ed; border-radius: 4px; background: #fff; color: #33425b; cursor: pointer; font-size: 11px; font-weight: 450; list-style: none; }
-.todo-page-picker > summary::-webkit-details-marker { display: none; }
+.todo-page-picker > summary { min-height: 38px; padding: 9px 10px; border: 1px solid #dfe4ed; color: #33425b; font-size: 11px; font-weight: 450; }
 .todo-page-picker > summary::after { margin-left: auto; color: #7c8799; content: '⌄'; }
 .todo-page-picker[open] > summary { border-color: #8396d1; }
-.todo-page-picker-options { position: absolute; z-index: 30; top: calc(100% + 5px); right: 0; left: 0; max-height: min(280px, 42vh); overflow-y: auto; padding: 6px; border: 1px solid #dfe4ed; border-radius: 5px; background: #fff; box-shadow: 0 12px 28px rgba(29,44,74,.16); }
+.todo-page-picker-options { max-height: min(280px, 42vh); border: 1px solid #dfe4ed; box-shadow: 0 12px 28px rgba(29,44,74,.16); }
 .todo-page-picker-options .todo-page-link-option { padding: 8px 6px; }
-.todo-page-picker-search { position: sticky; top: 0; z-index: 1; width: 100%; min-height: 38px; margin-bottom: 4px; padding: 9px 10px; border: 1px solid #e1e6ed; border-radius: 4px; background: #fff; color: #43516b; font-size: 11px; outline: none; }
+.todo-page-picker-search { min-height: 38px; padding: 9px 10px; font-size: 11px; }
 .todo-page-picker-options .todo-page-link-option strong { font-size: 11px; }
 .todo-page-picker-options .todo-page-link-option small,.todo-page-picker-options .todo-page-links-empty { font-size: 10px; }
-.todo-page-picker-search:focus { border-color: #8798ce; box-shadow: 0 0 0 2px rgba(112,134,204,.12); }
 
 .todo-card-title-link { color: inherit; text-decoration: none; }
 .todo-card-title-link:hover, .todo-card-title-link:focus-visible { color: #2f4f9f; text-decoration: underline; }

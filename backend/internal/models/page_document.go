@@ -16,3 +16,22 @@ type PageBlock struct {
 	Type string          `json:"type" example:"paragraph"`
 	Data json.RawMessage `json:"data" swaggertype:"object"`
 }
+
+// RemoveImages hanya membuang referensi gambar yang sudah dihapus dari penyimpanan.
+func (d *PageDocument) RemoveImages(ids map[int64]struct{}) {
+	kept := make([]PageBlock, 0, len(d.Blocks))
+	for _, block := range d.Blocks {
+		if block.Type == "image" {
+			var image struct {
+				ImageID int64 `json:"image_id"`
+			}
+			if json.Unmarshal(block.Data, &image) == nil {
+				if _, deleted := ids[image.ImageID]; deleted {
+					continue
+				}
+			}
+		}
+		kept = append(kept, block)
+	}
+	d.Blocks = kept
+}

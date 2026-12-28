@@ -396,19 +396,7 @@ func (r *PageRepository) DeletePageImage(ctx context.Context, userID, pageID, im
 	if err := json.Unmarshal(content, &document); err != nil {
 		return fmt.Errorf("decode page content before image deletion: %w", err)
 	}
-	blocks := make([]models.PageBlock, 0, len(document.Blocks))
-	for _, block := range document.Blocks {
-		if block.Type == "image" {
-			var image struct {
-				ImageID int64 `json:"image_id"`
-			}
-			if json.Unmarshal(block.Data, &image) == nil && image.ImageID == imageID {
-				continue
-			}
-		}
-		blocks = append(blocks, block)
-	}
-	document.Blocks = blocks
+	document.RemoveImages(map[int64]struct{}{imageID: {}})
 	updatedContent, err := json.Marshal(document)
 	if err != nil {
 		return fmt.Errorf("encode page content after image deletion: %w", err)

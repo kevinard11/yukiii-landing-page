@@ -6,7 +6,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"strconv"
 	"time"
 
 	"example.com/starter/backend/internal/business"
@@ -50,7 +49,7 @@ func NewPhotoHandler(photos photoService) *PhotoHandler {
 // UploadPhoto Memvalidasi foto, mengunggah object, lalu menyimpan metadata foto.
 // @Router /albums/{album_id}/photos [post]
 func (h *PhotoHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
-	principal, albumID, _, ok := h.requestIdentity(w, r, false)
+	principal, albumID, ok := requestIdentity(w, r, "album_id")
 	if !ok {
 		return
 	}
@@ -134,7 +133,7 @@ func (h *PhotoHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 // @Router /albums/{album_id}/photos/{photo_id} [get]
 func (h *PhotoHandler) GetPhoto(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	principal, albumID, photoID, ok := h.requestIdentity(w, r, true)
+	principal, albumID, photoID, ok := nestedRequestIdentity(w, r, "album_id", "photo_id")
 	if !ok {
 		return
 	}
@@ -177,7 +176,7 @@ func (h *PhotoHandler) GetPhoto(w http.ResponseWriter, r *http.Request) {
 // DeletePhoto Menghapus metadata foto dan object terkait dari storage.
 // @Router /albums/{album_id}/photos/{photo_id} [delete]
 func (h *PhotoHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
-	principal, albumID, photoID, ok := h.requestIdentity(w, r, true)
+	principal, albumID, photoID, ok := nestedRequestIdentity(w, r, "album_id", "photo_id")
 	if !ok {
 		return
 	}
@@ -200,29 +199,6 @@ func (h *PhotoHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// requestIdentity Memvalidasi principal dan ID album atau foto dari route.
-func (h *PhotoHandler) requestIdentity(w http.ResponseWriter, r *http.Request, requirePhotoID bool) (models.AuthPrincipal, int64, int64, bool) {
-	principal, ok := AuthenticatedPrincipal(r.Context())
-	if !ok || principal.UserID <= 0 {
-		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Token tidak valid atau tidak tersedia"})
-		return models.AuthPrincipal{}, 0, 0, false
-	}
-	albumID, err := strconv.ParseInt(r.PathValue("album_id"), 10, 64)
-	if err != nil || albumID <= 0 {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "album_id harus berupa bilangan bulat positif"})
-		return models.AuthPrincipal{}, 0, 0, false
-	}
-	if !requirePhotoID {
-		return principal, albumID, 0, true
-	}
-	photoID, err := strconv.ParseInt(r.PathValue("photo_id"), 10, 64)
-	if err != nil || photoID <= 0 {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "photo_id harus berupa bilangan bulat positif"})
-		return models.AuthPrincipal{}, 0, 0, false
-	}
-	return principal, albumID, photoID, true
 }
 
 const maxPhotoUploadSize int64 = 10 << 20

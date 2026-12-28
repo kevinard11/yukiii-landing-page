@@ -1,26 +1,9 @@
 // todoService membungkus endpoint To-Do agar halaman tidak mengurus detail HTTP langsung.
-import { requestJson } from "./apiClient.js";
-
-const TODO_PAGE_SIZE = 100;
+import { fetchAll, requestJson } from "./apiClient.js";
 
 // listTodos mengambil seluruh halaman hasil API karena endpoint memakai pagination.
-export async function listTodos() {
-  const items = [];
-  let offset = 0;
-  let total = Number.POSITIVE_INFINITY;
-
-  while (items.length < total) {
-    const result = await requestJson(`/todos?limit=${TODO_PAGE_SIZE}&offset=${offset}`);
-    const pageItems = Array.isArray(result.items) ? result.items : [];
-    items.push(...pageItems);
-
-    // Total dari API menentukan apakah masih ada halaman berikutnya yang harus diminta.
-    total = Number(result.total) || 0;
-    if (pageItems.length === 0) break;
-    offset += pageItems.length;
-  }
-
-  return items;
+export function listTodos() {
+  return fetchAll("/todos");
 }
 
 // Detail task memakai endpoint berdasarkan ID sehingga bisa dibuka dari luar board.
