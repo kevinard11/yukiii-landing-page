@@ -255,6 +255,9 @@ assignment["exam"] = second
 admin.call("POST", exam_api+"assign", 200, assignment)
 run_id = alice.call("POST", exam_api+"start", 200, {"id":second})["id"]
 with alice.opener.open(BASE+diagram, timeout=5) as response:
+    assert response.headers.get_content_type() == "image/png"
+    assert response.headers.get("X-Content-Type-Options") == "nosniff"
+    assert response.headers.get("Cache-Control") == "private, no-store"
     assert response.read() == png
 bob.call("GET", diagram, 404)
 admin.call("POST", exam_api+"assign", 200, dict(assignment,on=False))
