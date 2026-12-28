@@ -21,7 +21,7 @@ const isAdmin = computed(() => authSession.user?.role?.role_name === "admin");
 const selectedRole = computed(() => roles.value.find((role) => role.role_id === selected.value));
 const actionLabels = { revoke: "Cabut sesi", read: "Baca", create: "Buat", edit: "Edit", delete: "Hapus", assign: "Tetapkan role", restore: "Pulihkan", read_shared: "Baca snippet bersama" };
 const featureLabels = {
-  roles: "RBAC", calendar: "Kalender", todos: "To-Do", pages: "Pages", albums: "Album", snippets: "Snippet",
+  exams: "Ujian Soal", roles: "RBAC", calendar: "Kalender", todos: "To-Do", pages: "Pages", albums: "Album", snippets: "Snippet",
   dashboard: "Dashboard", dashboard_calendar: "Dashboard · Kalender", audit_logs: "Audit Log", healthcheck_backend: "Healthcheck · Backend",
   sessions: "Sesi pengguna",
   healthcheck_minesweeper: "Healthcheck · Minesweeper", minesweeper: "Minesweeper", capsah: "Capsah",

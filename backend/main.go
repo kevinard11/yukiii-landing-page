@@ -25,6 +25,7 @@ import (
 	"example.com/starter/backend/internal/business"
 	"example.com/starter/backend/internal/database"
 	"example.com/starter/backend/internal/email"
+	"example.com/starter/backend/internal/exams"
 	"example.com/starter/backend/internal/logging"
 	"example.com/starter/backend/internal/models"
 	"example.com/starter/backend/internal/repository"
@@ -239,6 +240,9 @@ func main() {
 	register("POST /albums/{album_id}/photos", photoHandler.UploadPhoto)
 	register("GET /albums/{album_id}/photos/{photo_id}", photoHandler.GetPhoto)
 	register("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
+	examHandler := api.ExamHandler{Service: exams.Service{DB: dbPool}}
+	register("POST /api/exams/{action}", examHandler.Handle)
+	register("GET /api/exams/images/{digest}", examHandler.Image)
 	register("POST /todos", todoHandler.CreateTodo)
 	register("GET /todos", todoHandler.ListTodos)
 	register("GET /todos/{todo_id}", todoHandler.GetTodo)
