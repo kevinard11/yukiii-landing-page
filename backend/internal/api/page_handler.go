@@ -57,7 +57,7 @@ func NewPageHandler(pages pageService) *PageHandler {
 // CreatePage Memvalidasi data halaman dan relasi task sebelum menyimpannya.
 // @Router /pages [post]
 func (h *PageHandler) CreatePage(w http.ResponseWriter, r *http.Request) {
-	principal, ok := pagePrincipal(w, r)
+	principal, ok := requireUserPrincipal(w, r)
 	if !ok {
 		return
 	}
@@ -102,7 +102,7 @@ func (h *PageHandler) CreatePage(w http.ResponseWriter, r *http.Request) {
 // ListPages Mengambil halaman milik user berdasarkan filter dan pagination.
 // @Router /pages [get]
 func (h *PageHandler) ListPages(w http.ResponseWriter, r *http.Request) {
-	principal, ok := pagePrincipal(w, r)
+	principal, ok := requireUserPrincipal(w, r)
 	if !ok {
 		return
 	}
@@ -142,7 +142,7 @@ func (h *PageHandler) ListPages(w http.ResponseWriter, r *http.Request) {
 // @Failure 500 {object} ErrorResponse
 // @Router /pages/{page_id} [get]
 func (h *PageHandler) GetPage(w http.ResponseWriter, r *http.Request) {
-	principal, pageID, _, ok := pageRequestIdentity(w, r, false)
+	principal, pageID, ok := requestIdentity(w, r, "page_id")
 	if !ok {
 		return
 	}
@@ -193,7 +193,7 @@ func (h *PageHandler) RemoveFavorite(w http.ResponseWriter, r *http.Request) {
 
 // updateFavorite menjalankan endpoint PUT dan DELETE favorit lewat satu alur validasi.
 func (h *PageHandler) updateFavorite(w http.ResponseWriter, r *http.Request, favorite bool) {
-	principal, pageID, _, ok := pageRequestIdentity(w, r, false)
+	principal, pageID, ok := requestIdentity(w, r, "page_id")
 	if !ok {
 		return
 	}
@@ -239,7 +239,7 @@ func (h *PageHandler) updateFavorite(w http.ResponseWriter, r *http.Request, fav
 // UpdatePage Memvalidasi perubahan halaman dan relasi task sebelum menyimpan pembaruan.
 // @Router /pages/{page_id} [patch]
 func (h *PageHandler) UpdatePage(w http.ResponseWriter, r *http.Request) {
-	principal, pageID, _, ok := pageRequestIdentity(w, r, false)
+	principal, pageID, ok := requestIdentity(w, r, "page_id")
 	if !ok {
 		return
 	}
@@ -287,7 +287,7 @@ func (h *PageHandler) UpdatePage(w http.ResponseWriter, r *http.Request) {
 // @Failure 503 {object} ErrorResponse
 // @Router /pages/{page_id} [delete]
 func (h *PageHandler) DeletePage(w http.ResponseWriter, r *http.Request) {
-	principal, pageID, _, ok := pageRequestIdentity(w, r, false)
+	principal, pageID, ok := requestIdentity(w, r, "page_id")
 	if !ok {
 		return
 	}
@@ -331,7 +331,7 @@ func (h *PageHandler) DeletePage(w http.ResponseWriter, r *http.Request) {
 // @Failure 503 {object} ErrorResponse
 // @Router /pages/{page_id}/images [post]
 func (h *PageHandler) UploadPageImage(w http.ResponseWriter, r *http.Request) {
-	principal, pageID, _, ok := pageRequestIdentity(w, r, false)
+	principal, pageID, ok := requestIdentity(w, r, "page_id")
 	if !ok {
 		return
 	}
@@ -410,7 +410,7 @@ func (h *PageHandler) UploadPageImage(w http.ResponseWriter, r *http.Request) {
 // @Router /pages/{page_id}/images/{image_id} [get]
 func (h *PageHandler) GetPageImage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	principal, pageID, imageID, ok := pageRequestIdentity(w, r, true)
+	principal, pageID, imageID, ok := nestedRequestIdentity(w, r, "page_id", "image_id")
 	if !ok {
 		return
 	}
@@ -452,7 +452,7 @@ func (h *PageHandler) GetPageImage(w http.ResponseWriter, r *http.Request) {
 // @Failure 503 {object} ErrorResponse
 // @Router /pages/{page_id}/images/{image_id} [delete]
 func (h *PageHandler) DeletePageImage(w http.ResponseWriter, r *http.Request) {
-	principal, pageID, imageID, ok := pageRequestIdentity(w, r, true)
+	principal, pageID, imageID, ok := nestedRequestIdentity(w, r, "page_id", "image_id")
 	if !ok {
 		return
 	}
@@ -475,38 +475,6 @@ func (h *PageHandler) DeletePageImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// pagePrincipal Mengambil principal yang telah disimpan middleware autentikasi.
-func pagePrincipal(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, bool) {
-	principal, ok := AuthenticatedPrincipal(r.Context())
-	if !ok || principal.UserID <= 0 {
-		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Token tidak valid atau tidak tersedia"})
-		return models.AuthPrincipal{}, false
-	}
-	return principal, true
-}
-
-// pageRequestIdentity Memvalidasi principal serta ID halaman dan gambar dari route.
-func pageRequestIdentity(w http.ResponseWriter, r *http.Request, requireImageID bool) (models.AuthPrincipal, int64, int64, bool) {
-	principal, ok := pagePrincipal(w, r)
-	if !ok {
-		return models.AuthPrincipal{}, 0, 0, false
-	}
-	pageID, err := strconv.ParseInt(r.PathValue("page_id"), 10, 64)
-	if err != nil || pageID <= 0 {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "page_id harus berupa bilangan bulat positif"})
-		return models.AuthPrincipal{}, 0, 0, false
-	}
-	if !requireImageID {
-		return principal, pageID, 0, true
-	}
-	imageID, err := strconv.ParseInt(r.PathValue("image_id"), 10, 64)
-	if err != nil || imageID <= 0 {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "image_id harus berupa bilangan bulat positif"})
-		return models.AuthPrincipal{}, 0, 0, false
-	}
-	return principal, pageID, imageID, true
 }
 
 // decodePageJSONBody mendekode page jsonbody pada lapisan HTTP API.

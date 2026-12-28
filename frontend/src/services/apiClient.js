@@ -90,3 +90,21 @@ export async function checkBackendHealth() {
 
   throw new ApiError(`Healthcheck backend gagal (HTTP ${response.status}).`, response.status);
 }
+
+// Gunakan jumlah item yang diterima karena server dapat membatasi ukuran halaman.
+export async function fetchAll(path, filters = {}) {
+  const params = new URLSearchParams({ limit: "100", offset: "0" });
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) params.set(name, value);
+  }
+  const items = [];
+  let total;
+  do {
+    params.set("offset", String(items.length));
+    const result = await requestJson(`${path}?${params}`);
+    if (!Array.isArray(result.items) || !result.items.length) break;
+    items.push(...result.items);
+    total = Number(result.total);
+  } while (items.length < total);
+  return items;
+}
