@@ -1,26 +1,23 @@
 <script setup>
+import TodoBoard from "../components/TodoBoard.vue";
+import { columns, priorities } from "../utils/todoBoard.js";
+import { toDateInput } from "../utils/todoForm.js";
 import { can } from "../stores/permissions.js";
 // onMounted memuat board dari backend saat user membuka halaman To-Do.
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import TodoDetailDialog from "../components/TodoDetailDialog.vue";
-import { pageDetailLocation, todoDetailLocation, workspaceItemID } from "../utils/workspaceLinks.js";
+import { workspaceItemID } from "../utils/workspaceLinks.js";
 import { useRoute, useRouter } from "vue-router";
-import { clearAuthSession } from "../stores/authSession.js";
-import { createTodo, deleteTodo, listTodos, updateTodo } from "../services/todoService.js";
-import { listPages } from "../services/pageService.js";
+import { useTodoData } from "../composables/useTodoData.js";
 import { isTodoVisibleOnBoard } from "../utils/todoVisibility.js";
 
 const router = useRouter();
 const route = useRoute();
-const todos = ref([]);
-const pageOptions = ref([]);
-const loading = ref(true);
-const saving = ref(false);
-const deletingTodoId = ref(null);
-const draggedTodoId = ref(null);
+const {
+  todos, pageOptions, loading, saving, deletingTodoId, progress, errorMessage, successMessage,
+  loadTodos, loadPageOptions, handleRequestError, submitForm: saveTask, deleteTask, moveTodo,
+} = useTodoData(router);
 const searchText = ref("");
-const errorMessage = ref("");
-const successMessage = ref("");
 const dialogOpen = ref(false);
 const editingTodoId = ref(null);
 const pageRelationSearch = ref("");
@@ -53,32 +50,8 @@ const form = reactive({
   pageIDs: [],
 });
 
-const columns = [
-  { status: "todo", title: "To do", hint: "Belum dikerjakan", color: "slate" },
-  { status: "in_progress", title: "In progress", hint: "Sedang dikerjakan", color: "blue" },
-  { status: "blocked", title: "Blocked", hint: "Menunggu atau terhambat", color: "amber" },
-  { status: "done", title: "Done", hint: "Sudah selesai", color: "green" },
-];
-
-const priorities = [
-  { value: "low", label: "Rendah" },
-  { value: "medium", label: "Normal" },
-  { value: "high", label: "Tinggi" },
-  { value: "urgent", label: "Mendesak" },
-];
-
 // Susun relasi induk-anak dari daftar flat GET /todos untuk ditampilkan pada board.
 const todoByID = computed(() => new Map(todos.value.map((todo) => [todo.todo_id, todo])));
-const subtasksByParent = computed(() => {
-  const groups = new Map();
-  for (const todo of todos.value) {
-    if (!todo.parent_todo_id) continue;
-    const children = groups.get(todo.parent_todo_id) || [];
-    children.push(todo);
-    groups.set(todo.parent_todo_id, children);
-  }
-  return groups;
-});
 const filteredTodos = computed(() => {
   const query = searchText.value.trim().toLocaleLowerCase("id-ID");
   if (!query) return todos.value;
@@ -111,38 +84,6 @@ const pageSelectionLabel = computed(() => {
   return count ? `${count} Pages dipilih` : "Pilih Pages yang terhubung";
 });
 
-// Load daftar task dan subtask milik user yang sedang login.
-async function loadTodos() {
-  loading.value = true;
-  errorMessage.value = "";
-  try {
-    todos.value = await listTodos();
-  } catch (error) {
-    await handleRequestError(error);
-  } finally {
-    loading.value = false;
-  }
-}
-
-// loadPageOptions exposes the user's Pages to the task form for two-way relationship editing.
-async function loadPageOptions() {
-  try {
-    pageOptions.value = await listPages();
-  } catch (error) {
-    if (error.status === 401) await handleRequestError(error);
-    else errorMessage.value = "Daftar Pages belum dapat dimuat.";
-  }
-}
-
-// Satu penanganan error menjaga sesi dan pesan API konsisten untuk seluruh aksi board.
-async function handleRequestError(error) {
-  errorMessage.value = error.message || "Permintaan To-Do gagal.";
-  if (error.status === 401) {
-    clearAuthSession();
-    await router.replace({ name: "login" });
-  }
-}
-
 // resetForm mengembalikan nilai input sebelum modal dipakai untuk task berikutnya.
 function resetForm() {
   Object.assign(form, {
@@ -168,17 +109,6 @@ function openCreateForm(parentTodo = null, status = "todo") {
   dialogOpen.value = true;
 }
 
-// Ubah tanggal ISO dari API menjadi format tanggal lokal yang diminta input browser.
-function toDateInput(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 // Edit memuat data saat ini, termasuk relasi Pages supaya tidak hilang ketika field lain diubah.
 function openEditForm(todo) {
   resetForm();
@@ -199,108 +129,18 @@ function openEditForm(todo) {
   dialogOpen.value = true;
 }
 
-// API menerima RFC3339; tanggal mulai disimpan di awal hari dan tenggat di akhir hari lokal.
-function dateTimeForAPI(value, endOfDay = false) {
-  if (!value) return null;
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day, endOfDay ? 23 : 0, endOfDay ? 59 : 0).toISOString();
-}
-
-// Gabungkan Pages terpilih dan URL publik ke bentuk TodoLinkInput yang diterima backend.
-function linksForAPI() {
-  const urls = form.linksText
-    .split("\n")
-    .map((url) => url.trim())
-    .filter(Boolean)
-    .map((url) => ({ type: "url", url }));
-  const pageLinks = form.pageIDs.map((pageID) => ({ type: "page", page_id: Number(pageID) }));
-  return [...pageLinks, ...urls];
-}
-
 // Simpan memakai POST saat membuat task dan PATCH saat mengedit task.
 async function submitForm() {
-  if (!form.title.trim()) {
-    errorMessage.value = "Judul task wajib diisi.";
-    return;
-  }
-
-  saving.value = true;
-  errorMessage.value = "";
-  successMessage.value = "";
-
-  const body = {
-    title: form.title.trim(),
-    description: form.description.trim(),
-    status: form.status,
-    priority: form.priority,
-    parent_todo_id: form.parentTodoID ? Number(form.parentTodoID) : null,
-    start_at: dateTimeForAPI(form.startAt),
-    due_at: dateTimeForAPI(form.dueAt, true),
-  };
-  // Link hanya dikirim saat task baru dibuat atau user mengubah input link.
-  if (!editingTodoId.value || linksTouched.value) body.links = linksForAPI();
-
-  try {
-    if (editingTodoId.value) {
-      await updateTodo(editingTodoId.value, body);
-      successMessage.value = "Task berhasil diperbarui.";
-    } else {
-      await createTodo(body);
-      successMessage.value = "Task berhasil dibuat.";
-    }
-    dialogOpen.value = false;
-    await loadTodos();
-  } catch (error) {
-    await handleRequestError(error);
-  } finally {
-    saving.value = false;
-  }
+  await saveTask(form, editingTodoId.value, linksTouched.value, () => { dialogOpen.value = false; });
 }
 
 // Hapus task meminta konfirmasi karena backend juga menghapus semua subtasks turunannya.
 async function removeTodo(todo) {
-  const hasChildren = (subtasksByParent.value.get(todo.todo_id) || []).length > 0;
+  const hasChildren = progress.value.has(todo.todo_id);
   const detail = hasChildren ? " Semua subtask di dalamnya juga akan terhapus." : "";
   if (!window.confirm(`Hapus task “${todo.title}”?${detail}`)) return;
 
-  deletingTodoId.value = todo.todo_id;
-  errorMessage.value = "";
-  successMessage.value = "";
-  try {
-    await deleteTodo(todo.todo_id);
-    successMessage.value = "Task berhasil dihapus.";
-    await loadTodos();
-  } catch (error) {
-    await handleRequestError(error);
-  } finally {
-    deletingTodoId.value = null;
-  }
-}
-
-// Drag memindahkan task ke kolom status baru dan menyimpannya lewat PATCH.
-async function moveTodo(todo, nextStatus) {
-  draggedTodoId.value = null;
-  if (!todo || todo.status === nextStatus) return;
-
-  errorMessage.value = "";
-  successMessage.value = "";
-  try {
-    await updateTodo(todo.todo_id, { status: nextStatus });
-    await loadTodos();
-  } catch (error) {
-    await handleRequestError(error);
-  }
-}
-
-// Format due date dengan zona waktu browser agar label tanggal konsisten dengan input pengguna.
-function formatDueDate(value) {
-  if (!value) return "";
-  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
-}
-
-// Status done tetap menampilkan tanggal, sedangkan task yang lewat tenggat diberi penanda merah.
-function isOverdue(todo) {
-  return Boolean(todo.due_at && todo.status !== "done" && new Date(todo.due_at).getTime() < Date.now());
+  await deleteTask(todo);
 }
 
 onMounted(() => {
@@ -353,66 +193,10 @@ onUnmounted(() => window.clearInterval(clockTimer));
 
     <div v-else-if="filteredTodos.length === 0" class="todo-empty-search">Tidak ada task yang cocok dengan pencarian.</div>
 
-    <section v-else class="todo-board" aria-label="Papan To-Do">
-      <div
-        v-for="column in columns"
-        :key="column.status"
-        class="todo-column"
-        :class="`todo-column-${column.color}`"
-        @dragover.prevent
-        @drop.prevent="moveTodo(todos.find((todo) => todo.todo_id === draggedTodoId), column.status)"
-      >
-        <header class="todo-column-header">
-          <div class="todo-column-title-row"><span class="todo-column-indicator"></span><h2>{{ column.title }}</h2><span class="todo-column-count">{{ visibleTodos.filter((todo) => todo.status === column.status).length }}</span></div>
-          <p>{{ column.hint }}</p>
-          <button v-if="column.status === 'done'" class="todo-done-toggle" type="button" :aria-pressed="showAllDone" @click="showAllDone = !showAllDone">
-            {{ showAllDone ? 'Tampilkan 24 jam terakhir' : 'Tampilkan semua task selesai' }}<span v-if="!showAllDone && hiddenDoneCount"> ({{ hiddenDoneCount }} tersembunyi)</span>
-          </button>
-        </header>
-
-        <div class="todo-column-cards">
-          <!-- Tombol selalu muncul sebelum daftar kartu pada setiap kolom status. -->
-          <button v-if="can('todos', 'create')" class="todo-add-card" type="button" @click="openCreateForm(null, column.status)">＋ Tambah task</button>
-          <article
-            v-for="todo in visibleTodos.filter((item) => item.status === column.status)"
-            :key="todo.todo_id"
-            class="todo-card"
-            :class="{ 'todo-card-subtask': todo.parent_todo_id, 'todo-card-dragging': draggedTodoId === todo.todo_id, 'todo-card-search-target': detailTodoID === todo.todo_id }"
-            :draggable="can('todos', 'edit')"
-            @dragstart="draggedTodoId = todo.todo_id"
-            @dragend="draggedTodoId = null"
-          >
-            <div class="todo-card-topline">
-              <span class="todo-priority" :class="`priority-${todo.priority}`">{{ priorities.find((item) => item.value === todo.priority)?.label || todo.priority }}</span>
-              <span class="todo-card-id">#{{ todo.todo_id }}</span>
-            </div>
-
-            <p v-if="todo.parent_todo_id" class="todo-parent-label">↳ {{ todoByID.get(todo.parent_todo_id)?.title || "Task induk" }}</p>
-            <h3><RouterLink :to="todoDetailLocation(todo.todo_id)" class="todo-card-title-link" draggable="false" @dragstart.stop>{{ todo.title }}</RouterLink></h3>
-            <p v-if="todo.description" class="todo-card-description">{{ todo.description }}</p>
-
-            <div v-if="todo.due_at || (todo.links || []).length" class="todo-card-details">
-              <span v-if="todo.due_at" class="todo-due-date" :class="{ 'is-overdue': isOverdue(todo) }">◷ {{ formatDueDate(todo.due_at) }}</span>
-              <a v-for="link in todo.links.filter((item) => item.type === 'url')" :key="link.todo_link_id" class="todo-card-link" :href="link.url" target="_blank" rel="noopener noreferrer">↗ {{ link.title || link.url }}</a>
-              <!-- pageId memilih dokumen yang tepat saat membuka workspace Pages. -->
-              <RouterLink v-for="link in todo.links.filter((item) => item.type === 'page' && item.page_id)" :key="link.todo_link_id" class="todo-card-page-link" :to="pageDetailLocation(link.page_id)" draggable="false" @dragstart.stop>▤ {{ link.title || `Page ${link.page_id}` }}</RouterLink>
-            </div>
-
-            <div v-if="!todo.parent_todo_id && subtasksByParent.get(todo.todo_id)?.length" class="todo-subtask-summary">
-              <span>Subtask {{ subtasksByParent.get(todo.todo_id).filter((item) => item.status === 'done').length }}/{{ subtasksByParent.get(todo.todo_id).length }} selesai</span>
-              <div class="todo-subtask-progress"><span :style="{ width: `${subtasksByParent.get(todo.todo_id).filter((item) => item.status === 'done').length / subtasksByParent.get(todo.todo_id).length * 100}%` }"></span></div>
-            </div>
-
-            <footer class="todo-card-actions">
-              <button v-if="can('todos', 'edit')" type="button" @click="openEditForm(todo)">Edit</button>
-              <button v-if="can('todos', 'create') && (!todo.parent_todo_id)" type="button" @click="openCreateForm(todo)">＋ Subtask</button>
-              <button v-if="can('todos', 'delete')" class="todo-delete-action" type="button" :disabled="deletingTodoId === todo.todo_id" @click="removeTodo(todo)">{{ deletingTodoId === todo.todo_id ? "Menghapus…" : "Hapus" }}</button>
-              <span class="todo-drag-hint" aria-label="Seret untuk memindahkan task">⠿</span>
-            </footer>
-          </article>
-        </div>
-      </div>
-    </section>
+    <TodoBoard v-else v-model:show-all-done="showAllDone"
+      :progress="progress" :visible-todos="visibleTodos" :todoByID="todoByID"
+      :detailTodoID="detailTodoID" :deleting-todo-id="deletingTodoId" :hidden-done-count="hiddenDoneCount"
+      @create="openCreateForm" @edit="openEditForm" @remove="removeTodo" @move="moveTodo" />
 
     <TodoDetailDialog
       v-if="detailTodoID" :key="detailTodoID" :todo-id="detailTodoID"

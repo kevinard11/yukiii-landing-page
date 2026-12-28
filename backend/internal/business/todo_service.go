@@ -25,7 +25,8 @@ type TodoCompletionConflictError struct {
 }
 
 // Error mengembalikan pesan error.
-func (e *TodoCompletionConflictError) Error() string        { return ErrTodoHasOpenSubtasks.Error() }
+func (e *TodoCompletionConflictError) Error() string { return ErrTodoHasOpenSubtasks.Error() }
+
 // Is membandingkan error ini dengan sentinel error TodoCompletionConflict.
 func (e *TodoCompletionConflictError) Is(target error) bool { return target == ErrTodoHasOpenSubtasks }
 
@@ -67,24 +68,37 @@ type UpdateTodoInput struct {
 	Links         []models.TodoLinkInput
 }
 
-// todoRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
-type todoRepository interface {
-	CreateTodo(ctx context.Context, todo models.Todo, position *int64, links []models.TodoLinkInput) (models.Todo, error)
+type todoReader interface {
 	ListTodos(ctx context.Context, userID int64, filter models.TodoListFilter) ([]models.Todo, int64, error)
 	GetTodoByID(ctx context.Context, userID, todoID int64) (models.Todo, error)
 	GetTodoDescendants(ctx context.Context, userID, todoID int64) ([]models.TodoDescendant, error)
+}
+
+// Pembuatan dan perubahan task memerlukan pembacaan induk untuk validasi hierarki.
+type todoWriter interface {
+	GetTodoByID(ctx context.Context, userID, todoID int64) (models.Todo, error)
+	CreateTodo(ctx context.Context, todo models.Todo, position *int64, links []models.TodoLinkInput) (models.Todo, error)
 	UpdateTodo(ctx context.Context, userID, todoID int64, changes models.TodoChanges) (models.Todo, int64, error)
 	DeleteTodo(ctx context.Context, userID, todoID int64) error
 }
 
-// TodoService menjalankan use case dan aturan bisnis fitur task.
+type todoRepository interface {
+	todoReader
+	todoWriter
+}
+
+type todoQueries struct {
+	todos todoReader
+}
+
 type TodoService struct {
-	todos todoRepository
+	todoQueries
+	todos todoWriter
 }
 
 // NewTodoService membuat todo service dan menyiapkan dependency yang dibutuhkan.
 func NewTodoService(todos todoRepository) *TodoService {
-	return &TodoService{todos: todos}
+	return &TodoService{todoQueries: todoQueries{todos: todos}, todos: todos}
 }
 
 // CreateTodo Memvalidasi input dan aturan hierarki task, lalu menyimpan task beserta tautannya.
@@ -142,7 +156,7 @@ func (s *TodoService) CreateTodo(ctx context.Context, userID int64, input Create
 }
 
 // ListTodos Mengambil task milik user berdasarkan filter dan pagination.
-func (s *TodoService) ListTodos(ctx context.Context, userID int64, filter models.TodoListFilter) (models.TodoListResponse, error) {
+func (s *todoQueries) ListTodos(ctx context.Context, userID int64, filter models.TodoListFilter) (models.TodoListResponse, error) {
 	if userID <= 0 || (filter.Status != nil && !validTodoStatus(*filter.Status)) || (filter.Priority != nil && !validTodoPriority(*filter.Priority)) || (filter.ParentTodoID != nil && *filter.ParentTodoID <= 0) || filter.Offset < 0 || utf8.RuneCountInString(filter.Search) > maxTodoSearchLength {
 		return models.TodoListResponse{}, ErrInvalidTodoInput
 	}
@@ -167,7 +181,7 @@ func (s *TodoService) ListTodos(ctx context.Context, userID int64, filter models
 }
 
 // GetTodoDetail Menyusun detail task, subtask, dan progres penyelesaiannya.
-func (s *TodoService) GetTodoDetail(ctx context.Context, userID, todoID int64) (models.TodoDetail, error) {
+func (s *todoQueries) GetTodoDetail(ctx context.Context, userID, todoID int64) (models.TodoDetail, error) {
 	if userID <= 0 || todoID <= 0 {
 		return models.TodoDetail{}, ErrInvalidTodoInput
 	}

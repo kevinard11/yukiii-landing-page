@@ -183,21 +183,7 @@ func (r *TrashSearchRepository) RestorePage(ctx context.Context, userID, pageID 
 		return fmt.Errorf("iterate deleted page images: %w", err)
 	}
 	imageRows.Close()
-	keptBlocks := make([]models.PageBlock, 0, len(document.Blocks))
-	for _, block := range document.Blocks {
-		if block.Type == "image" {
-			var image struct {
-				ImageID int64 `json:"image_id"`
-			}
-			if json.Unmarshal(block.Data, &image) == nil {
-				if _, wasDeleted := deletedImageIDs[image.ImageID]; wasDeleted {
-					continue
-				}
-			}
-		}
-		keptBlocks = append(keptBlocks, block)
-	}
-	document.Blocks = keptBlocks
+	document.RemoveImages(deletedImageIDs)
 	updatedContent, err := json.Marshal(document)
 	if err != nil {
 		return fmt.Errorf("encode page document during restore: %w", err)

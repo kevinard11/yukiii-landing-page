@@ -7,7 +7,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"strconv"
 	"time"
 
 	"example.com/starter/backend/internal/business"
@@ -47,7 +46,7 @@ func NewAlbumHandler(albums albumService) *AlbumHandler {
 // @Failure 500 {object} ErrorResponse
 // @Router /albums/{album_id} [get]
 func (h *AlbumHandler) GetAlbum(w http.ResponseWriter, r *http.Request) {
-	principal, albumID, ok := h.requestIdentity(w, r)
+	principal, albumID, ok := requestIdentity(w, r, "album_id")
 	if !ok {
 		return
 	}
@@ -84,7 +83,7 @@ func (h *AlbumHandler) GetAlbum(w http.ResponseWriter, r *http.Request) {
 // @Failure 500 {object} ErrorResponse
 // @Router /albums/{album_id} [patch]
 func (h *AlbumHandler) UpdateAlbum(w http.ResponseWriter, r *http.Request) {
-	principal, albumID, ok := h.requestIdentity(w, r)
+	principal, albumID, ok := requestIdentity(w, r, "album_id")
 	if !ok {
 		return
 	}
@@ -139,7 +138,7 @@ func (h *AlbumHandler) UpdateAlbum(w http.ResponseWriter, r *http.Request) {
 // @Failure 503 {object} ErrorResponse
 // @Router /albums/{album_id} [delete]
 func (h *AlbumHandler) DeleteAlbum(w http.ResponseWriter, r *http.Request) {
-	principal, albumID, ok := h.requestIdentity(w, r)
+	principal, albumID, ok := requestIdentity(w, r, "album_id")
 	if !ok {
 		return
 	}
@@ -164,21 +163,6 @@ func (h *AlbumHandler) DeleteAlbum(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// requestIdentity Memvalidasi principal dan ID album atau foto dari route.
-func (h *AlbumHandler) requestIdentity(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, int64, bool) {
-	principal, ok := AuthenticatedPrincipal(r.Context())
-	if !ok || principal.UserID <= 0 {
-		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Token tidak valid atau tidak tersedia"})
-		return models.AuthPrincipal{}, 0, false
-	}
-	albumID, err := strconv.ParseInt(r.PathValue("album_id"), 10, 64)
-	if err != nil || albumID <= 0 {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "album_id harus berupa bilangan bulat positif"})
-		return models.AuthPrincipal{}, 0, false
-	}
-	return principal, albumID, true
-}
-
 // CreateAlbum creates an album for the authenticated user.
 // @Summary Create album
 // @Description Creates an album owned by the authenticated user, then creates a MinIO folder marker at {album_id}/ in the configured bucket. The owner is taken from the bearer token.
@@ -195,9 +179,8 @@ func (h *AlbumHandler) requestIdentity(w http.ResponseWriter, r *http.Request) (
 // CreateAlbum Memvalidasi data, membuat album, dan menyiapkan prefix penyimpanannya.
 // @Router /albums [post]
 func (h *AlbumHandler) CreateAlbum(w http.ResponseWriter, r *http.Request) {
-	principal, ok := AuthenticatedPrincipal(r.Context())
-	if !ok || principal.UserID <= 0 {
-		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Token tidak valid atau tidak tersedia"})
+	principal, ok := requireUserPrincipal(w, r)
+	if !ok {
 		return
 	}
 
@@ -255,9 +238,8 @@ func (h *AlbumHandler) CreateAlbum(w http.ResponseWriter, r *http.Request) {
 // @Failure 500 {object} ErrorResponse
 // @Router /albums [get]
 func (h *AlbumHandler) GetAlbums(w http.ResponseWriter, r *http.Request) {
-	principal, ok := AuthenticatedPrincipal(r.Context())
-	if !ok || principal.UserID <= 0 {
-		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Token tidak valid atau tidak tersedia"})
+	principal, ok := requireUserPrincipal(w, r)
+	if !ok {
 		return
 	}
 

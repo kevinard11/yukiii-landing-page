@@ -50,7 +50,7 @@ func NewTodoHandler(todos todoService) *TodoHandler {
 // CreateTodo Memvalidasi input dan aturan hierarki task, lalu menyimpan task beserta tautannya.
 // @Router /todos [post]
 func (h *TodoHandler) CreateTodo(w http.ResponseWriter, r *http.Request) {
-	principal, ok := todoPrincipal(w, r)
+	principal, ok := requireUserPrincipal(w, r)
 	if !ok {
 		return
 	}
@@ -118,7 +118,7 @@ func (h *TodoHandler) CreateTodo(w http.ResponseWriter, r *http.Request) {
 // ListTodos Mengambil task milik user berdasarkan filter dan pagination.
 // @Router /todos [get]
 func (h *TodoHandler) ListTodos(w http.ResponseWriter, r *http.Request) {
-	principal, ok := todoPrincipal(w, r)
+	principal, ok := requireUserPrincipal(w, r)
 	if !ok {
 		return
 	}
@@ -158,7 +158,7 @@ func (h *TodoHandler) ListTodos(w http.ResponseWriter, r *http.Request) {
 // @Failure 500 {object} ErrorResponse
 // @Router /todos/{todo_id} [get]
 func (h *TodoHandler) GetTodo(w http.ResponseWriter, r *http.Request) {
-	principal, todoID, ok := todoRequestIdentity(w, r)
+	principal, todoID, ok := requestIdentity(w, r, "todo_id")
 	if !ok {
 		return
 	}
@@ -197,7 +197,7 @@ func (h *TodoHandler) GetTodo(w http.ResponseWriter, r *http.Request) {
 // UpdateTodo Memvalidasi perubahan dan tautan task, lalu menyimpan pembaruan.
 // @Router /todos/{todo_id} [patch]
 func (h *TodoHandler) UpdateTodo(w http.ResponseWriter, r *http.Request) {
-	principal, todoID, ok := todoRequestIdentity(w, r)
+	principal, todoID, ok := requestIdentity(w, r, "todo_id")
 	if !ok {
 		return
 	}
@@ -272,7 +272,7 @@ func pageTodoLinks(links *[]models.TodoLinkInput) []models.TodoLinkInput {
 // @Failure 500 {object} ErrorResponse
 // @Router /todos/{todo_id} [delete]
 func (h *TodoHandler) DeleteTodo(w http.ResponseWriter, r *http.Request) {
-	principal, todoID, ok := todoRequestIdentity(w, r)
+	principal, todoID, ok := requestIdentity(w, r, "todo_id")
 	if !ok {
 		return
 	}
@@ -294,30 +294,6 @@ func (h *TodoHandler) DeleteTodo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// todoPrincipal Mengambil principal yang telah disimpan middleware autentikasi.
-func todoPrincipal(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, bool) {
-	principal, ok := AuthenticatedPrincipal(r.Context())
-	if !ok || principal.UserID <= 0 {
-		writeJSON(w, http.StatusUnauthorized, ErrorResponse{Error: "Token tidak valid atau tidak tersedia"})
-		return models.AuthPrincipal{}, false
-	}
-	return principal, true
-}
-
-// todoRequestIdentity Memvalidasi principal dan ID task dari parameter route.
-func todoRequestIdentity(w http.ResponseWriter, r *http.Request) (models.AuthPrincipal, int64, bool) {
-	principal, ok := todoPrincipal(w, r)
-	if !ok {
-		return models.AuthPrincipal{}, 0, false
-	}
-	todoID, err := strconv.ParseInt(r.PathValue("todo_id"), 10, 64)
-	if err != nil || todoID <= 0 {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "todo_id harus berupa bilangan bulat positif"})
-		return models.AuthPrincipal{}, 0, false
-	}
-	return principal, todoID, true
 }
 
 // decodeJSONBody mendekode jsonbody pada lapisan HTTP API.
