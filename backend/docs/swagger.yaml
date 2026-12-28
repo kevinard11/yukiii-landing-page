@@ -2318,6 +2318,103 @@ paths:
       summary: Get scoped dashboard summary
       tags:
       - Dashboard
+  /api/exams/{action}:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Aksi
+        enum:
+        - home
+        - start
+        - run
+        - save
+        - submit
+        - question
+        - exam
+        - assign
+        - grade
+        - import
+        - image
+        in: path
+        name: action
+        required: true
+        type: string
+      - description: Data aksi. Kirim objek kosong untuk home dan string base64 PNG
+          untuk image.
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ujian Soal untuk peserta dan admin
+      tags:
+      - Ujian Soal
+  /api/exams/images/{digest}:
+    get:
+      parameters:
+      - description: ID diagram
+        in: path
+        name: digest
+        required: true
+        type: string
+      produces:
+      - image/png
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Diagram soal
+      tags:
+      - Ujian Soal
   /api/health:
     get:
       description: Checks that the API process is responding. This endpoint still

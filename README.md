@@ -463,3 +463,14 @@ Ia memeriksa /api/health di alamat internal MINESWEEPER_URL, termasuk akses
 PostgreSQL bila dikonfigurasi. Akses langsung ke UI tamu melalui Traefik
 tersedia di https://yukiii-minesweeper.com. Permainan akun tetap dibuka melalui
 dashboard KevInside agar origin serta sesi tetap konsisten.
+
+## Ujian Soal di dashboard
+
+Masuk ke **Fitur → Ujian Soal** di `/dashboard/ujian-soal`. Modul Vue ini mengadaptasi tampilan dari `ujian-soal` dan memakai API Go, sesi, CSRF serta PostgreSQL KevInside. Tidak perlu menjalankan FastAPI atau menambahkan layanan di VPS. API memakai prefix `/api/exams/`. Migrasi 058 menambah tabel dan izin, sedangkan migrasi 059 menambahkan **Ujian Soal · Panduan admin dan peserta** ke Pages milik akun admin.
+
+1. Admin membuat soal atau memilih **Bank soal → Impor folder bank** dan menunjuk folder lokal `ujian-soal/backend/bank`. Impor hanya materi yang boleh digunakan. Impor ulang melewati ID lama. Riwayat dan akun SQLite tetap terpisah.
+2. Pilih **Ujian → Buat ujian**, tentukan aturan dan pilih minimal satu soal aktif. Tinjauan kunci awalnya mati.
+3. Buka **Peserta**, centang judul di bawah akun yang dituju. Melepas centang mencegah percobaan baru. Riwayat dan sesi yang telah dimulai tetap dapat diakses lewat **Hasil**.
+4. Peserta mengerjakan soal dan menunggu status **Tersimpan** sebelum keluar. Waktu dihitung di server. Admin memeriksa esai di **Hasil**.
+
+Jalankan `sh scripts/test-security.sh` untuk pengujian migrasi, otorisasi dan penilaian dengan database sementara. Rilis dari folder `codespace-infra` dengan `make release-check` lalu `make release`. Setelah image terbit jalankan `make vps-release` di VPS. Backup PostgreSQL KevInside juga mencakup bank, diagram, penugasan dan hasil.
