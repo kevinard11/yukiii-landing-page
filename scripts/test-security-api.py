@@ -162,6 +162,35 @@ bob.login("security_bob", password)
 carol.login("security_carol", password)
 sessions = alice.call("GET", "/sessions", 200)["sessions"]
 assert len(sessions) == 2 and sum(s["current"] for s in sessions) == 1
+# Ujian hanya memakai identitas sesi. Penugasan dan jawaban tidak lintas akun.
+exam_api = "/api/exams/"
+public.call("POST", exam_api+"home", 401, {})
+alice.call("POST", exam_api+"home", 403, {}, csrf=False)
+alice.call("POST", exam_api+"question", 403, {})
+admin.call("POST", exam_api+"question", 200, {
+    "id":"demo", "kind":"choice", "prompt":"2 + 3", "active":True, "items":["4","5"], "key":[1]})
+exam_id = admin.call("POST", exam_api+"exam", 200, {
+    "title":"Latihan", "ids":["demo"], "minutes":5, "tries":1, "passing":70, "count":1})
+assignment = {"user":alice_id,"exam":exam_id,"on":True}
+alice.call("POST", exam_api+"assign", 403, assignment)
+admin.call("POST", exam_api+"assign", 200, assignment)
+assert bob.call("POST", exam_api+"home", 200, {})["exams"] == []
+bob.call("POST", exam_api+"start", 404, {"id":exam_id})
+student = alice.call("POST", exam_api+"home", 200, {})
+assert "bank" not in student and "ids" not in student["exams"][0]
+attempt = alice.call("POST", exam_api+"start", 200, {"id":exam_id})
+assert "key" not in attempt["questions"][0]
+answer = {"id":attempt["id"], "answers":{"demo":[1]}, "marks":[]}
+bob.call("POST", exam_api+"run", 404, answer)
+bob.call("POST", exam_api+"submit", 404, answer)
+alice.call("POST", exam_api+"save", 200, answer)
+assert alice.call("POST", exam_api+"start", 200, {"id":exam_id})["answers"] == answer["answers"]
+result = alice.call("POST", exam_api+"submit", 200, answer)
+assert result["score"] == 100 and "key" not in result["questions"][0]
+alice.call("POST", exam_api+"grade", 403, answer)
+alice.call("POST", exam_api+"start", 400, {"id":exam_id})
+assert admin.call("POST", exam_api+"run", 200, answer)["questions"][0]["key"] == [1]
+
 bob_session = bob.call("GET", "/sessions", 200)["sessions"][0]["session_id"]
 alice.call("DELETE", "/sessions/" + bob_session, 204)
 bob.call("GET", "/session", 200)
@@ -210,6 +239,43 @@ png = (
     + png_chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00"))
     + png_chunk(b"IEND", b"")
 )
+digest = admin.call("POST", exam_api+"image", 200, base64.b64encode(png).decode())
+diagram = exam_api+"images/"+digest
+bob.call("GET", diagram, 404)
+alice.call("GET", diagram, 404)
+public.call("GET", diagram, 401)
+bank = [{"id":"essay", "kind":"essay", "prompt":"Jelaskan", "active":True, "images":[digest]},
+        {"id":"match", "kind":"match", "prompt":"Pasangkan", "active":True,
+         "items":["a","b"], "groups":["A","B"], "key":[0,1]}]
+assert admin.call("POST", exam_api+"import", 200, bank) == 2
+assert admin.call("POST", exam_api+"import", 200, bank) == 0
+second = admin.call("POST", exam_api+"exam", 200, {
+    "title":"Ujian", "ids":["essay","match"], "minutes":5, "tries":2, "passing":70, "count":2, "review":True})
+assignment["exam"] = second
+admin.call("POST", exam_api+"assign", 200, assignment)
+run_id = alice.call("POST", exam_api+"start", 200, {"id":second})["id"]
+with alice.opener.open(BASE+diagram, timeout=5) as response:
+    assert response.read() == png
+bob.call("GET", diagram, 404)
+admin.call("POST", exam_api+"assign", 200, dict(assignment,on=False))
+alice.call("POST", exam_api+"start", 404, {"id":second})
+pending = alice.call("POST", exam_api+"submit", 200, {
+    "id":run_id, "answers":{"essay":"Jawaban","match":[0,1]}, "marks":[]})
+assert pending["pending"] and pending["score"] is None
+assert admin.call("POST", exam_api+"grade", 200, {"id":run_id, "grades":{"essay":0}})["score"] == 50
+assert alice.call("POST", exam_api+"run", 200, {"id":run_id})["scores"] == [0,1]
+# Waktu habis mengunci jawaban tersimpan walaupun klien mencoba menggantinya.
+admin.call("POST", exam_api+"assign", 200, assignment)
+last = alice.call("POST", exam_api+"start", 200, {"id":second})
+saved_answers = {"essay":"Tersimpan", "match":[0,1]}
+alice.call("POST", exam_api+"save", 200, {"id":last["id"],"answers":saved_answers,"marks":["essay"]})
+subprocess.run(["docker", "exec", CONTAINER, "psql", "-q", "-v", "ON_ERROR_STOP=1",
+                "-U", "kevinside", "-d", "kevinside", "-c",
+                f"UPDATE exam_runs SET deadline=1 WHERE id={int(last['id'])}"], check=True)
+late = alice.call("POST", exam_api+"submit", 200, {"id":last["id"],"answers":{},"marks":[]})
+assert late["finished"] == 1 and late["answers"] == saved_answers
+print("Ujian Soal lulus untuk penugasan, isolasi, diagram, penilaian dan batas percobaan.")
+
 # Kalender memakai izin sendiri, sementara tenggat tetap dibatasi oleh izin To-Do.
 agenda_path = "/api/calendar?" + urlencode({
     "from": "2026-12-07T00:00:00+07:00", "until": "2026-12-08T00:00:00+07:00",

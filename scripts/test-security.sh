@@ -42,13 +42,13 @@ SELECT count(*) FROM (
     FROM public.pages p
     JOIN public."user" u ON u.user_id = p.user_id
     WHERE u.username = 'admin' AND NOT p.is_deleted
-      AND p.title IN ('Panduan Sesi, CSRF, dan Keamanan KevInside', 'Catatan Implementasi Keamanan KevInside', 'Panduan Kalender KevInside')
+      AND p.title IN ('Panduan Sesi, CSRF, dan Keamanan KevInside', 'Catatan Implementasi Keamanan KevInside', 'Panduan Kalender KevInside', 'Ujian Soal · Panduan admin dan peserta')
       AND jsonb_array_length(p.content->'blocks') >= 7
     GROUP BY p.title HAVING count(*) = 1
 ) AS guides;
 SQL
 )
-test "$guides" = "3"
+test "$guides" = "4"
 echo 'Migrasi, checksum ulang, dan seed panduan admin lulus.'
 
 # Jalankan MinIO terisolasi jika image yang dipilih tersedia di Docker lokal.

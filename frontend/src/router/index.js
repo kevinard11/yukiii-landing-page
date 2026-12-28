@@ -81,6 +81,7 @@ const routes = [
       { path: "minesweeper", name: "dashboard-minesweeper", component: MinesweeperPage, props: { account: true }, meta: { title: "Minesweeper — KevInside" } },
       { path: "healthcheck", name: "dashboard-healthcheck", component: HealthcheckPage, meta: { title: "Healthcheck — KevInside" } },
       { path: "calendar", name: "dashboard-calendar", component: CalendarPage, meta: { title: "Kalender — KevInside", feature: "calendar" } },
+      { path: "ujian-soal", name: "dashboard-exams", component: () => import("../pages/exams/ExamPage.vue"), meta: { title: "Ujian Soal — KevInside" } },
       { path: "todo", name: "dashboard-todo", component: TodoPage, meta: { title: "To-Do — KevInside" } },
       { path: "pages", name: "dashboard-pages", component: PagesPage, meta: { title: "Pages — KevInside" } },
       { path: "trash", name: "dashboard-trash", component: TrashPage, meta: { title: "Trash — KevInside" } },
