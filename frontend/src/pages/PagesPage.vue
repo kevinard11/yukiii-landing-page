@@ -1,11 +1,10 @@
 <script setup>
-import PageCommands from "../components/PageCommands.vue";
-import { isCommandTable } from "../utils/pageCommands.js";
-import PageTopology from "../components/PageTopology.vue";
-import { isTopologyTable } from "../utils/pageTopology.js";
+import PageBlockEditor from "../components/PageBlockEditor.vue";
+import PageDocumentContent from "../components/PageDocumentContent.vue";
+import { makeEditorBlock, serializeBlocks } from "../utils/pageBlocks.js";
 import { can } from "../stores/permissions.js";
 // onMounted memuat daftar dokumen dan task yang dapat ditautkan ke halaman.
-import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { clearAuthSession } from "../stores/authSession.js";
 import { pageDetailLocation, todoDetailLocation, workspaceItemID } from "../utils/workspaceLinks.js";
@@ -28,19 +27,6 @@ const pages = ref([]);
 const todoOptions = ref([]);
 const selectedPageID = ref(null);
 const selectedPage = ref(null);
-const guideSections = computed(() => {
-  const blocks = selectedPage.value?.content?.blocks || [];
-  if (!blocks.some(block => block.type === "table" && isCommandTable(block.data.rows))) return [];
-  return blocks.flatMap((block, index) => block.type === "heading" && block.data.level === 2
-    ? [{ index, title: block.data.text }] : []);
-});
-
-function goToSection(index) {
-  const heading = document.getElementById("page-section-" + index);
-  heading?.focus({ preventScroll: true });
-  heading?.scrollIntoView({ block: "start" });
-}
-
 const imageURLs = ref({});
 const loadingPages = ref(true);
 const loadingDetail = ref(false);
@@ -55,7 +41,6 @@ const libraryCollapsed = ref(false);
 const todoRelationSearch = ref("");
 const editingPageID = ref(null);
 const detailRequestVersion = ref(0);
-const nextBlockKey = ref(1);
 const requestedPageID = computed(() => workspaceItemID(route.query.pageId));
 
 // Isi filter lokal dan siapkan ID halaman yang dipilih dari hasil pencarian global.
@@ -76,11 +61,6 @@ function openPage(pageID) {
 // Form represents a versioned block document that the backend validates before saving.
 const form = reactive({ title: "", todoIDs: [], blocks: [] });
 // Batas editor disamakan dengan validasi Pages API agar payload tidak ditolak saat disimpan.
-const MAX_PAGE_BLOCKS = 500;
-const MAX_LIST_ITEMS = 500;
-const MAX_TABLE_ROWS = 100;
-const MAX_TABLE_COLUMNS = 30;
-
 const filteredPages = computed(() => {
   const query = searchText.value.trim().toLocaleLowerCase("id-ID");
   if (!query) return pages.value;
@@ -99,17 +79,6 @@ const todoSelectionLabel = computed(() => {
   const count = form.todoIDs.length;
   return count ? `${count} task dipilih` : "Pilih task yang terhubung";
 });
-
-const blockTypeOptions = [
-  { value: "heading", label: "Judul bagian" },
-  { value: "paragraph", label: "Paragraf" },
-  { value: "bullet_list", label: "Daftar poin" },
-  { value: "ordered_list", label: "Daftar bernomor" },
-  { value: "quote", label: "Kutipan" },
-  { value: "callout", label: "Catatan" },
-  { value: "table", label: "Tabel" },
-  { value: "divider", label: "Pemisah" },
-];
 
 // loadPages membaca seluruh halaman dan memilih dokumen yang diminta atau halaman pertama.
 async function loadPages(preferredPageID = selectedPageID.value, listOnly = false) {
@@ -240,34 +209,6 @@ function formatDate(value) {
   return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
-// makeEditorBlock menormalisasi payload API menjadi data editor yang tetap berbentuk array.
-function makeEditorBlock(block = { type: "paragraph", data: { text: "" } }) {
-  const data = block.data || {};
-  const listItems = Array.isArray(data.items) && data.items.length ? [...data.items] : [""];
-  const rows = Array.isArray(data.rows) && data.rows.length
-    ? data.rows.map((row) => [...row])
-    : [["Kolom 1", "Kolom 2"], ["", ""]];
-  const columnCount = Math.max(1, ...rows.map((row) => row.length));
-
-  // Samakan jumlah kolom setiap baris supaya tabel dapat diedit seperti grid sungguhan.
-  for (const row of rows) {
-    while (row.length < columnCount) row.push("");
-  }
-
-  return {
-    key: nextBlockKey.value++,
-    type: block.type,
-    text: data.text || "",
-    level: data.level || 2,
-    variant: data.variant || "info",
-    items: listItems,
-    rows,
-    imageID: data.image_id || null,
-    altText: data.alt_text || "",
-    pendingFile: null,
-  };
-}
-
 // openEditor menyiapkan form kosong atau memetakan dokumen terpilih ke daftar blok editable.
 function openEditor(page = null) {
   errorMessage.value = "";
@@ -275,140 +216,8 @@ function openEditor(page = null) {
   editingPageID.value = page?.page_id || null;
   form.title = page?.title || "";
   form.todoIDs = (page?.linked_todos || []).map((todo) => todo.todo_id);
-  form.blocks = (page?.content?.blocks || []).map((block) => makeEditorBlock(block));
+  form.blocks = (page?.content?.blocks || []).map((block, index) => makeEditorBlock(block, index + 1));
   editorOpen.value = true;
-}
-
-// addBlock menambahkan tipe blok yang dipilih pengguna ke posisi akhir dokumen.
-function addBlock(type) {
-  if (form.blocks.length >= MAX_PAGE_BLOCKS) return;
-  const block = makeEditorBlock({ type, data: {} });
-  if (type === "heading") block.level = 2;
-  if (type === "callout") block.variant = "info";
-  form.blocks.push(block);
-}
-
-// insertListItem menambah item berikutnya dengan Enter dan langsung memindahkan fokus ke item baru.
-async function insertListItem(block, index, event) {
-  if (block.items.length >= MAX_LIST_ITEMS) return;
-  block.items.splice(index + 1, 0, "");
-  await nextTick();
-  event.target.closest(".pages-editable-list")?.querySelector(`[data-list-index="${index + 1}"]`)?.focus();
-}
-
-// removeListItem menghapus baris daftar tanpa membiarkan editor kehilangan input terakhirnya.
-function removeListItem(block, index) {
-  if (block.items.length === 1) {
-    block.items[0] = "";
-    return;
-  }
-  block.items.splice(index, 1);
-}
-
-// addTableRow membuat baris kosong dengan jumlah kolom yang sama dengan header tabel.
-function addTableRow(block) {
-  if (block.rows.length >= MAX_TABLE_ROWS) return false;
-  block.rows.push(Array(block.rows[0]?.length || 1).fill(""));
-  return true;
-}
-
-// addTableColumn menambahkan sel kosong di setiap baris agar bentuk grid tetap konsisten.
-function addTableColumn(block) {
-  if ((block.rows[0]?.length || 0) >= MAX_TABLE_COLUMNS) return;
-  block.rows.forEach((row) => row.push(""));
-}
-
-// removeTableRow menghapus baris isi terakhir dan menjaga baris header tetap ada.
-function removeTableRow(block) {
-  if (block.rows.length > 2) block.rows.pop();
-}
-
-// removeTableColumn menghapus kolom terakhir tanpa membuat tabel kehilangan seluruh kolom.
-function removeTableColumn(block) {
-  if ((block.rows[0]?.length || 0) > 1) block.rows.forEach((row) => row.pop());
-}
-
-// focusNextTableCell memindahkan Enter ke sel berikutnya dan menambah baris bila di sel terakhir.
-async function focusNextTableCell(block, rowIndex, columnIndex, event) {
-  let nextRow = rowIndex;
-  let nextColumn = columnIndex + 1;
-  const columnCount = block.rows[0]?.length || 1;
-
-  if (nextColumn >= columnCount) {
-    nextColumn = 0;
-    nextRow += 1;
-  }
-  if (nextRow >= block.rows.length && !addTableRow(block)) return;
-
-  await nextTick();
-  event.target.closest(".pages-table-editor")
-    ?.querySelector(`[data-table-cell="${nextRow}-${nextColumn}"]`)
-    ?.focus();
-}
-
-// selectImageForBlock keeps the selected file in the editor until the page has an API ID.
-function selectImageForBlock(block, event) {
-  const file = event.target.files?.[0];
-  event.target.value = "";
-  if (!file) return;
-  if (file.size > 1_000_000) {
-    errorMessage.value = "Ukuran gambar maksimal 1 MB.";
-    return;
-  }
-  if (!/^image\/(jpeg|png|gif|webp|svg\+xml)$/.test(file.type)) {
-    errorMessage.value = "Pilih gambar JPG, PNG, GIF, WebP, atau SVG.";
-    return;
-  }
-  errorMessage.value = "";
-  block.pendingFile = file;
-  block.imageID = null;
-}
-
-// changeBlockType mengganti isi blok agar data lama tidak salah dibaca sebagai tipe baru.
-function changeBlockType(index, type) {
-  const previousKey = form.blocks[index].key;
-  form.blocks.splice(index, 1, { ...makeEditorBlock({ type, data: {} }), key: previousKey });
-}
-
-// moveBlock mengubah urutan blok tanpa mengubah payload blok lain.
-function moveBlock(index, direction) {
-  const targetIndex = index + direction;
-  if (targetIndex < 0 || targetIndex >= form.blocks.length) return;
-  const [block] = form.blocks.splice(index, 1);
-  form.blocks.splice(targetIndex, 0, block);
-}
-
-// serializeBlocks mengubah input teks setiap editor block ke format JSON yang dipahami API.
-function serializeBlocks() {
-  return form.blocks.map((block) => {
-    switch (block.type) {
-      case "heading":
-        return { type: "heading", data: { level: Number(block.level), text: block.text } };
-      case "paragraph":
-      case "quote":
-        return { type: block.type, data: { text: block.text } };
-      case "callout":
-        return { type: "callout", data: { text: block.text, variant: block.variant } };
-      case "bullet_list":
-      case "ordered_list":
-        return {
-          type: block.type,
-          data: { items: block.items.map((item) => item.trim()).filter(Boolean) },
-        };
-      case "table":
-        return {
-          type: "table",
-          data: { rows: block.rows.map((row) => row.map((cell) => cell.trim())) },
-        };
-      case "image":
-        // File baru diunggah setelah halaman tersimpan dan hanya ID-nya masuk ke JSON API.
-        return block.pendingFile ? null : { type: "image", data: { image_id: Number(block.imageID), alt_text: block.altText } };
-      case "divider":
-        return { type: "divider", data: {} };
-      default:
-        return null;
-    }
-  }).filter((block) => block !== null);
 }
 
 // savePage memakai POST untuk dokumen baru dan PATCH untuk mengubah dokumen yang ada.
@@ -428,7 +237,7 @@ async function savePage() {
   const imageBlocks = form.blocks.filter((block) => block.type === "image" && block.pendingFile);
   const body = {
     title: form.title.trim(),
-    content: { version: 1, blocks: serializeBlocks() },
+    content: { version: 1, blocks: serializeBlocks(form.blocks) },
     todo_ids: form.todoIDs.map(Number),
   };
 
@@ -444,7 +253,7 @@ async function savePage() {
     }
     if (imageBlocks.length) {
       await updatePage(savedPage.page_id, {
-        content: { version: 1, blocks: serializeBlocks() },
+        content: { version: 1, blocks: serializeBlocks(form.blocks) },
       });
     }
     editorOpen.value = false;
@@ -570,32 +379,7 @@ onMounted(() => {
           <RouterLink v-for="todo in selectedPage.linked_todos" :key="todo.todo_id" :to="todoDetailLocation(todo.todo_id)" class="page-linked-todo">✓ {{ todo.title }}</RouterLink>
         </div>
 
-        <div class="page-document-content">
-          <details v-if="guideSections.length > 1" class="guide-sections">
-            <summary>Daftar isi · Pilih langkah</summary>
-            <div>
-              <button v-for="section in guideSections" :key="section.index" type="button"
-                @click="goToSection(section.index)">{{ section.title }}</button>
-            </div>
-          </details>
-          <template v-for="(block, index) in selectedPage.content?.blocks || []" :key="`${block.type}-${index}`">
-            <component v-if="block.type === 'heading'" :is="`h${block.data.level}`" :id="'page-section-' + index" tabindex="-1" class="page-content-heading">{{ block.data.text }}</component>
-            <p v-else-if="block.type === 'paragraph'" class="page-content-paragraph">{{ block.data.text }}</p>
-            <blockquote v-else-if="block.type === 'quote'" class="page-content-quote">{{ block.data.text }}</blockquote>
-            <aside v-else-if="block.type === 'callout'" class="page-content-callout" :class="`callout-${block.data.variant || 'info'}`">{{ block.data.text }}</aside>
-            <ul v-else-if="block.type === 'bullet_list'" class="page-content-list"><li v-for="(item, itemIndex) in block.data.items" :key="itemIndex">{{ item }}</li></ul>
-            <ol v-else-if="block.type === 'ordered_list'" class="page-content-list"><li v-for="(item, itemIndex) in block.data.items" :key="itemIndex">{{ item }}</li></ol>
-            <PageCommands v-else-if="block.type === 'table' && isCommandTable(block.data.rows)" :key="selectedPage.page_id + '-' + index" :rows="block.data.rows" />
-            <PageTopology v-else-if="block.type === 'table' && isTopologyTable(block.data.rows)" :rows="block.data.rows" />
-            <div v-else-if="block.type === 'table'" class="page-content-table-wrap"><table class="page-content-table"><tbody><tr v-for="(row, rowIndex) in block.data.rows" :key="rowIndex"><template v-for="(cell, cellIndex) in row" :key="cellIndex"><th v-if="rowIndex === 0">{{ cell }}</th><td v-else>{{ cell }}</td></template></tr></tbody></table></div>
-            <hr v-else-if="block.type === 'divider'" class="page-content-divider" />
-            <figure v-else-if="block.type === 'image'" class="page-content-image">
-              <img v-if="imageURLs[block.data.image_id]" :src="imageURLs[block.data.image_id]" :alt="block.data.alt_text || ''" referrerpolicy="no-referrer" @error="hideUnavailableImage(block.data.image_id)" />
-              <div v-else class="page-image-unavailable">Pratinjau gambar tidak tersedia.</div>
-              <figcaption v-if="block.data.alt_text">{{ block.data.alt_text }}</figcaption>
-            </figure>
-          </template>
-        </div>
+        <PageDocumentContent :selected-page="selectedPage" :imageURLs="imageURLs" @image-error="hideUnavailableImage" />
 
       </article>
     </section>
@@ -612,74 +396,8 @@ onMounted(() => {
 
           <div class="pages-editor-layout">
           <section class="pages-editor-main-column">
-          <section class="pages-block-editor" aria-labelledby="pages-block-editor-title">
-            <header class="pages-block-editor-header"><div><h3 id="pages-block-editor-title">Konten</h3><p>Susun dokumen dengan blok teks, daftar, callout, dan tabel.</p></div><span>{{ form.blocks.length }} blok</span></header>
-            <div v-if="form.blocks.length === 0" class="pages-no-blocks">Dokumen kosong. Tambahkan blok pertama.</div>
-
-            <article v-for="(block, index) in form.blocks" :key="block.key" class="pages-block-card">
-              <header class="pages-block-toolbar">
-                <select :value="block.type" aria-label="Jenis blok" :disabled="block.type === 'image'" @change="changeBlockType(index, $event.target.value)">
-                  <option v-for="option in blockTypeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-                  <option v-if="block.type === 'image'" value="image">Gambar</option>
-                </select>
-                <div class="pages-block-reorder"><button type="button" aria-label="Pindahkan blok ke atas" :disabled="index === 0" @click="moveBlock(index, -1)">↑</button><button type="button" aria-label="Pindahkan blok ke bawah" :disabled="index === form.blocks.length - 1" @click="moveBlock(index, 1)">↓</button><button v-if="block.type !== 'image' || block.pendingFile" type="button" aria-label="Hapus blok" @click="form.blocks.splice(index, 1)">×</button></div>
-              </header>
-
-              <div v-if="block.type === 'heading'" class="pages-block-input"><select v-model="block.level" aria-label="Level heading"><option :value="1">Heading 1</option><option :value="2">Heading 2</option><option :value="3">Heading 3</option></select><input v-model="block.text" placeholder="Judul bagian" /></div>
-              <textarea v-else-if="['paragraph', 'quote', 'callout'].includes(block.type)" v-model="block.text" rows="3" :placeholder="block.type === 'quote' ? 'Tulis kutipan' : block.type === 'callout' ? 'Tulis catatan penting' : 'Tulis isi paragraf'"></textarea>
-              <label v-if="block.type === 'callout'" class="pages-callout-variant"><span>Gaya catatan</span><select v-model="block.variant"><option value="info">Informasi</option><option value="warning">Peringatan</option><option value="success">Berhasil</option></select></label>
-              <div v-else-if="['bullet_list', 'ordered_list'].includes(block.type)" class="pages-editable-list-wrap">
-                <component :is="block.type === 'ordered_list' ? 'ol' : 'ul'" class="pages-editable-list">
-                  <li v-for="(item, itemIndex) in block.items" :key="itemIndex">
-                    <div class="pages-editable-list-row">
-                      <input
-                        v-model="block.items[itemIndex]"
-                        :data-list-index="itemIndex"
-                        :aria-label="`Item ${itemIndex + 1}`"
-                        placeholder="Tulis item daftar"
-                        @keydown.enter.prevent="insertListItem(block, itemIndex, $event)"
-                      />
-                      <button type="button" :aria-label="`Hapus item ${itemIndex + 1}`" @click="removeListItem(block, itemIndex)">×</button>
-                    </div>
-                  </li>
-                </component>
-                <button class="pages-inline-add-button" type="button" :disabled="block.items.length >= MAX_LIST_ITEMS" @click="block.items.push('')">＋ Tambah item</button>
-              </div>
-              <div v-else-if="block.type === 'table'" class="pages-table-editor">
-                <table class="pages-editable-table">
-                  <tbody>
-                    <tr v-for="(row, rowIndex) in block.rows" :key="rowIndex">
-                      <template v-for="(cell, cellIndex) in row" :key="cellIndex">
-                        <th v-if="rowIndex === 0">
-                          <input v-model="block.rows[rowIndex][cellIndex]" :data-table-cell="`${rowIndex}-${cellIndex}`" :aria-label="`Judul kolom ${cellIndex + 1}`" placeholder="Nama kolom" @keydown.enter.prevent="focusNextTableCell(block, rowIndex, cellIndex, $event)" />
-                        </th>
-                        <td v-else>
-                          <input v-model="block.rows[rowIndex][cellIndex]" :data-table-cell="`${rowIndex}-${cellIndex}`" :aria-label="`Baris ${rowIndex}, kolom ${cellIndex + 1}`" placeholder="Isi sel" @keydown.enter.prevent="focusNextTableCell(block, rowIndex, cellIndex, $event)" />
-                        </td>
-                      </template>
-                    </tr>
-                  </tbody>
-                </table>
-                <div class="pages-table-actions">
-                  <button class="pages-inline-add-button" type="button" :disabled="block.rows.length >= MAX_TABLE_ROWS" @click="addTableRow(block)">＋ Baris</button>
-                  <button class="pages-inline-add-button" type="button" :disabled="block.rows[0].length >= MAX_TABLE_COLUMNS" @click="addTableColumn(block)">＋ Kolom</button>
-                  <button class="pages-inline-add-button" type="button" :disabled="block.rows.length <= 2" @click="removeTableRow(block)">− Baris terakhir</button>
-                  <button class="pages-inline-add-button" type="button" :disabled="block.rows[0].length <= 1" @click="removeTableColumn(block)">− Kolom terakhir</button>
-                </div>
-                <small class="pages-editor-hint">Tekan Enter untuk berpindah sel; dari sel terakhir, baris baru akan dibuat.</small>
-              </div>
-              <div v-else-if="block.type === 'image'" class="pages-image-block-summary">
-                <template v-if="block.pendingFile"><strong>{{ block.pendingFile.name }}</strong><small> · {{ (block.pendingFile.size / 1000).toFixed(0) }} KB · diunggah saat halaman disimpan</small></template>
-                <span v-else>Gambar tersimpan (ID {{ block.imageID }}).</span>
-                <label v-if="!block.imageID || block.pendingFile" class="pages-image-file"><input type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.svg,image/jpeg,image/png,image/gif,image/webp,image/svg+xml" @change="selectImageForBlock(block, $event)" /><span>{{ block.pendingFile ? 'Ganti gambar' : '＋ Pilih gambar' }}</span></label>
-                <input v-model="block.altText" maxlength="500" aria-label="Teks alternatif gambar" placeholder="Teks alternatif gambar" />
-                <button v-if="can('pages', 'delete') && (block.imageID && !block.pendingFile)" class="pages-delete-button" type="button" :disabled="deletingImageID === block.imageID" @click="removeImage({ image_id: block.imageID })">{{ deletingImageID === block.imageID ? "Menghapus…" : "Hapus gambar" }}</button>
-              </div>
-              <div v-else-if="block.type === 'divider'" class="pages-divider-preview"><span></span>Pemisah bagian<span></span></div>
-            </article>
-
-            <div class="pages-add-block-row"><span>Tambah blok</span><button v-for="option in blockTypeOptions" :key="option.value" type="button" :disabled="form.blocks.length >= MAX_PAGE_BLOCKS" @click="addBlock(option.value)">＋ {{ option.label }}</button><button type="button" :disabled="form.blocks.length >= MAX_PAGE_BLOCKS" @click="addBlock('image')">＋ Gambar</button></div>
-          </section>
+            <PageBlockEditor v-model="form.blocks" :deletingImageID="deletingImageID"
+              @error="errorMessage = $event" @remove-image="removeImage" />
           </section>
 
           <fieldset class="pages-linked-todo-fieldset">
@@ -703,13 +421,3 @@ onMounted(() => {
     </div>
   </main>
 </template>
-
-<style scoped>
-.guide-sections { padding: 12px 16px; border: 1px solid #cddbf6; border-radius: 12px; color: #234b9e; }
-.guide-sections summary { cursor: pointer; font-weight: 650; }
-.guide-sections div { display: grid; gap: 6px; margin-top: 12px; }
-.guide-sections button { padding: 9px 12px; border: 0; border-radius: 8px; background: #f1f5ff; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.guide-sections button:hover, .guide-sections button:focus-visible { background: #dae6ff; }
-.guide-sections ~ .page-content-heading { scroll-margin-top: 5rem; }
-@media print { .guide-sections { display: none; } }
-</style>
