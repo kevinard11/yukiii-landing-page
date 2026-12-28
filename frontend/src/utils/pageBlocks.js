@@ -26,35 +26,27 @@ export function makeEditorBlock(block, key) {
   };
 }
 
-// serializeBlocks mengubah input teks setiap editor block ke format JSON yang dipahami API.
+const textData = ({ text }) => ({ text });
+const listData = ({ items }) => ({ items: items.map(item => item.trim()).filter(Boolean) });
+
+const serializers = {
+  heading: ({ level, text }) => ({ level: Number(level), text }),
+  paragraph: textData,
+  quote: textData,
+  callout: ({ text, variant }) => ({ text, variant }),
+  bullet_list: listData,
+  ordered_list: listData,
+  table: ({ rows }) => ({ rows: rows.map(row => row.map(cell => cell.trim())) }),
+  // Gambar baru boleh masuk dokumen setelah unggahan memiliki ID.
+  image: ({ pendingFile, imageID, altText }) => pendingFile ? null : { image_id: Number(imageID), alt_text: altText },
+  divider: () => ({}),
+};
+
 export function serializeBlocks(blocks) {
-  return blocks.map((block) => {
-    switch (block.type) {
-      case "heading":
-        return { type: "heading", data: { level: Number(block.level), text: block.text } };
-      case "paragraph":
-      case "quote":
-        return { type: block.type, data: { text: block.text } };
-      case "callout":
-        return { type: "callout", data: { text: block.text, variant: block.variant } };
-      case "bullet_list":
-      case "ordered_list":
-        return {
-          type: block.type,
-          data: { items: block.items.map((item) => item.trim()).filter(Boolean) },
-        };
-      case "table":
-        return {
-          type: "table",
-          data: { rows: block.rows.map((row) => row.map((cell) => cell.trim())) },
-        };
-      case "image":
-        // File baru diunggah setelah halaman tersimpan dan hanya ID-nya masuk ke JSON API.
-        return block.pendingFile ? null : { type: "image", data: { image_id: Number(block.imageID), alt_text: block.altText } };
-      case "divider":
-        return { type: "divider", data: {} };
-      default:
-        return null;
-    }
-  }).filter((block) => block !== null);
+  return blocks.flatMap(block => {
+    const { type } = block;
+    if (!Object.hasOwn(serializers, type)) return [];
+    const data = serializers[type](block);
+    return data ? [{ type, data }] : [];
+  });
 }

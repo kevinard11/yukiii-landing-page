@@ -1,28 +1,23 @@
 <script setup>
 import TodoBoard from "../components/TodoBoard.vue";
-import { columns, priorities, subtaskProgress } from "../utils/todoBoard.js";
-import { dateTimeForAPI, linksForAPI, toDateInput } from "../utils/todoForm.js";
+import { columns, priorities } from "../utils/todoBoard.js";
+import { toDateInput } from "../utils/todoForm.js";
 import { can } from "../stores/permissions.js";
 // onMounted memuat board dari backend saat user membuka halaman To-Do.
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import TodoDetailDialog from "../components/TodoDetailDialog.vue";
 import { workspaceItemID } from "../utils/workspaceLinks.js";
 import { useRoute, useRouter } from "vue-router";
-import { clearAuthSession } from "../stores/authSession.js";
-import { createTodo, deleteTodo, listTodos, updateTodo } from "../services/todoService.js";
-import { listPages } from "../services/pageService.js";
+import { useTodoData } from "../composables/useTodoData.js";
 import { isTodoVisibleOnBoard } from "../utils/todoVisibility.js";
 
 const router = useRouter();
 const route = useRoute();
-const todos = ref([]);
-const pageOptions = ref([]);
-const loading = ref(true);
-const saving = ref(false);
-const deletingTodoId = ref(null);
+const {
+  todos, pageOptions, loading, saving, deletingTodoId, progress, errorMessage, successMessage,
+  loadTodos, loadPageOptions, handleRequestError, submitForm: saveTask, deleteTask, moveTodo,
+} = useTodoData(router);
 const searchText = ref("");
-const errorMessage = ref("");
-const successMessage = ref("");
 const dialogOpen = ref(false);
 const editingTodoId = ref(null);
 const pageRelationSearch = ref("");
@@ -56,7 +51,6 @@ const form = reactive({
 });
 
 // Susun relasi induk-anak dari daftar flat GET /todos untuk ditampilkan pada board.
-const progress = computed(() => subtaskProgress(todos.value));
 const todoByID = computed(() => new Map(todos.value.map((todo) => [todo.todo_id, todo])));
 const filteredTodos = computed(() => {
   const query = searchText.value.trim().toLocaleLowerCase("id-ID");
@@ -89,38 +83,6 @@ const pageSelectionLabel = computed(() => {
   const count = form.pageIDs.length;
   return count ? `${count} Pages dipilih` : "Pilih Pages yang terhubung";
 });
-
-// Load daftar task dan subtask milik user yang sedang login.
-async function loadTodos() {
-  loading.value = true;
-  errorMessage.value = "";
-  try {
-    todos.value = await listTodos();
-  } catch (error) {
-    await handleRequestError(error);
-  } finally {
-    loading.value = false;
-  }
-}
-
-// loadPageOptions exposes the user's Pages to the task form for two-way relationship editing.
-async function loadPageOptions() {
-  try {
-    pageOptions.value = await listPages();
-  } catch (error) {
-    if (error.status === 401) await handleRequestError(error);
-    else errorMessage.value = "Daftar Pages belum dapat dimuat.";
-  }
-}
-
-// Satu penanganan error menjaga sesi dan pesan API konsisten untuk seluruh aksi board.
-async function handleRequestError(error) {
-  errorMessage.value = error.message || "Permintaan To-Do gagal.";
-  if (error.status === 401) {
-    clearAuthSession();
-    await router.replace({ name: "login" });
-  }
-}
 
 // resetForm mengembalikan nilai input sebelum modal dipakai untuk task berikutnya.
 function resetForm() {
@@ -169,42 +131,7 @@ function openEditForm(todo) {
 
 // Simpan memakai POST saat membuat task dan PATCH saat mengedit task.
 async function submitForm() {
-  if (!form.title.trim()) {
-    errorMessage.value = "Judul task wajib diisi.";
-    return;
-  }
-
-  saving.value = true;
-  errorMessage.value = "";
-  successMessage.value = "";
-
-  const body = {
-    title: form.title.trim(),
-    description: form.description.trim(),
-    status: form.status,
-    priority: form.priority,
-    parent_todo_id: form.parentTodoID ? Number(form.parentTodoID) : null,
-    start_at: dateTimeForAPI(form.startAt),
-    due_at: dateTimeForAPI(form.dueAt, true),
-  };
-  // Link hanya dikirim saat task baru dibuat atau user mengubah input link.
-  if (!editingTodoId.value || linksTouched.value) body.links = linksForAPI(form);
-
-  try {
-    if (editingTodoId.value) {
-      await updateTodo(editingTodoId.value, body);
-      successMessage.value = "Task berhasil diperbarui.";
-    } else {
-      await createTodo(body);
-      successMessage.value = "Task berhasil dibuat.";
-    }
-    dialogOpen.value = false;
-    await loadTodos();
-  } catch (error) {
-    await handleRequestError(error);
-  } finally {
-    saving.value = false;
-  }
+  await saveTask(form, editingTodoId.value, linksTouched.value, () => { dialogOpen.value = false; });
 }
 
 // Hapus task meminta konfirmasi karena backend juga menghapus semua subtasks turunannya.
@@ -213,32 +140,7 @@ async function removeTodo(todo) {
   const detail = hasChildren ? " Semua subtask di dalamnya juga akan terhapus." : "";
   if (!window.confirm(`Hapus task “${todo.title}”?${detail}`)) return;
 
-  deletingTodoId.value = todo.todo_id;
-  errorMessage.value = "";
-  successMessage.value = "";
-  try {
-    await deleteTodo(todo.todo_id);
-    successMessage.value = "Task berhasil dihapus.";
-    await loadTodos();
-  } catch (error) {
-    await handleRequestError(error);
-  } finally {
-    deletingTodoId.value = null;
-  }
-}
-
-// Drag memindahkan task ke kolom status baru dan menyimpannya lewat PATCH.
-async function moveTodo(todo, nextStatus) {
-  if (!todo || todo.status === nextStatus) return;
-
-  errorMessage.value = "";
-  successMessage.value = "";
-  try {
-    await updateTodo(todo.todo_id, { status: nextStatus });
-    await loadTodos();
-  } catch (error) {
-    await handleRequestError(error);
-  }
+  await deleteTask(todo);
 }
 
 onMounted(() => {

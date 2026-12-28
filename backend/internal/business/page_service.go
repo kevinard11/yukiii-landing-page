@@ -1,22 +1,14 @@
 package business
 
 import (
-	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/url"
 	"strings"
-	"time"
 	"unicode/utf8"
 
-	"example.com/starter/backend/internal/config"
 	"example.com/starter/backend/internal/models"
-	"example.com/starter/backend/internal/storage"
 )
 
 var (
@@ -39,41 +31,56 @@ type PageListFilter struct {
 	FavoriteOnly bool
 }
 
-// pageRepository menetapkan operasi penyimpanan data yang dibutuhkan lapisan pemanggil.
-type pageRepository interface {
+type pageDocuments interface {
 	CreatePage(context.Context, int64, string, []byte, []int64) (models.Page, error)
 	GetPagesByUserID(context.Context, int64, int, int, bool) ([]models.Page, int, error)
 	GetPageFavoriteIDs(context.Context, int64, []int64) (map[int64]bool, error)
-	SetPageFavorite(context.Context, int64, int64) error
-	RemovePageFavorite(context.Context, int64, int64) error
 	GetPageByIDAndUserID(context.Context, int64, int64) (models.Page, error)
 	UpdatePage(context.Context, int64, int64, *string, []byte, bool, []int64, bool) (models.Page, error)
 	GetPageTodosByPageIDs(context.Context, int64, []int64) (map[int64][]models.LinkedTodo, error)
 	DeletePage(context.Context, int64, int64) error
 	GetPageImages(context.Context, int64, int64) ([]models.PageImage, error)
-	CreatePageImage(context.Context, models.PageImage) (models.PageImage, error)
-	GetPageImage(context.Context, int64, int64, int64) (models.PageImage, error)
 	PageImageBelongsToPage(context.Context, int64, int64, int64) (bool, error)
-	DeletePageImage(context.Context, int64, int64, int64) error
 }
 
-// pageObjectStore menyimpan state yang dibutuhkan fitur halaman object store.
+type pageFavorites interface {
+	SetPageFavorite(context.Context, int64, int64) error
+	RemovePageFavorite(context.Context, int64, int64) error
+}
+
+type pageFavoriteService struct {
+	pages pageFavorites
+}
+
+// Konstruktor menerima satu implementasi. Tiap layanan hanya melihat operasi yang dipakainya.
+type pageRepository interface {
+	pageDocuments
+	pageFavorites
+	pageImageRepository
+}
+
 type pageObjectStore interface {
-	Put(context.Context, string, string, int64, io.Reader) (storage.ObjectInfo, error)
-	Remove(context.Context, string) error
+	imageStore
 	RemovePrefix(context.Context, string) error
-	PresignGet(context.Context, string, time.Duration) (*url.URL, error)
 }
 
-// PageService menjalankan use case dan aturan bisnis fitur halaman.
 type PageService struct {
-	pages   pageRepository
-	storage pageObjectStore
+	pageFavoriteService
+	pageImageService
+	pages   pageDocuments
+	storage interface {
+		RemovePrefix(context.Context, string) error
+	}
 }
 
 // NewPageService membuat page service dan menyiapkan dependency yang dibutuhkan.
 func NewPageService(pages pageRepository, objectStore pageObjectStore) *PageService {
-	return &PageService{pages: pages, storage: objectStore}
+	return &PageService{
+		pageFavoriteService: pageFavoriteService{pages: pages},
+		pageImageService:    pageImageService{pages: pages, storage: objectStore},
+		pages:               pages,
+		storage:             objectStore,
+	}
 }
 
 // CreatePage Memvalidasi data halaman dan relasi task sebelum menyimpannya.
@@ -159,7 +166,7 @@ func (s *PageService) GetPage(ctx context.Context, userID, pageID int64) (models
 }
 
 // SetPageFavorite menyimpan favorit halaman secara pribadi untuk user yang sedang login.
-func (s *PageService) SetPageFavorite(ctx context.Context, userID, pageID int64) error {
+func (s *pageFavoriteService) SetPageFavorite(ctx context.Context, userID, pageID int64) error {
 	if userID <= 0 || pageID <= 0 {
 		return ErrInvalidPageInput
 	}
@@ -170,7 +177,7 @@ func (s *PageService) SetPageFavorite(ctx context.Context, userID, pageID int64)
 }
 
 // RemovePageFavorite menghapus status favorit tanpa mengubah data halaman.
-func (s *PageService) RemovePageFavorite(ctx context.Context, userID, pageID int64) error {
+func (s *pageFavoriteService) RemovePageFavorite(ctx context.Context, userID, pageID int64) error {
 	if userID <= 0 || pageID <= 0 {
 		return ErrInvalidPageInput
 	}
@@ -288,91 +295,6 @@ func (s *PageService) DeletePage(ctx context.Context, userID, pageID int64) erro
 	}
 	if err := s.pages.DeletePage(ctx, userID, pageID); err != nil {
 		return fmt.Errorf("delete page %d after object cleanup: %w", pageID, err)
-	}
-	return nil
-}
-
-// UploadPageImage mengunggah halaman gambar sesuai aturan bisnis aplikasi.
-func (s *PageService) UploadPageImage(ctx context.Context, userID, pageID int64, filename, altText string, data []byte) (models.PageImage, error) {
-	filename = cleanOriginalFilename(filename)
-	altText = strings.TrimSpace(altText)
-	if userID <= 0 || pageID <= 0 || len(data) == 0 || int64(len(data)) > config.MaxPageImageSizeBytes || utf8.RuneCountInString(altText) > maxPageImageAltLen {
-		return models.PageImage{}, ErrInvalidPageInput
-	}
-	extension, contentType, err := validatePhotoFile(filename, data)
-	if err != nil {
-		return models.PageImage{}, ErrInvalidPageInput
-	}
-	if s.storage == nil {
-		return models.PageImage{}, ErrPageStorageUnavailable
-	}
-	if _, err := s.pages.GetPageByIDAndUserID(ctx, userID, pageID); err != nil {
-		return models.PageImage{}, fmt.Errorf("verify page ownership before image upload: %w", err)
-	}
-	name := make([]byte, 16)
-	if _, err := rand.Read(name); err != nil {
-		return models.PageImage{}, fmt.Errorf("generate page image object name: %w", err)
-	}
-	key := pageObjectPrefix(pageID) + "images/" + hex.EncodeToString(name) + extension
-	info, err := s.storage.Put(ctx, key, contentType, int64(len(data)), bytes.NewReader(data))
-	if err != nil {
-		return models.PageImage{}, fmt.Errorf("%w: upload image object: %v", ErrPageStorageUnavailable, err)
-	}
-	image := models.PageImage{
-		PageID: pageID, ObjectKey: info.ObjectKey, OriginalFilename: filename,
-		ContentType: contentType, SizeBytes: info.Size, AltText: altText,
-	}
-	created, err := s.pages.CreatePageImage(ctx, image)
-	if err != nil {
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		// defer memastikan fungsi cancel dipanggil saat fungsi berakhir, termasuk lewat return lebih awal.
-		defer cancel()
-		cleanupErr := s.storage.Remove(cleanupCtx, info.ObjectKey)
-		if cleanupErr != nil {
-			return models.PageImage{}, fmt.Errorf("save page image metadata: %w; cleanup object: %v", err, cleanupErr)
-		}
-		return models.PageImage{}, fmt.Errorf("save page image metadata: %w", err)
-	}
-	return created, nil
-}
-
-// GetPageImage Mengambil metadata gambar halaman untuk user pemiliknya.
-func (s *PageService) GetPageImage(ctx context.Context, userID, pageID, imageID int64) (models.PageImageAccess, error) {
-	if userID <= 0 || pageID <= 0 || imageID <= 0 {
-		return models.PageImageAccess{}, ErrInvalidPageInput
-	}
-	if s.storage == nil {
-		return models.PageImageAccess{}, ErrPageStorageUnavailable
-	}
-	image, err := s.pages.GetPageImage(ctx, userID, pageID, imageID)
-	if err != nil {
-		return models.PageImageAccess{}, fmt.Errorf("get page image %d: %w", imageID, err)
-	}
-	const urlLifetime = 15 * time.Minute
-	accessURL, err := s.storage.PresignGet(ctx, image.ObjectKey, urlLifetime)
-	if err != nil {
-		return models.PageImageAccess{}, fmt.Errorf("%w: create page image URL: %v", ErrPageStorageUnavailable, err)
-	}
-	return models.PageImageAccess{PageImage: image, AccessURL: accessURL.String(), URLExpiresAt: time.Now().Add(urlLifetime)}, nil
-}
-
-// DeletePageImage menghapus halaman gambar sesuai aturan bisnis aplikasi.
-func (s *PageService) DeletePageImage(ctx context.Context, userID, pageID, imageID int64) error {
-	if userID <= 0 || pageID <= 0 || imageID <= 0 {
-		return ErrInvalidPageInput
-	}
-	if s.storage == nil {
-		return ErrPageStorageUnavailable
-	}
-	image, err := s.pages.GetPageImage(ctx, userID, pageID, imageID)
-	if err != nil {
-		return fmt.Errorf("verify page image ownership before delete: %w", err)
-	}
-	if err := s.storage.Remove(ctx, image.ObjectKey); err != nil {
-		return fmt.Errorf("%w: remove image object: %v", ErrPageStorageUnavailable, err)
-	}
-	if err := s.pages.DeletePageImage(ctx, userID, pageID, imageID); err != nil {
-		return fmt.Errorf("delete page image metadata after object cleanup: %w", err)
 	}
 	return nil
 }

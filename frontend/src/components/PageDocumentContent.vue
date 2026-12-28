@@ -1,9 +1,7 @@
 <script setup>
 import { computed } from "vue";
-import PageCommands from "./PageCommands.vue";
 import { isCommandTable } from "../utils/pageCommands.js";
-import PageTopology from "./PageTopology.vue";
-import { isTopologyTable } from "../utils/pageTopology.js";
+import PageBlock from "./PageBlock.js";
 
 const props = defineProps({
   selectedPage: { type: Object, required: true },
@@ -34,23 +32,9 @@ function goToSection(index) {
           @click="goToSection(section.index)">{{ section.title }}</button>
       </div>
     </details>
-    <template v-for="(block, index) in selectedPage.content?.blocks || []" :key="`${block.type}-${index}`">
-      <component v-if="block.type === 'heading'" :is="`h${block.data.level}`" :id="'page-section-' + index" tabindex="-1" class="page-content-heading">{{ block.data.text }}</component>
-      <p v-else-if="block.type === 'paragraph'" class="page-content-paragraph">{{ block.data.text }}</p>
-      <blockquote v-else-if="block.type === 'quote'" class="page-content-quote">{{ block.data.text }}</blockquote>
-      <aside v-else-if="block.type === 'callout'" class="page-content-callout" :class="`callout-${block.data.variant || 'info'}`">{{ block.data.text }}</aside>
-      <ul v-else-if="block.type === 'bullet_list'" class="page-content-list"><li v-for="(item, itemIndex) in block.data.items" :key="itemIndex">{{ item }}</li></ul>
-      <ol v-else-if="block.type === 'ordered_list'" class="page-content-list"><li v-for="(item, itemIndex) in block.data.items" :key="itemIndex">{{ item }}</li></ol>
-      <PageCommands v-else-if="block.type === 'table' && isCommandTable(block.data.rows)" :key="selectedPage.page_id + '-' + index" :rows="block.data.rows" />
-      <PageTopology v-else-if="block.type === 'table' && isTopologyTable(block.data.rows)" :rows="block.data.rows" />
-      <div v-else-if="block.type === 'table'" class="page-content-table-wrap"><table class="page-content-table"><tbody><tr v-for="(row, rowIndex) in block.data.rows" :key="rowIndex"><template v-for="(cell, cellIndex) in row" :key="cellIndex"><th v-if="rowIndex === 0">{{ cell }}</th><td v-else>{{ cell }}</td></template></tr></tbody></table></div>
-      <hr v-else-if="block.type === 'divider'" class="page-content-divider" />
-      <figure v-else-if="block.type === 'image'" class="page-content-image">
-        <img v-if="imageURLs[block.data.image_id]" :src="imageURLs[block.data.image_id]" :alt="block.data.alt_text || ''" referrerpolicy="no-referrer" @error="emit('image-error', block.data.image_id)" />
-        <div v-else class="page-image-unavailable">Pratinjau gambar tidak tersedia.</div>
-        <figcaption v-if="block.data.alt_text">{{ block.data.alt_text }}</figcaption>
-      </figure>
-    </template>
+    <PageBlock v-for="(block, index) in selectedPage.content?.blocks || []" :key="`${block.type}-${index}`"
+      :block="block" :index="index" :page-id="selectedPage.page_id"
+      :image-url="imageURLs[block.data?.image_id]" @image-error="emit('image-error', $event)" />
   </div>
 </template>
 
