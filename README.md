@@ -466,11 +466,11 @@ dashboard KevInside agar origin serta sesi tetap konsisten.
 
 ## Ujian Soal di dashboard
 
-Masuk ke **Fitur → Ujian Soal** di `/dashboard/ujian-soal`. Modul Vue ini mengadaptasi tampilan dari `ujian-soal` dan memakai API Go, sesi, CSRF serta PostgreSQL KevInside. Tidak perlu menjalankan FastAPI atau menambahkan layanan di VPS. API memakai prefix `/api/exams/`. Migrasi 058 menambah tabel dan izin, sedangkan migrasi 059 menambahkan **Ujian Soal · Panduan admin dan peserta** ke Pages milik akun admin.
+Masuk ke **Fitur → Ujian Soal** di `/dashboard/ujian-soal`. Simpan repo `ujian-soal` di sebelah repo ini. Layanan Docker FastAPI dan Vue berjalan melalui gateway Go yang memeriksa sesi, CSRF dan izin. `make dev` dan `make up` membangun layanan tersebut. File lokal .ujian.key dipakai ulang untuk akses database. Simpan file ini selama volume masih digunakan. Mode tanpa EXAMS_URL hanya untuk instalasi lama sebelum migrasi. API memakai prefix `/api/exams/`. Migrasi 058 menambah tabel dan izin, sedangkan migrasi 059 menambahkan **Ujian Soal · Panduan admin dan peserta** ke Pages milik akun admin.
 
 1. Admin membuat soal atau memilih **Bank soal → Impor folder bank** dan menunjuk folder lokal `ujian-soal/backend/bank`. Impor hanya materi yang boleh digunakan. Impor ulang melewati ID lama. Riwayat dan akun SQLite tetap terpisah.
 2. Pilih **Ujian → Buat ujian**, tentukan aturan dan pilih minimal satu soal aktif. Tinjauan kunci awalnya mati.
 3. Buka **Peserta**, centang judul di bawah akun yang dituju. Melepas centang mencegah percobaan baru. Riwayat dan sesi yang telah dimulai tetap dapat diakses lewat **Hasil**.
 4. Peserta mengerjakan soal dan menunggu status **Tersimpan** sebelum keluar. Waktu dihitung di server. Admin memeriksa esai di **Hasil**.
 
-Jalankan `sh scripts/test-security.sh` untuk pengujian migrasi, otorisasi dan penilaian dengan database sementara. Rilis dari folder `codespace-infra` dengan `make release-check` lalu `make release`. Setelah image terbit jalankan `make vps-release` di VPS. Backup PostgreSQL KevInside juga mencakup bank, diagram, penugasan dan hasil.
+Jalankan `sh scripts/test-security.sh` untuk pengujian migrasi, otorisasi dan penilaian dengan database sementara. Rilis dari folder `codespace-infra` dengan `make release-check` lalu `make release`. Setelah image terbit jalankan `make vps-release` di VPS. Untuk VPS yang sudah ada, pasang dulu konfigurasi menurut UJIAN.md di codespace-infra. Setelah pemindahan, backup wajib mencakup database kevinside dan ujian_soal. Untuk uji lintas repo jalankan `make portal-test` di repo ujian-soal, kemudian `TEST_UJIAN=1 sh scripts/test-security.sh` di sini.

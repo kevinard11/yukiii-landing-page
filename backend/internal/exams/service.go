@@ -91,16 +91,9 @@ func manage(ctx context.Context, tx pgx.Tx, action string, body json.RawMessage)
 		}
 		return id, err
 	case "image":
-		var data []byte
-		if json.Unmarshal(body, &data) != nil {
-			return nil, ErrInvalid
-		}
-		cfg, err := png.DecodeConfig(bytes.NewReader(data))
-		if err != nil || cfg.Width > 5000 || cfg.Height > 5000 || cfg.Width*cfg.Height > 10000000 {
-			return nil, ErrInvalid
-		}
-		if _, err = png.Decode(bytes.NewReader(data)); err != nil {
-			return nil, ErrInvalid
+		data, err := DecodeDiagram(body)
+		if err != nil {
+			return nil, err
 		}
 		digest := fmt.Sprintf("%x", sha256.Sum256(data))
 		_, err = tx.Exec(ctx, "INSERT INTO exam_images VALUES($1,$2) ON CONFLICT DO NOTHING", digest, data)
@@ -201,4 +194,20 @@ func home(ctx context.Context, tx pgx.Tx, a Actor) (any, error) {
 		result["bank"], result["users"], result["assignments"] = bank, users, assignments
 	}
 	return result, err
+}
+
+// DecodeDiagram memvalidasi konten PNG dan membatasi alokasi untuk kedua mode ujian.
+func DecodeDiagram(body []byte) ([]byte, error) {
+	var data []byte
+	if json.Unmarshal(body, &data) != nil {
+		return nil, ErrInvalid
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width > 5000 || cfg.Height > 5000 || cfg.Width*cfg.Height > 10000000 {
+		return nil, ErrInvalid
+	}
+	if _, err = png.Decode(bytes.NewReader(data)); err != nil {
+		return nil, ErrInvalid
+	}
+	return data, nil
 }

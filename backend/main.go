@@ -241,8 +241,17 @@ func main() {
 	register("GET /albums/{album_id}/photos/{photo_id}", photoHandler.GetPhoto)
 	register("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
 	examHandler := api.ExamHandler{Service: exams.Service{DB: dbPool}}
-	register("POST /api/exams/{action}", examHandler.Handle)
-	register("GET /api/exams/images/{digest}", examHandler.Image)
+	if endpoint := os.Getenv("EXAMS_URL"); endpoint != "" {
+		gateway := examHandler.Gateway(endpoint)
+		register("POST /api/exams/{action}", gateway)
+		register("GET /api/exams/images/{digest}", gateway)
+		register("GET /api/exams/ui/{asset...}", gateway)
+		register("GET /api/exams/participants", examHandler.Participants)
+	} else {
+		// Kompatibilitas instalasi lama sebelum cutover.
+		register("POST /api/exams/{action}", examHandler.Handle)
+		register("GET /api/exams/images/{digest}", examHandler.Image)
+	}
 	register("POST /todos", todoHandler.CreateTodo)
 	register("GET /todos", todoHandler.ListTodos)
 	register("GET /todos/{todo_id}", todoHandler.GetTodo)
