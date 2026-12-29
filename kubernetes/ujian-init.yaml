@@ -1,0 +1,29 @@
+apiVersion: batch/v1
+kind: Job
+metadata: {name: ujian-init}
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      enableServiceLinks: false
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          command: [python, -m, portal.migrate]
+          image: yukiii-ujian:local
+          imagePullPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          env:
+            - {name: PGHOST, value: postgres}
+            - {name: PGDATABASE, value: ujian_soal}
+            - {name: PGUSER, value: ujian_soal}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: ujian-db, key: password}
+            - {name: LOCAL_CLUSTER, value: "1"}
+            - name: SOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: kevinside-secrets, key: POSTGRES_PASSWORD}

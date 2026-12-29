@@ -22,14 +22,15 @@ up: wazuh-network
 	@set -e; \
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(docker compose $(COMPOSE_ENV_ARGS) config --environment | sed -n 's/^TOTP_ENCRYPTION_KEY=//p'); fi; \
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(sh scripts/totp-local-key.sh .totp.key); fi; \
+	export UJIAN_DB_PASSWORD=$$(sh scripts/totp-local-key.sh .ujian.key); \
 	export TOTP_ENCRYPTION_KEY; \
 	export EDGE_AUTH_ORIGINS=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" origins compose); \
 	export TRAEFIK_HEALTHCHECK_URL="$${TRAEFIK_HEALTHCHECK_URL:-$${EDGE_AUTH_ORIGINS%%,*}/.well-known/kevinside/traefik}"; \
 	export EDGE_VITE_HOSTS=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" vite-hosts compose); \
 	if [ "$(APP_ENV)" = "production" ]; then \
-		$(APP_COMPOSE) up --build --renew-anon-volumes -d backend frontend; \
+		$(APP_COMPOSE) up --build --renew-anon-volumes -d backend frontend ujian; \
 	else \
-		$(APP_COMPOSE) --profile dev up --build --renew-anon-volumes -d backend frontend pgadmin; \
+		$(APP_COMPOSE) --profile dev up --build --renew-anon-volumes -d backend frontend ujian pgadmin; \
 	fi
 
 # The external network remains available when the separate Wazuh stack is stopped.
@@ -82,6 +83,7 @@ WAZUH_LOCAL_HEALTHCHECK_ADDRESS ?= 127.0.0.1:55000
 dev:
 	$(MAKE) -C "$(TRAEFIK_DIR)" local-up APP_MODE=dev
 	$(MAKE) dev-postgres-start
+	@UJIAN_DB_PASSWORD=$$(sh scripts/totp-local-key.sh .ujian.key) docker compose $(COMPOSE_ENV_ARGS) -f docker-compose.yml -f docker-compose.ujian-dev.yml up --build -d --wait ujian
 	$(MAKE) dev-pgadmin
 	$(MAKE) backend-start
 	$(MAKE) frontend-start
@@ -141,7 +143,7 @@ dev-stop:
 	@status=0; \
 	$(MAKE) frontend-stop || status=1; \
 	$(MAKE) backend-stop || status=1; \
-	docker compose $(COMPOSE_ENV_ARGS) --profile dev rm --stop --force pgadmin postgres || status=1; \
+	docker compose $(COMPOSE_ENV_ARGS) --profile dev rm --stop --force ujian ujian-init migrations pgadmin postgres || status=1; \
 	$(MAKE) -C "$(TRAEFIK_DIR)" down || status=1; \
 	exit $$status
 
@@ -157,7 +159,7 @@ dev-app-logs:
 backend-start:
 	@if [ -f "$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env)" ]; then set -a; . ./$(if $(VM_ENV_FILE),$(VM_ENV_FILE),.env); set +a; fi; \
 	if [ -z "$${TOTP_ENCRYPTION_KEY:-}" ]; then TOTP_ENCRYPTION_KEY=$$(sh scripts/totp-local-key.sh .totp.key) || exit 1; fi; \
-	export MINESWEEPER_URL="$${MINESWEEPER_URL:-http://127.0.0.1:8000}"; \
+	export EXAMS_URL="http://127.0.0.1:8016"; export MINESWEEPER_URL="$${MINESWEEPER_URL:-http://127.0.0.1:8000}"; \
 	export TOTP_ENCRYPTION_KEY TOTP_ISSUER="$${TOTP_ISSUER:-KevInside Local}"; \
 	export MINIO_ENDPOINT=yukiii-minio.com:443 MINIO_PUBLIC_ENDPOINT=yukiii-minio.com:443 MINIO_USE_SSL=true; \
 	origins=$$(python3 "$(TRAEFIK_DIR)/scripts/profiles.py" origins dev) || exit 1; \
@@ -233,6 +235,7 @@ k8s-check:
 
 # Image dibangun di Docker saat ini; impor ke containerd K3s dilakukan terpisah.
 k8s-images:
+	docker build -t yukiii-ujian:local ../ujian-soal
 	docker build --target k3s -t kevinside-backend:local ./backend
 	docker build --target k3s -t kevinside-frontend:local ./frontend
 
@@ -247,8 +250,17 @@ k8s-apply: k8s-check
 	$(KUBECTL_K8S) -n kevinside delete job kevinside-migrate --ignore-not-found --wait=true
 	$(KUBECTL_K8S) apply -k kubernetes/migration
 	$(KUBECTL_K8S) -n kevinside wait --for=condition=complete job/kevinside-migrate --timeout=180s
+	@set -e; if ! $(KUBECTL_K8S) -n kevinside get secret ujian-db >/dev/null 2>&1; then \
+		secret=$$(mktemp); trap 'rm -f "$$secret"' EXIT; \
+		openssl rand -hex 32 | tr -d '\n' > "$$secret"; test -s "$$secret"; \
+		$(KUBECTL_K8S) -n kevinside create secret generic ujian-db --from-file=password="$$secret"; \
+	fi
+	$(KUBECTL_K8S) -n kevinside delete job ujian-init --ignore-not-found --wait=true
+	$(KUBECTL_K8S) -n kevinside apply -f kubernetes/ujian-init.yaml
+	$(KUBECTL_K8S) -n kevinside wait --for=condition=complete job/ujian-init --timeout=180s
 	$(KUBECTL_K8S) apply -k $(K8S_OVERLAY)
 	@if [ "$${EDGE_VM:-0}" != 1 ] && [ -f kubernetes/config.vm.env ]; then $(KUBECTL_K8S) -n kevinside create configmap kevinside-config --from-env-file=kubernetes/config.vm.env --dry-run=client -o yaml | $(KUBECTL_K8S) apply -f -; fi
+	$(KUBECTL_K8S) -n kevinside rollout status deployment/ujian --timeout=240s
 	$(KUBECTL_K8S) -n kevinside rollout status deployment/backend --timeout=240s
 	$(KUBECTL_K8S) -n kevinside rollout status deployment/frontend --timeout=240s
 

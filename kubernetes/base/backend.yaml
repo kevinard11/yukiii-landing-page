@@ -52,6 +52,8 @@ spec:
                 name: kevinside-secrets
           env:
             # Port listener aplikasi tetap sama dengan port Service dan probe.
+            - name: EXAMS_URL
+              value: http://ujian:8016
             - name: BACKEND_PORT
               value: "8080"
             - name: FRONTEND_HEALTHCHECK_URL

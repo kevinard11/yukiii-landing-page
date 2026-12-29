@@ -1400,6 +1400,30 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/exams/participants": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Ujian Soal"
+                ],
+                "summary": "Daftar peserta Ujian Soal untuk admin",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/api.examParticipant"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/exams/{action}": {
             "post": {
                 "security": [
@@ -5150,6 +5174,17 @@ const docTemplate = `{
                 "username": {
                     "type": "string",
                     "example": "kevin-new"
+                }
+            }
+        },
+        "api.examParticipant": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },

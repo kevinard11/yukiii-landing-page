@@ -4,12 +4,14 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 temp_dir=$(mktemp -d)
 container=''
+exam_container=''
 minio_container=''
 backend_pid=''
 frontend_pids=''
 cleanup() {
     for pid in $frontend_pids; do kill "$pid" 2>/dev/null || true; done
     if [ -n "$backend_pid" ]; then kill "$backend_pid" 2>/dev/null || true; fi
+    if [ -n "$exam_container" ]; then docker rm -fv "$exam_container" >/dev/null 2>&1 || true; fi
     if [ -n "$container" ]; then docker rm -fv "$container" >/dev/null 2>&1 || true; fi
     if [ -n "$minio_container" ]; then docker rm -fv "$minio_container" >/dev/null 2>&1 || true; fi
     rm -rf "$temp_dir"
@@ -76,6 +78,22 @@ else
     echo "Uji MinIO dilewati karena image $minio_image belum tersedia."
 fi
 
+# Integrasi lintas repo bersifat opsional untuk runner yang memiliki image privat.
+export EXAMS_URL=
+if [ "${TEST_UJIAN:-0}" = 1 ]; then
+    image=${UJIAN_IMAGE:-yukiii-ujian:local}
+    host=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' "$container")
+    target_password=$(openssl rand -hex 32)
+    export PGHOST="$host" PGUSER=ujian_soal PGDATABASE=ujian_soal PGPASSWORD="$target_password"
+    for attempt in 1 2; do
+        docker run --rm -e PGHOST -e PGUSER -e PGDATABASE -e PGPASSWORD -e LOCAL_CLUSTER=1 \
+            -e SOURCE_PASSWORD="$db_password" "$image" python -m portal.migrate
+    done
+    exam_container=$(docker run -d -p 127.0.0.1::8016 -e PGHOST -e PGUSER -e PGDATABASE -e PGPASSWORD "$image")
+    exam_address=$(docker port "$exam_container" 8016/tcp)
+    export EXAMS_URL="http://$exam_address"
+    curl -fsS --retry 15 --retry-all-errors --retry-delay 1 "$EXAMS_URL/health" >/dev/null
+fi
 db_address=$(docker port "$container" 5432/tcp)
 # Tahan tiga socket sekaligus selama pemilihan port agar hasilnya berbeda.
 set -- $(python3 -c 'import socket; sockets = [socket.socket() for _ in range(3)]; [s.bind(("127.0.0.1", 0)) for s in sockets]; print(*(s.getsockname()[1] for s in sockets))')
