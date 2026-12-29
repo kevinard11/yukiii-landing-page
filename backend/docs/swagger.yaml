@@ -113,6 +113,13 @@ definitions:
         example: kevin-new
         type: string
     type: object
+  api.examParticipant:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
   models.Album:
     properties:
       album_id:
@@ -2413,6 +2420,20 @@ paths:
       security:
       - BearerAuth: []
       summary: Diagram soal
+      tags:
+      - Ujian Soal
+  /api/exams/participants:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/api.examParticipant'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Daftar peserta Ujian Soal untuk admin
       tags:
       - Ujian Soal
   /api/health:

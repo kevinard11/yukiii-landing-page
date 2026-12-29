@@ -72,7 +72,7 @@ fi
 
 # Image Mac diimpor ke containerd K3s; arsip sementara dihapus setelah selesai.
 make k8s-images
-docker save kevinside-backend:local kevinside-frontend:local -o "$tmp_images"
+docker save yukiii-ujian:local kevinside-backend:local kevinside-frontend:local -o "$tmp_images"
 # Import ke setiap node karena containerd pada tiap VM memiliki image store sendiri.
 for node in $node_names; do
   multipass transfer "$tmp_images" "$node:/tmp/kevinside-images.tar"
@@ -83,7 +83,8 @@ done
 # Target ini menunggu PostgreSQL dan migrasi sebelum menerapkan aplikasi.
 make k8s-apply KUBE_CONTEXT="$context" K8S_OVERLAY="$overlay"
 # Tag local tetap sama; restart memastikan Pod menggunakan image yang baru diimpor.
-kubectl --context "$context" -n kevinside rollout restart deployment/backend deployment/frontend
+kubectl --context "$context" -n kevinside rollout restart deployment/backend deployment/frontend deployment/ujian
+kubectl --context "$context" -n kevinside rollout status deployment/ujian --timeout=240s
 kubectl --context "$context" -n kevinside rollout status deployment/backend --timeout=240s
 kubectl --context "$context" -n kevinside rollout status deployment/frontend --timeout=240s
 kubectl --context "$context" -n kevinside get pods,svc,pvc

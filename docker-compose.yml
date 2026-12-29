@@ -1,4 +1,44 @@
 services:
+  ujian-init:
+    image: yukiii-ujian:local
+    pull_policy: never
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ujian_soal
+      PGUSER: ujian_soal
+      PGPASSWORD: ${UJIAN_DB_PASSWORD:-}
+      SOURCE_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
+      LOCAL_CLUSTER: "1"
+    command: ["python", "-m", "portal.migrate"]
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+  ujian:
+    image: yukiii-ujian:local
+    build: ../ujian-soal
+    restart: unless-stopped
+    mem_limit: 384m
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ujian_soal
+      PGUSER: ujian_soal
+      PGPASSWORD: ${UJIAN_DB_PASSWORD:-}
+    depends_on:
+      ujian-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8016/health',timeout=2)"]
+      interval: 15s
+      start_interval: 2s
+      start_period: 25s
+      timeout: 4s
+      retries: 5
+
   # API Go, koneksi PostgreSQL, object storage opsional, dan pengiriman log.
   backend:
     build:
@@ -7,6 +47,7 @@ services:
     ports:
       - "8080:8080"
     environment:
+      EXAMS_URL: http://ujian:8016
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: kevinside

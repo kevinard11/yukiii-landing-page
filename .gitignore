@@ -25,3 +25,5 @@ kubernetes/config.vm.env
 # Kunci TOTP terpisah untuk database lokal dan K3s.
 .totp.key
 .totp.key.*
+.ujian.key
+.ujian.key.*

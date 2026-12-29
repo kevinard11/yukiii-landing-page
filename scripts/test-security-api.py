@@ -167,6 +167,11 @@ exam_api = "/api/exams/"
 public.call("POST", exam_api+"home", 401, {})
 alice.call("POST", exam_api+"home", 403, {}, csrf=False)
 alice.call("POST", exam_api+"question", 403, {})
+if os.getenv("TEST_UJIAN") == "1":
+    alice.call("GET",exam_api+"participants",403)
+    assert any(u["id"] == alice_id for u in admin.call("GET",exam_api+"participants",200))
+    with alice.opener.open(BASE+exam_api+"ui/index.html", timeout=5) as response:
+        assert b"/api/exams/ui/assets/" in response.read()
 admin.call("POST", exam_api+"question", 200, {
     "id":"demo", "kind":"choice", "prompt":"2 + 3", "active":True, "items":["4","5"], "key":[1]})
 exam_id = admin.call("POST", exam_api+"exam", 200, {
@@ -239,6 +244,7 @@ png = (
     + png_chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00"))
     + png_chunk(b"IEND", b"")
 )
+admin.call("POST",exam_api+"image",400,base64.b64encode(png[:24]).decode())
 digest = admin.call("POST", exam_api+"image", 200, base64.b64encode(png).decode())
 diagram = exam_api+"images/"+digest
 bob.call("GET", diagram, 404)
@@ -273,7 +279,7 @@ last = alice.call("POST", exam_api+"start", 200, {"id":second})
 saved_answers = {"essay":"Tersimpan", "match":[0,1]}
 alice.call("POST", exam_api+"save", 200, {"id":last["id"],"answers":saved_answers,"marks":["essay"]})
 subprocess.run(["docker", "exec", CONTAINER, "psql", "-q", "-v", "ON_ERROR_STOP=1",
-                "-U", "kevinside", "-d", "kevinside", "-c",
+                "-U", "kevinside", "-d", "ujian_soal" if os.getenv("TEST_UJIAN") == "1" else "kevinside", "-c",
                 f"UPDATE exam_runs SET deadline=1 WHERE id={int(last['id'])}"], check=True)
 late = alice.call("POST", exam_api+"submit", 200, {"id":last["id"],"answers":{},"marks":[]})
 assert late["finished"] == 1 and late["answers"] == saved_answers
