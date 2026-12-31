@@ -18,9 +18,11 @@ export function message({ custom, text, file, day, who, requested }) {
 // Ukur kotak teks setelah rotasi. Batasi posisi agar tidak terpotong saat diunduh.
 export function paint(canvas, source, text, style, white) {
   const { width: w, height: h } = source;
-  canvas.width = w;
-  canvas.height = h;
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
   const ctx = canvas.getContext("2d");
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, w, h);
   if (white) {
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, w, h);
@@ -52,6 +54,7 @@ export function paint(canvas, source, text, style, white) {
   lines.forEach((line, i) =>
     ctx.fillText(line.trim(), -width / 2, (i - (lines.length - 1) / 2) * 126),
   );
+  return { x: 1 - (boxW * scale) / w, y: 1 - (boxH * scale) / h };
 }
 
 export async function readImage(file) {

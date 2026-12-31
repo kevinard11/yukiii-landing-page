@@ -37,11 +37,49 @@ const error = ref(""),
   loading = ref(false),
   saving = ref(false);
 const text = computed(() => message(details.value));
+const mode = ref("Geser");
+let drag, travel;
+function grab(e) {
+  if (!text.value || drag || e.button !== 0 || !travel) return;
+  const rect = preview.value.getBoundingClientRect();
+  preview.value.setPointerCapture(e.pointerId);
+  drag = {
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    rect,
+    origin: { ...style.value },
+    travel,
+  };
+}
+const clamp = (n, min, max) => Math.min(max, Math.max(min, Math.round(n)));
+function move(e) {
+  if (e.pointerId !== drag?.id) return;
+  const { origin, rect, travel } = drag;
+  const dx = (e.clientX - drag.x) / rect.width,
+    dy = (e.clientY - drag.y) / rect.height;
+  // Konversi jarak di layar ke rentang yang tersisa setelah teks diputar.
+  if (mode.value === "Geser") {
+    style.value.x = clamp(origin.x + (100 * dx) / travel.x, 0, 100);
+    style.value.y = clamp(origin.y + (100 * dy) / travel.y, 0, 100);
+  } else if (mode.value === "Putar")
+    style.value.angle = clamp(origin.angle + dx * 150, -75, 75);
+  else style.value.size = clamp(origin.size + dx * 100, 20, 98);
+}
+function release() {
+  drag = null;
+}
+function setValue(event, key, min, max) {
+  const field = event.target;
+  if (field.value !== "")
+    style.value[key] = clamp(field.valueAsNumber, min, max);
+  field.value = style.value[key];
+}
 let generation = 0,
   pointer = null;
 watchEffect(() => {
   if (preview.value && source.value)
-    paint(
+    travel = paint(
       preview.value,
       source.value,
       text.value,
@@ -51,6 +89,8 @@ watchEffect(() => {
 });
 
 function clearImage(draw = false) {
+  release();
+  mode.value = "Geser";
   generation++;
   pointer = null;
   if (source.value) source.value.width = 0;
@@ -255,6 +295,10 @@ function download() {
           <canvas
             v-else-if="source"
             ref="preview"
+            :class="{ movable: text }"
+            @pointerdown="grab"
+            @pointermove="move"
+            @lostpointercapture="release"
             aria-label="Pratinjau hasil watermark"
           />
           <div v-else>
@@ -279,22 +323,52 @@ function download() {
           watermark.
         </p>
         <p v-if="error" role="alert">{{ error }}</p>
+        <div v-if="source && text">
+          <div class="row">
+            <button
+              v-for="option in ['Geser', 'Putar', 'Ukuran']"
+              :key="option"
+              :aria-pressed="mode === option"
+              @click="mode = option"
+            >
+              {{ option }}
+            </button>
+          </div>
+          <p>
+            {{
+              mode === "Geser"
+                ? "Seret teks langsung pada gambar."
+                : "Seret ke kiri atau kanan pada gambar untuk mengatur " +
+                  (mode === "Putar" ? "sudut." : "ukuran.")
+            }}
+          </p>
+        </div>
         <details v-if="source && text" open>
           <summary>Atur tampilan</summary>
-          <label
+          <div
             v-for="[key, name, min, max] in controls"
             :key="key"
             class="control"
-            >{{ name
-            }}<input
+          >
+            <span>{{ name }}</span>
+            <input
               v-model.number="style[key]"
               type="range"
+              :aria-label="name"
               :min="min"
               :max="max"
-            /><output
-              >{{ style[key] }}{{ key === "angle" ? "°" : "%" }}</output
-            ></label
-          >
+            />
+            <input
+              type="number"
+              :aria-label="'Nilai ' + name"
+              :min="min"
+              :max="max"
+              :value="style[key]"
+              @change="setValue($event, key, min, max)"
+              @keydown.enter="$event.target.blur()"
+            />
+            <span>{{ key === "angle" ? "°" : "%" }}</span>
+          </div>
           <button @click="style = placement()">Posisi awal</button>
         </details>
         <div class="row actions">

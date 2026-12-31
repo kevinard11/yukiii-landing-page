@@ -168,7 +168,10 @@ canvas.drawing {
 }
 .control {
   display: grid;
-  grid-template-columns: 90px 1fr 44px;
+  grid-template-columns: 85px minmax(0, 1fr) 60px 14px;
+  gap: 5px;
+  margin: 8px 0;
+  font-size: 14px;
   align-items: center;
 }
 input[type="range"] {
@@ -176,8 +179,16 @@ input[type="range"] {
   padding: 0;
   margin: 0;
 }
-output {
-  text-align: right;
+.control input[type="number"] {
+  padding: 6px 3px;
+  text-align: center;
+}
+.movable {
+  touch-action: none;
+  cursor: grab;
+}
+.movable:active {
+  cursor: grabbing;
 }
 details button {
   margin-top: 12px;
