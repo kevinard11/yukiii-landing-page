@@ -207,7 +207,6 @@ function download() {
       <strong>Privat di perangkatmu.</strong> Gambar, coretan, dan teks hanya
       diproses di browser. KevInside tidak mengirim atau menyimpannya di server,
       MinIO, maupun penyimpanan browser. Pilih Batal untuk membersihkan editor.
-      Hanya hasil yang kamu unduh yang disimpan.
     </p>
     <div class="layout">
       <div class="panel">
