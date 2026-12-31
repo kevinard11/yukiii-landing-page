@@ -162,6 +162,25 @@ bob.login("security_bob", password)
 carol.login("security_carol", password)
 sessions = alice.call("GET", "/sessions", 200)["sessions"]
 assert len(sessions) == 2 and sum(s["current"] for s in sessions) == 1
+# Resolusi dan surat tersegel harus tetap privat, termasuk saat dua tab menyimpan.
+annual = "/api/resolutions/2099"
+public.call("GET", annual, 401)
+goal = dict(title="Baca", area=1, unit="buku", target=12, done=1)
+plan = dict(goals=[goal], revision=0, letter="Pesan masa depan")
+alice.call("PUT", annual, 403, plan, csrf=False)
+alice.call("PUT", annual, 400, dict(plan, goals=[dict(goal, start=12)]))
+saved = alice.call("PUT", annual, 200, plan)
+assert saved["sealed"] and "letter" not in saved
+alice_other.call("PUT", annual, 409, plan)
+alice.call("PUT", annual, 409, dict(plan, revision=1))
+alice.call("PUT", annual, 200, dict(revision=1, goals=[dict(goal, done=2)]))
+saved = alice.call("GET", annual, 200)
+assert saved["goals"][0]["done"] == 2 and saved["sealed"] and "letter" not in saved
+assert bob.call("GET", annual, 200)["goals"] == []
+weight = dict(goal, unit="kg", start=80, target=70, done=75.5)
+bob.call("PUT", annual, 200, dict(revision=0, goals=[weight]))
+assert bob.call("GET", annual, 200)["goals"] == [weight]
+assert alice.call("GET", "/api/resolutions/2098", 200)["goals"] == []
 # Ujian hanya memakai identitas sesi. Penugasan dan jawaban tidak lintas akun.
 exam_api = "/api/exams/"
 public.call("POST", exam_api+"home", 401, {})
@@ -298,6 +317,13 @@ alice.call("POST", calendar_events, 403, meeting, csrf=False)
 alice.call("POST", calendar_events, 400, {**meeting, "ends_at": meeting["starts_at"]})
 event = alice.call("POST", calendar_events, 201, meeting)
 assert event["tags"] == ["Tim"]
+links = "/api/resolutions/links/"
+calendar_link = links + "calendar?ids=" + str(event["event_id"])
+public.call("GET", calendar_link, 401)
+assert alice.call("GET", calendar_link, 200)[0]["title"] == meeting["title"]
+assert bob.call("GET", calendar_link, 200) == []
+assert admin.call("GET", calendar_link, 200) == []
+alice.call("GET", links+"calendar?ids=-1", 400)
 event_path = f"{calendar_events}/{event['event_id']}"
 files_path = event_path + "/attachments"
 alice.call("PUT", event_path, 200, {**meeting, "title": "Rapat yang diperbarui"})
@@ -366,6 +392,14 @@ print("Kalender: izin, widget, lampiran, soft delete, dan pemulihan lulus.")
 page = alice.call("POST", "/pages", 201, {
     "title": "Security test", "content": {"version": 1, "blocks": []},
 })["page_id"]
+page_link = links + "pages?ids=" + str(page)
+assert alice.call("GET", page_link, 200) == [dict(id=page,title="Security test")]
+assert bob.call("GET", page_link, 200) == []
+assert alice.call("GET", links+"pages", 200)
+linked = dict(goal, pages=[page], events=[event["event_id"]])
+alice.call("PUT", annual, 400, dict(revision=2, goals=[dict(linked,pages=[page,page])]))
+alice.call("PUT", annual, 200, dict(revision=2, goals=[linked]))
+assert alice.call("GET", annual, 200)["goals"] == [linked]
 images = f"/pages/{page}/images"
 alice.call("POST", images, 403, csrf=False, multipart=png)
 alice.call("POST", images, 400, multipart=png[:24])

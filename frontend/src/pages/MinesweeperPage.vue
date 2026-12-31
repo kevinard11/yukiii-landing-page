@@ -30,6 +30,12 @@ const props = defineProps({ account: Boolean, detail: Boolean });
         <span>2–10 pemain · 1–3 dek</span>
         <small>Bot, satu perangkat, atau ruang grup</small>
       </RouterLink>
+      <RouterLink class="game-option ink" :to="{ name: 'playground-watermark' }">
+        <span class="mine-mark" aria-hidden="true">✒</span>
+        <strong>Watermark TTE</strong>
+        <span>Alat pribadi · Diproses di browser</span>
+        <small>Gambar atau pilih tanda tangan, tambahkan watermark, lalu unduh.</small>
+      </RouterLink>
     </div>
   </section>
 </template>
@@ -52,4 +58,6 @@ const props = defineProps({ account: Boolean, detail: Boolean });
 iframe { display: block; width: 100%; min-height: 48rem; height: 85vh; border: 1px solid #cddce4; border-radius: .65rem; background: #edf5fa; }
 .game-option.capsah {background:linear-gradient(125deg,#f7f9e8,#c5eadd);color:#124439}
 .capsah .mine-mark{font-size:8rem;line-height:1;color:#085140;transform:rotate(15deg)}
+.game-option.ink { background:linear-gradient(125deg,#faf8ff,#e1dcff); color:#372760; }
+.ink .mine-mark { font-size:7rem; line-height:1; color:#57309e; }
 </style>
