@@ -7249,10 +7249,13 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "done": {
-                    "type": "integer"
+                    "type": "number"
+                },
+                "start": {
+                    "type": "number"
                 },
                 "target": {
-                    "type": "integer"
+                    "type": "number"
                 },
                 "title": {
                     "type": "string"

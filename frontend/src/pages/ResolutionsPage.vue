@@ -2,10 +2,12 @@
 import { computed, ref } from "vue";
 import { requestJson } from "../services/apiClient.js";
 import { can } from "../stores/permissions.js";
-import { areas, stats } from "./resolutionStats.js";
+import CapsuleGuardian from "./CapsuleGuardian.vue";
+import { areas, stats, progress, nextValue } from "./resolutionStats.js";
 
 const year = ref(Math.max(2027, new Date().getFullYear()));
 const plan = ref(null), busy = ref(false), error = ref(""), notice = ref("");
+const guardian = ref();
 const dialog = ref(), draft = ref({}), editing = ref(-1), letter = ref("");
 const editable = computed(() => can("resolutions", "edit"));
 const goals = computed(() => plan.value?.goals || []);
@@ -26,6 +28,7 @@ async function sync(body) {
     });
     if (body) {
       dialog.value?.close();
+      if (body.letter) { editing.value = -1; guardian.value.showModal(); }
       letter.value = "";
       const gain = score.value.xp - before.xp;
       notice.value = body.letter ? "Surat tersimpan dan tersegel." :
@@ -44,8 +47,20 @@ function load(offset = 0) {
 function edit(index, area = 0) {
   error.value = "";
   editing.value = index;
-  draft.value = index < 0 ? { title: "", area, unit: "kali", target: 12, done: 0 } : { ...goals.value[index] };
+  draft.value = index < 0 ? { title: "", area, unit: "kali", target: 12, done: "" } : { ...goals.value[index] };
   dialog.value.showModal();
+}
+function saveGoal() {
+  const goal = { ...draft.value };
+  if (goal.start === "" || goal.start == null) {
+    goal.start = goal.done > goal.target ? goal.done : 0;
+  }
+  if (goal.done === "") goal.done = goal.start;
+  if (goal.start === goal.target) {
+    error.value = "Nilai awal dan target harus berbeda.";
+    return;
+  }
+  update(editing.value, goal);
 }
 function update(index, item) {
   const next = [...goals.value];
@@ -103,14 +118,14 @@ load();
           </div>
           <article v-for="(g,i) in goals" :key="i" :style="{ '--tone': areas[g.area][2] }">
             <header>
-              <small>{{ areas[g.area][1] }} {{ areas[g.area][0] }} · {{ Math.floor(100*g.done/g.target) }} XP</small>
+              <small>{{ areas[g.area][1] }} {{ areas[g.area][0] }} · {{ progress(g) }} XP</small>
               <button v-if="editable" :disabled="busy" @click="edit(i)">Edit</button>
             </header>
             <h3>{{ g.title }}</h3>
-            <progress :aria-label="g.title" :value="g.done" :max="g.target"/>
+            <progress :aria-label="g.title" :value="progress(g)" max="100"/>
             <header><span>{{ g.done }} / {{ g.target }} {{ g.unit }}</span>
-              <strong v-if="g.done === g.target">✓ Selesai</strong>
-              <button v-else-if="editable" :disabled="busy" @click="update(i, {...g, done:g.done+1})">+1 {{ g.unit }}</button>
+              <strong v-if="progress(g) === 100">✓ Selesai</strong>
+              <button v-else-if="editable" :disabled="busy" @click="update(i, {...g, done:nextValue(g)})">{{ g.start > g.target ? "−" : "+" }}{{ Number(Math.abs(nextValue(g)-g.done).toFixed(2)) }} {{ g.unit }}</button>
             </header>
           </article>
         </section>
@@ -125,7 +140,7 @@ load();
           </section>
           <section class="panel capsule">
             <small>✉ 31 DESEMBER {{ year }}</small>
-            <h2>Kapsul waktu</h2>
+            <h2><button type="button" class="guardian-title" title="Lihat penjaga kapsul" @click="guardian.showModal()">Kapsul waktu</button></h2>
             <p v-if="plan.open" class="message">{{ plan.letter || "Tahun ini berakhir tanpa surat." }}</p>
             <p v-else-if="plan.sealed">Suratmu tersegel. Kembali pada 31 Desember {{ year }} pukul 00.00 WIB untuk membacanya.</p>
             <template v-else-if="editable">
@@ -136,10 +151,15 @@ load();
         </aside>
       </div>
     </template>
+    <dialog ref="guardian" aria-label="Penjaga kapsul">
+      <CapsuleGuardian v-if="plan" :year="year" :plan="plan" :score="score"/>
+      <button @click="guardian.close()">Tutup</button>
+    </dialog>
     <dialog ref="dialog" aria-labelledby="form-title" @cancel="busy && $event.preventDefault()">
-      <form @submit.prevent="editing === -2 ? sync({letter}) : update(editing, draft)">
+      <form @submit.prevent="editing === -2 ? sync({letter}) : saveGoal()">
         <h2 id="form-title">{{ editing === -2 ? "Surat untuk diriku" : editing < 0 ? "Misi baru" : "Edit misi" }}</h2>
         <template v-if="editing === -2">
+          <CapsuleGuardian v-if="plan" :year="year" :plan="plan" :score="score"/>
           <label>Pesan pribadi<textarea v-model.trim="letter" maxlength="1200" rows="7" required/></label>
           <p>Setelah disegel, surat tidak bisa diedit dan baru bisa dibaca pada 31 Desember {{ year }} WIB.</p>
         </template>
@@ -147,8 +167,10 @@ load();
           <label>Nama misi<input v-model.trim="draft.title" required maxlength="90" placeholder="Contoh: Lari pagi"></label>
           <label>Aspek<select v-model="draft.area"><option v-for="([name],i) in areas" :key="i" :value="i">{{ name }}</option></select></label>
           <label>Satuan<input v-model.trim="draft.unit" required maxlength="20"></label>
-          <label>Target tahunan<input v-model.number="draft.target" type="number" min="1" max="1000000" required></label>
-          <label>Sudah tercapai<input v-model.number="draft.done" type="number" min="0" :max="draft.target" required></label>
+          <label>Nilai awal (opsional)<input v-model.number="draft.start" type="number" min="0" max="1000000" step="0.01" placeholder="Contoh 80 kg"></label>
+          <label>Target tahunan<input v-model.number="draft.target" type="number" min="0" step="0.01" max="1000000" required></label>
+          <label>Nilai saat ini<input v-model.number="draft.done" type="number" min="0" max="1000000" step="0.01" :placeholder="String(draft.start || 0)"></label>
+          <small>Untuk turun dari 80 ke 70 kg, isi nilai awal 80 dan target 70. Jika awal kosong, hitungan dimulai dari nol atau dari nilai saat ini bila melebihi target.</small>
         </template>
         <p v-if="error" role="alert">{{ error }}</p>
         <header>

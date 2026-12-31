@@ -43,6 +43,8 @@ article strong,.aspect b { color:var(--tone); }
 .aspect b { display:inline-block; width:21px; font-size:18px; }
 .capsule { background:linear-gradient(130deg,#f2efff,#eaf5ff); }
 .capsule h2 { margin-top:10px; }
+.guardian-title { padding:0; border:0; background:none; color:inherit; font:inherit; letter-spacing:inherit; }
+.guardian-title:hover { background:none; text-decoration:underline; }
 .message { white-space:pre-wrap; }
 dialog { width:min(420px,92%); color:#18274a; margin:auto; }
 dialog::backdrop { background:#0b163577; }

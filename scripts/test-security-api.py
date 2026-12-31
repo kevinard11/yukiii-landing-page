@@ -168,7 +168,7 @@ public.call("GET", annual, 401)
 goal = dict(title="Baca", area=1, unit="buku", target=12, done=1)
 plan = dict(goals=[goal], revision=0, letter="Pesan masa depan")
 alice.call("PUT", annual, 403, plan, csrf=False)
-alice.call("PUT", annual, 400, dict(plan, goals=[dict(goal, done=13)]))
+alice.call("PUT", annual, 400, dict(plan, goals=[dict(goal, start=12)]))
 saved = alice.call("PUT", annual, 200, plan)
 assert saved["sealed"] and "letter" not in saved
 alice_other.call("PUT", annual, 409, plan)
@@ -177,6 +177,9 @@ alice.call("PUT", annual, 200, dict(revision=1, goals=[dict(goal, done=2)]))
 saved = alice.call("GET", annual, 200)
 assert saved["goals"][0]["done"] == 2 and saved["sealed"] and "letter" not in saved
 assert bob.call("GET", annual, 200)["goals"] == []
+weight = dict(goal, unit="kg", start=80, target=70, done=75.5)
+bob.call("PUT", annual, 200, dict(revision=0, goals=[weight]))
+assert bob.call("GET", annual, 200)["goals"] == [weight]
 assert alice.call("GET", "/api/resolutions/2098", 200)["goals"] == []
 # Ujian hanya memakai identitas sesi. Penugasan dan jawaban tidak lintas akun.
 exam_api = "/api/exams/"

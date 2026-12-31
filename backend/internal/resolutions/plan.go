@@ -9,11 +9,12 @@ import (
 )
 
 type Goal struct {
-	Title  string `json:"title"`
-	Area   int    `json:"area"`
-	Unit   string `json:"unit"`
-	Target int    `json:"target"`
-	Done   int    `json:"done"`
+	Title  string  `json:"title"`
+	Area   int     `json:"area"`
+	Unit   string  `json:"unit"`
+	Start  float64 `json:"start,omitempty"`
+	Target float64 `json:"target"`
+	Done   float64 `json:"done"`
 }
 type Plan struct {
 	Revision int64  `json:"revision"`
@@ -26,12 +27,14 @@ type Plan struct {
 func validText(s string, n int) bool {
 	return strings.TrimSpace(s) != "" && !strings.ContainsRune(s, 0) && utf8.RuneCountInString(s) <= n
 }
+func validValue(v float64) bool { return v >= 0 && v <= 1000000 }
+
 func (p Plan) Valid() bool {
 	if p.Revision < 0 || p.Goals == nil || len(p.Goals) > 40 || (p.Letter != "" && !validText(p.Letter, 1200)) {
 		return false
 	}
 	for _, g := range p.Goals {
-		if !validText(g.Title, 90) || !validText(g.Unit, 20) || g.Area < 0 || g.Area >= 8 || g.Target < 1 || g.Target > 1000000 || g.Done < 0 || g.Done > g.Target {
+		if !validText(g.Title, 90) || !validText(g.Unit, 20) || g.Area < 0 || g.Area >= 8 || g.Start == g.Target || !validValue(g.Start) || !validValue(g.Target) || !validValue(g.Done) {
 			return false
 		}
 	}

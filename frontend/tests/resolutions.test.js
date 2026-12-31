@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { stats } from "../src/pages/resolutionStats.js";
+import { stats, nextValue, progress } from "../src/pages/resolutionStats.js";
 
 it("menghitung XP dari progres aktual tanpa bonus berulang", () => {
   expect(stats([])).toMatchObject({ level: 1, rank: "E", progress: 0 });
@@ -8,4 +8,15 @@ it("menghitung XP dari progres aktual tanpa bonus berulang", () => {
   const done = { done: 1, target: 1 };
   expect(stats([done, goal])).toMatchObject({ level: 2, complete: 1, rank: "D", progress: 66 });
   expect(stats(Array(6).fill(done))).toMatchObject({ rank: "S", progress: 100 });
+});
+
+it("mendukung target turun, naik, pecahan dan batas XP", () => {
+  const g = {start:80, target:70, done:75.5};
+  expect(progress(g)).toBe(45);
+  expect(nextValue(g)).toBe(74.5);
+  expect(nextValue({...g, done:70.3})).toBe(70);
+  expect(progress({...g, done:82})).toBe(0);
+  expect(stats([{...g,done:69}])).toMatchObject({complete:1,xp:100});
+  expect(progress({start:60,target:70,done:65})).toBe(50);
+  expect(progress({start:10,target:0,done:1})).toBe(90);
 });
