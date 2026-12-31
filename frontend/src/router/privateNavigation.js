@@ -9,6 +9,7 @@ const menu = [
     { name: "dashboard-minesweeper", feature: "minesweeper", label: "Minesweeper", route: "/dashboard/minesweeper", icon: "✷" },
   ] },
   { label: "Fitur", items: [
+    { name: "dashboard-resolutions", feature: "resolutions", label: "Resolusi", route: "/dashboard/resolusi", icon: "✧" },
     { name: "dashboard-exams", feature: "exams", label: "Ujian Soal", route: "/dashboard/ujian-soal", icon: "✎" },
     { name: "dashboard-calendar", feature: "calendar", label: "Kalender", route: "/dashboard/calendar", icon: "▦" },
     { name: "dashboard-todo", feature: "todos", label: "To-Do", route: "/dashboard/todo", icon: "✓" },

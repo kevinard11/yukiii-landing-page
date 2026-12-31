@@ -1,0 +1,63 @@
+.journey { --tone:#5246ce; max-width:1180px; margin:auto; padding:clamp(14px,3vw,40px); color:#18274a; font-size:15px; }
+header,.year,.strip,.summit { display:flex; align-items:center; gap:12px; }
+header,.strip { justify-content:space-between; flex-wrap:wrap; }
+h1,h2,h3,p { margin:0; letter-spacing:-.025em; line-height:1.35; overflow-wrap:anywhere; }
+h1 { font-size:clamp(24px,3vw,34px); }
+h2 { font-size:21px; }
+h3 { font-size:18px; }
+small { font-weight:800; letter-spacing:.09em; color:var(--tone); }
+p { line-height:1.6; color:#586683; margin:10px 0 16px; letter-spacing:normal; }
+[role=alert] { color:#b12e43; }
+button,input,select,textarea { font:inherit; padding:10px 14px; border-radius:12px; border:1px solid #dbe1f0; color:inherit; background:white; }
+button { cursor:pointer; font-weight:650; font-size:14px; color:#463bb0; transition:background .18s; }
+button:hover { background:#eeeaff; }
+button:disabled { opacity:.55; cursor:default; }
+.primary { background:#5044ca; color:white; border:none; }
+.primary:hover { background:#312591; }
+.year button { font-size:23px; padding:4px 13px; }
+.year strong { font-size:19px; }
+.summit { position:relative; overflow:hidden; color:white; border-radius:24px 24px 0 0; padding:clamp(22px,4vw,46px); margin-top:22px; gap:clamp(14px,3vw,36px); background:radial-gradient(circle at 82% 85%,#648eff,transparent 38%),linear-gradient(115deg,#0d1c41,#4335a1); }
+svg { position:absolute; bottom:0; right:0; height:100%; pointer-events:none; }
+.badge,.level { position:relative; }
+.badge { display:grid; place-content:center; text-align:center; width:clamp(74px,10vw,112px); aspect-ratio: .87; background:linear-gradient(140deg,#96ffff,#887aff 60%,#cdd2ff); clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); font-size:clamp(34px,5vw,56px); font-weight:900; line-height:1; }
+.badge::before { content:""; position:absolute; inset:4px; clip-path:inherit; background:linear-gradient(140deg,#3e4990,#171c4a); z-index:-1; }
+.summit small { font-size:11px; color:#affbff; }
+.level { flex:1; max-width:340px; font-size:13px; }
+.level h2 { font-size:clamp(25px,4vw,42px); margin-top:5px; }
+progress { width:100%; display:block; border:0; height:8px; background:#e8ecf6; border-radius:8px; overflow:hidden; margin:10px 0; accent-color:var(--tone); }
+progress::-webkit-progress-bar { background:transparent; }
+progress::-webkit-progress-value { background:var(--tone); border-radius:8px; }
+progress::-moz-progress-bar { background:var(--tone); }
+.level progress { --tone:#7bf5ea; background:#ffffff35; }
+.strip,.panel,dialog { background:white; box-shadow:0 6px 24px #21387608; border:1px solid #e3e7f2; border-radius:20px; padding:clamp(16px,2vw,26px); }
+.strip { border-radius:0 0 22px 22px; justify-content:space-around; color:#596782; font-size:14px; }
+.strip b { color:#263661; font-size:18px; }
+.columns,aside,form,label { display:grid; gap:18px; align-items:start; }
+.columns { grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr); margin-top:20px; }
+.start { text-align:center; padding:36px 18px; border:1px dashed #c5c4f4; background:#f8f8ff; border-radius:16px; }
+article { padding:16px 0; border-top:1px solid #e9edf5; overflow-wrap:anywhere; }
+article button { padding:7px 12px; }
+article strong,.aspect b { color:var(--tone); }
+.aspect { display:grid; grid-template-columns:118px 1fr 42px; gap:8px; text-align:right; align-items:center; margin-top:9px; font-size:14px; }
+.aspect span { text-align:left; }
+.aspect b { display:inline-block; width:21px; font-size:18px; }
+.capsule { background:linear-gradient(130deg,#f2efff,#eaf5ff); }
+.capsule h2 { margin-top:10px; }
+.message { white-space:pre-wrap; }
+dialog { width:min(420px,92%); color:#18274a; margin:auto; }
+dialog::backdrop { background:#0b163577; }
+label { font-weight:600; gap:5px; }
+input,select,textarea { width:100%; min-width:0; font-weight:400; }
+@media(max-width:1050px) {
+  .columns { grid-template-columns:minmax(0,1fr); }
+  svg { opacity:.35; }
+}
+@media(max-width:600px) {
+  .strip { font-size:12px; text-align:center; gap:5px; padding:12px 4px; }
+  .strip b { display:block; }
+  .summit { padding:22px 12px; }
+  .level { font-size:11px; }
+  .summit small { font-size:10px; }
+  .aspect { grid-template-columns:105px 1fr 36px; }
+  .badge { width:58px; }
+}

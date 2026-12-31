@@ -29,6 +29,7 @@ import (
 	"example.com/starter/backend/internal/logging"
 	"example.com/starter/backend/internal/models"
 	"example.com/starter/backend/internal/repository"
+	"example.com/starter/backend/internal/resolutions"
 	"example.com/starter/backend/internal/storage"
 	minioStorage "example.com/starter/backend/internal/storage/minio"
 )
@@ -240,6 +241,9 @@ func main() {
 	register("POST /albums/{album_id}/photos", photoHandler.UploadPhoto)
 	register("GET /albums/{album_id}/photos/{photo_id}", photoHandler.GetPhoto)
 	register("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
+	plans := api.ResolutionHandler{Store: resolutions.Store{DB: dbPool}}
+	register("GET /api/resolutions/{year}", plans.Read)
+	register("PUT /api/resolutions/{year}", plans.Save)
 	examHandler := api.ExamHandler{Service: exams.Service{DB: dbPool}}
 	if endpoint := os.Getenv("EXAMS_URL"); endpoint != "" {
 		gateway := examHandler.Gateway(endpoint)
