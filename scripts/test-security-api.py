@@ -317,6 +317,13 @@ alice.call("POST", calendar_events, 403, meeting, csrf=False)
 alice.call("POST", calendar_events, 400, {**meeting, "ends_at": meeting["starts_at"]})
 event = alice.call("POST", calendar_events, 201, meeting)
 assert event["tags"] == ["Tim"]
+links = "/api/resolutions/links/"
+calendar_link = links + "calendar?ids=" + str(event["event_id"])
+public.call("GET", calendar_link, 401)
+assert alice.call("GET", calendar_link, 200)[0]["title"] == meeting["title"]
+assert bob.call("GET", calendar_link, 200) == []
+assert admin.call("GET", calendar_link, 200) == []
+alice.call("GET", links+"calendar?ids=-1", 400)
 event_path = f"{calendar_events}/{event['event_id']}"
 files_path = event_path + "/attachments"
 alice.call("PUT", event_path, 200, {**meeting, "title": "Rapat yang diperbarui"})
@@ -385,6 +392,14 @@ print("Kalender: izin, widget, lampiran, soft delete, dan pemulihan lulus.")
 page = alice.call("POST", "/pages", 201, {
     "title": "Security test", "content": {"version": 1, "blocks": []},
 })["page_id"]
+page_link = links + "pages?ids=" + str(page)
+assert alice.call("GET", page_link, 200) == [dict(id=page,title="Security test")]
+assert bob.call("GET", page_link, 200) == []
+assert alice.call("GET", links+"pages", 200)
+linked = dict(goal, pages=[page], events=[event["event_id"]])
+alice.call("PUT", annual, 400, dict(revision=2, goals=[dict(linked,pages=[page,page])]))
+alice.call("PUT", annual, 200, dict(revision=2, goals=[linked]))
+assert alice.call("GET", annual, 200)["goals"] == [linked]
 images = f"/pages/{page}/images"
 alice.call("POST", images, 403, csrf=False, multipart=png)
 alice.call("POST", images, 400, multipart=png[:24])

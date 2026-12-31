@@ -63,3 +63,6 @@ input,select,textarea { width:100%; min-width:0; font-weight:400; }
   .aspect { grid-template-columns:105px 1fr 36px; }
   .badge { width:58px; }
 }
+.mission-links { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.mission-links button { color:var(--tone); background:color-mix(in srgb,var(--tone) 7%,white); border:1px solid transparent; font-size:13px; }
+.mission-links button:hover { border-color:var(--tone); }

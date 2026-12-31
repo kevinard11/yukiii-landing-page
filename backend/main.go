@@ -242,6 +242,7 @@ func main() {
 	register("GET /albums/{album_id}/photos/{photo_id}", photoHandler.GetPhoto)
 	register("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
 	plans := api.ResolutionHandler{Store: resolutions.Store{DB: dbPool}}
+	register("GET /api/resolutions/links/{kind}", plans.Links)
 	register("GET /api/resolutions/{year}", plans.Read)
 	register("PUT /api/resolutions/{year}", plans.Save)
 	examHandler := api.ExamHandler{Service: exams.Service{DB: dbPool}}

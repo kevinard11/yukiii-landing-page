@@ -2,13 +2,16 @@ package api
 
 import (
 	"context"
-
 	"errors"
-	"example.com/starter/backend/internal/resolutions"
-	"github.com/jackc/pgx/v5"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
+
+	"example.com/starter/backend/internal/business"
+	"example.com/starter/backend/internal/models"
+	"example.com/starter/backend/internal/resolutions"
+	"github.com/jackc/pgx/v5"
 )
 
 type ResolutionHandler struct{ Store resolutions.Store }
@@ -33,7 +36,7 @@ func (h ResolutionHandler) Read(w http.ResponseWriter, r *http.Request) { h.run(
 // @Router /api/resolutions/{year} [put]
 func (h ResolutionHandler) Save(w http.ResponseWriter, r *http.Request) {
 	var input resolutions.Plan
-	r.Body = http.MaxBytesReader(w, r.Body, 65536)
+	r.Body = http.MaxBytesReader(w, r.Body, 262144)
 	if !decodeJSONBody(w, r, &input) {
 		return
 	}
@@ -69,4 +72,57 @@ func (h ResolutionHandler) run(w http.ResponseWriter, r *http.Request, input *re
 		return
 	}
 	writeJSON(w, 200, plan)
+}
+
+// Links mengisi pemilih jadwal dan catatan pribadi.
+// @Summary Daftar judul milik sendiri untuk misi Resolusi
+// @Tags Resolusi
+// @Security BearerAuth
+// @Param kind path string true "Fitur" Enums(calendar,pages)
+// @Param ids query string false "Maksimal 100 ID dipisah koma"
+// @Param offset query int false "Posisi awal, 100 hasil per permintaan"
+// @Success 200 {array} resolutions.Link
+// @Failure 400,401,403,500 {object} ErrorResponse
+// @Router /api/resolutions/links/{kind} [get]
+func (h ResolutionHandler) Links(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireUserPrincipal(w, r)
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	kind := r.PathValue("kind")
+	scope := models.RequestAccessScope(r.Context())
+	if (kind != "calendar" && kind != "pages") || !business.Allowed(scope.Permissions, kind, "read", p.UserID, p.UserID, p.Role.RoleID) {
+		writeJSON(w, 403, ErrorResponse{Error: "Akses tidak diizinkan"})
+		return
+	}
+	q := r.URL.Query()
+	offset := 0
+	var err error
+	if q.Has("offset") {
+		offset, err = strconv.Atoi(q.Get("offset"))
+	}
+	if err != nil || offset < 0 {
+		writeJSON(w, 400, ErrorResponse{Error: "Offset tidak valid"})
+		return
+	}
+	var ids []int64
+	if q.Has("ids") {
+		for _, part := range strings.Split(q.Get("ids"), ",") {
+			id, err := strconv.ParseInt(part, 10, 64)
+			if err != nil || id < 1 || len(ids) >= 100 {
+				writeJSON(w, 400, ErrorResponse{Error: "Daftar ID tidak valid"})
+				return
+			}
+			ids = append(ids, id)
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	links, err := h.Store.Links(ctx, p.UserID, kind, ids, offset)
+	if err != nil {
+		writeJSON(w, 500, ErrorResponse{Error: "Tautan belum dapat dimuat"})
+		return
+	}
+	writeJSON(w, 200, links)
 }

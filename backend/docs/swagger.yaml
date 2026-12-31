@@ -1452,6 +1452,14 @@ definitions:
         type: integer
       done:
         type: number
+      events:
+        items:
+          type: integer
+        type: array
+      pages:
+        items:
+          type: integer
+        type: array
       start:
         type: number
       target:
@@ -1459,6 +1467,17 @@ definitions:
       title:
         type: string
       unit:
+        type: string
+    type: object
+  resolutions.Link:
+    properties:
+      all_day:
+        type: boolean
+      id:
+        type: integer
+      starts_at:
+        type: string
+      title:
         type: string
     type: object
   resolutions.Plan:
@@ -2957,6 +2976,53 @@ paths:
       - BearerAuth: []
       summary: Simpan resolusi pribadi dengan revision terbaru. Kirim letter hanya
         saat menyegel surat.
+      tags:
+      - Resolusi
+  /api/resolutions/links/{kind}:
+    get:
+      parameters:
+      - description: Fitur
+        enum:
+        - calendar
+        - pages
+        in: path
+        name: kind
+        required: true
+        type: string
+      - description: Maksimal 100 ID dipisah koma
+        in: query
+        name: ids
+        type: string
+      - description: Posisi awal, 100 hasil per permintaan
+        in: query
+        name: offset
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/resolutions.Link'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar judul milik sendiri untuk misi Resolusi
       tags:
       - Resolusi
   /audit-logs:

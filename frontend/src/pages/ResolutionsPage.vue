@@ -1,11 +1,16 @@
 <script setup>
-import { computed, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { computed, defineAsyncComponent, ref } from "vue";
 import { requestJson } from "../services/apiClient.js";
 import { can } from "../stores/permissions.js";
 import CapsuleGuardian from "./CapsuleGuardian.vue";
 import { areas, stats, progress, nextValue, goalFromDraft } from "./resolutionStats.js";
 
-const year = ref(Math.max(2027, new Date().getFullYear()));
+const GoalLinks = defineAsyncComponent(() => import("./GoalLinks.vue"));
+const linking = ref(-1), initialTab = ref("calendar");
+const route = useRoute(), router = useRouter();
+const requested = Number(route.query.year);
+const year = ref(Number.isInteger(requested) && requested >= 2000 && requested <= 2100 ? requested : Math.max(2027, new Date().getFullYear()));
 const plan = ref(null), busy = ref(false), error = ref(""), notice = ref("");
 const guardian = ref();
 const dialog = ref(), draft = ref({}), editing = ref(-1), letter = ref("");
@@ -34,6 +39,7 @@ async function sync(body) {
       notice.value = body.letter ? "Surat tersimpan dan tersegel." :
         gain > 0 ? `+${gain} XP ${before.level < score.value.level ? "✦ Naik level!" : ""}` : "Resolusi tersimpan.";
     }
+    return true;
   } catch (e) {
     error.value = e.message;
   } finally { busy.value = false; }
@@ -41,6 +47,7 @@ async function sync(body) {
 function load(offset = 0) {
   if (offset) letter.value = "";
   year.value += offset;
+  if (offset) void router.replace({ query: { ...route.query, year: String(year.value) } });
   plan.value = null;
   sync();
 }
@@ -64,7 +71,7 @@ function update(index, item) {
   else if (item) next[index] = item;
   else if (window.confirm("Hapus target beserta progres dan XP-nya?")) next.splice(index, 1);
   else return;
-  sync({ goals: next });
+  return sync({ goals: next });
 }
 load();
 </script>
@@ -123,6 +130,10 @@ load();
               <strong v-if="progress(g) === 100">✓ Selesai</strong>
               <button v-else-if="editable" :disabled="busy" @click="update(i, {...g, done:nextValue(g)})">{{ g.start > g.target ? "−" : "+" }}{{ Number(Math.abs(nextValue(g)-g.done).toFixed(2)) }} {{ g.unit }}</button>
             </header>
+            <div v-if="can('calendar') || can('pages')" class="mission-links">
+              <button v-if="can('calendar')" :disabled="busy" @click="linking = i; initialTab = 'calendar'">▦ Jadwal · {{ g.events?.length || 0 }}</button>
+              <button v-if="can('pages')" :disabled="busy" @click="linking = i; initialTab = 'pages'">▤ Pages · {{ g.pages?.length || 0 }}</button>
+            </div>
           </article>
         </section>
         <aside>
@@ -147,6 +158,8 @@ load();
         </aside>
       </div>
     </template>
+    <GoalLinks v-if="goals[linking]" :goal="goals[linking]" :year="year" :initial-tab="initialTab"
+      :editable="editable" :save="item => update(linking, item)" :save-error="error" @close="linking = -1"/>
     <dialog ref="guardian" aria-label="Penjaga kapsul">
       <CapsuleGuardian v-if="plan" :year="year" :plan="plan" :score="score"/>
       <button @click="guardian.close()">Tutup</button>
