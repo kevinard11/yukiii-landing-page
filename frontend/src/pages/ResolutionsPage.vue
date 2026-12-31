@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { requestJson } from "../services/apiClient.js";
 import { can } from "../stores/permissions.js";
 import CapsuleGuardian from "./CapsuleGuardian.vue";
-import { areas, stats, progress, nextValue } from "./resolutionStats.js";
+import { areas, stats, progress, nextValue, goalFromDraft } from "./resolutionStats.js";
 
 const year = ref(Math.max(2027, new Date().getFullYear()));
 const plan = ref(null), busy = ref(false), error = ref(""), notice = ref("");
@@ -51,13 +51,9 @@ function edit(index, area = 0) {
   dialog.value.showModal();
 }
 function saveGoal() {
-  const goal = { ...draft.value };
-  if (goal.start === "" || goal.start == null) {
-    goal.start = goal.done > goal.target ? goal.done : 0;
-  }
-  if (goal.done === "") goal.done = goal.start;
+  const goal = goalFromDraft(draft.value, goals.value[editing.value]);
   if (goal.start === goal.target) {
-    error.value = "Nilai awal dan target harus berbeda.";
+    error.value = "Target sudah tercapai. Pilih target yang berbeda untuk memulai misi.";
     return;
   }
   update(editing.value, goal);
@@ -167,10 +163,12 @@ load();
           <label>Nama misi<input v-model.trim="draft.title" required maxlength="90" placeholder="Contoh: Lari pagi"></label>
           <label>Aspek<select v-model="draft.area"><option v-for="([name],i) in areas" :key="i" :value="i">{{ name }}</option></select></label>
           <label>Satuan<input v-model.trim="draft.unit" required maxlength="20"></label>
-          <label>Nilai awal (opsional)<input v-model.number="draft.start" type="number" min="0" max="1000000" step="0.01" placeholder="Contoh 80 kg"></label>
           <label>Target tahunan<input v-model.number="draft.target" type="number" min="0" step="0.01" max="1000000" required></label>
-          <label>Nilai saat ini<input v-model.number="draft.done" type="number" min="0" max="1000000" step="0.01" :placeholder="String(draft.start || 0)"></label>
-          <small>Untuk turun dari 80 ke 70 kg, isi nilai awal 80 dan target 70. Jika awal kosong, hitungan dimulai dari nol atau dari nilai saat ini bila melebihi target.</small>
+          <label>Nilai saat ini<input v-model.number="draft.done" type="number" min="0" max="1000000" step="0.01" placeholder="0" required></label>
+          <small v-if="draft.done !== '' && draft.target !== ''">
+            Selisih {{ Number(Math.abs(draft.target - draft.done).toFixed(2)) }} {{ draft.unit }}.
+            <template v-if="editing >= 0 && goals[editing]?.target !== draft.target">Mengganti target akan menghitung ulang progres dari nilai saat ini.</template>
+          </small>
         </template>
         <p v-if="error" role="alert">{{ error }}</p>
         <header>

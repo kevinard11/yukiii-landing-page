@@ -6,6 +6,12 @@ export const areas = [
   ["Hobi", "♫", "#c46515"], ["Kontribusi", "☀", "#388544"],
 ];
 
+// Selisih pertama menjadi acuan sampai pengguna mengganti sasaran.
+export function goalFromDraft(draft, previous) {
+  const start = previous?.target === draft.target ? previous.start ?? 0 : draft.done;
+  return { ...draft, start };
+}
+
 // Misi lama dimulai dari nol. Melewati sasaran tidak memberi XP tambahan.
 export function progress({start = 0, done, target}) {
   const ratio = (done - start) / (target - start);
