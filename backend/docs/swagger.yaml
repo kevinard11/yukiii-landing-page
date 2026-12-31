@@ -1446,6 +1446,55 @@ definitions:
       username:
         type: string
     type: object
+  resolutions.Goal:
+    properties:
+      area:
+        type: integer
+      done:
+        type: number
+      events:
+        items:
+          type: integer
+        type: array
+      pages:
+        items:
+          type: integer
+        type: array
+      start:
+        type: number
+      target:
+        type: number
+      title:
+        type: string
+      unit:
+        type: string
+    type: object
+  resolutions.Link:
+    properties:
+      all_day:
+        type: boolean
+      id:
+        type: integer
+      starts_at:
+        type: string
+      title:
+        type: string
+    type: object
+  resolutions.Plan:
+    properties:
+      goals:
+        items:
+          $ref: '#/definitions/resolutions.Goal'
+        type: array
+      letter:
+        type: string
+      open:
+        type: boolean
+      revision:
+        type: integer
+      sealed:
+        type: boolean
+    type: object
 host: localhost:8080
 info:
   contact: {}
@@ -2867,6 +2916,115 @@ paths:
       summary: Require or disable TOTP for an account
       tags:
       - RBAC
+  /api/resolutions/{year}:
+    get:
+      parameters:
+      - description: Tahun 2000–2100
+        in: path
+        name: year
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/resolutions.Plan'
+      security:
+      - BearerAuth: []
+      summary: Baca resolusi tahunan dan kapsul waktu mulai 31 Desember WIB
+      tags:
+      - Resolusi
+    put:
+      parameters:
+      - description: Tahun 2000–2100
+        in: path
+        name: year
+        required: true
+        type: integer
+      - description: Maksimal 40 target
+        in: body
+        name: plan
+        required: true
+        schema:
+          $ref: '#/definitions/resolutions.Plan'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/resolutions.Plan'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Simpan resolusi pribadi dengan revision terbaru. Kirim letter hanya
+        saat menyegel surat.
+      tags:
+      - Resolusi
+  /api/resolutions/links/{kind}:
+    get:
+      parameters:
+      - description: Fitur
+        enum:
+        - calendar
+        - pages
+        in: path
+        name: kind
+        required: true
+        type: string
+      - description: Maksimal 100 ID dipisah koma
+        in: query
+        name: ids
+        type: string
+      - description: Posisi awal, 100 hasil per permintaan
+        in: query
+        name: offset
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/resolutions.Link'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar judul milik sendiri untuk misi Resolusi
+      tags:
+      - Resolusi
   /audit-logs:
     get:
       description: Shows request metadata such as actor, action, route, source IP,
