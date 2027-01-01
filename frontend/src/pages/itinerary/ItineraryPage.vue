@@ -5,6 +5,7 @@ import { can } from "../../stores/permissions.js";
 import { useRoute, useRouter } from "vue-router";
 import ChartDialog from "./ChartDialog.vue";
 import ProgressChart from "./ProgressChart.vue";
+import DailyList from "./DailyList.vue";
 import MissionPanel from "./MissionPanel.vue";
 import { templates, fromTemplate } from "./templates.js";
 import {
@@ -12,6 +13,7 @@ import {
   statuses,
   stateOf,
   withStatus,
+  dailyView,
   expensesFor,
   removeActivity,
   categories,
@@ -37,6 +39,15 @@ const busy = ref(false),
 const charts = ref();
 const plan = computed(() => trip.value?.plan);
 const stats = computed(() => summary(plan.value?.items || [], plan.value?.expenses));
+const selectedDay = ref(""),
+  focus = ref(null);
+const view = computed(() =>
+  dailyView(stats.value, plan.value.expenses, selectedDay.value, tab.value === "Biaya"),
+);
+function selectDay(day) {
+  selectedDay.value = day;
+  focus.value = null;
+}
 const editable = computed(() => can("trips", "edit"));
 const api = "/api/trips";
 async function run(action) {
@@ -65,7 +76,10 @@ async function open(id) {
     i.paid = false;
   });
   trip.value = result;
-  if (route.query.item) {
+  const index = Number(route.query.item) - 1;
+  if (p.items[index]) {
+    selectedDay.value = p.items[index].date;
+    focus.value = index;
     await nextTick();
     document.getElementById("agenda-" + Number(route.query.item))?.scrollIntoView({ block: "center" });
   }
@@ -88,6 +102,7 @@ function bill(index = -1) {
 
 async function back() {
   if (route.query.id) await router.replace({ name: "dashboard-trips" });
+  selectDay("");
   trip.value = null;
   list.value = [];
   more.value = false;
@@ -127,7 +142,7 @@ function edit(index = null) {
         }
       : index === -1
         ? {
-            date: stats.value.rows.at(-1)?.date || p.start,
+            date: view.value.date || p.start,
             category: "visit",
             title: "",
             minutes: "",
@@ -141,13 +156,16 @@ function edit(index = null) {
         : { ...p.items[index], minutes: p.items[index].minutes || "" };
   dialog.value.showModal();
 }
-function save(p) {
+function save(p, day) {
   return run(async () => {
     const current = trip.value;
     trip.value = await requestJson(current ? api + "/" + current.id : api, {
       method: current ? "PUT" : "POST",
       body: { ...current, plan: p },
     });
+    if (day) selectDay(day);
+    else if (!current || (!stats.value.days.has(selectedDay.value) && selectedDay.value !== "general"))
+      selectDay(stats.value.rows[0]?.date || "");
     dialog.value.close();
     statusDialog.value.close();
   });
@@ -156,7 +174,7 @@ function change(index, item, expenses = plan.value.expenses) {
   const items = plan.value.items.slice();
   if (item) items[index] = item;
   else return save(removeActivity(plan.value, index));
-  return save({ ...plan.value, items, expenses });
+  return save({ ...plan.value, items, expenses }, item.date);
 }
 function submit() {
   const d = draft.value;
@@ -167,7 +185,7 @@ function submit() {
       cost: d.cost || 0,
       paid: !!d.cost && d.paid,
     };
-    return save({ ...plan.value, expenses });
+    return save({ ...plan.value, expenses }, plan.value.items[d.activity - 1]?.date || "general");
   }
   if (editing.value === null) {
     if (d.items.some((i) => i.date < d.start || i.date > d.end)) {
@@ -374,91 +392,42 @@ function applyStatus(index, state, reason = "") {
         </button>
       </div>
       <p v-if="plan.items.length >= 300">Batas 300 kegiatan tercapai.</p>
-      <div class="metrics" v-if="tab !== 'Ringkasan'">
-        <section>
-          Kegiatan selesai
-          <h3>{{ stats.done }} / {{ stats.rows.length }}</h3>
-          <progress :value="stats.done" :max="stats.rows.length || 1" />
-        </section>
-        <section>
-          Total biaya
-          <h3>{{ money(stats.total) }}</h3>
-          Sudah dibayar {{ money(stats.paid) }}
-        </section>
-        <section :class="{ warn: plan.budget && stats.total > plan.budget }">
-          {{ plan.budget && stats.total > plan.budget ? "Melebihi anggaran" : "Sisa anggaran" }}
-          <h3>{{ plan.budget ? money(Math.abs(plan.budget - stats.total)) : "Belum diatur" }}</h3>
-          <span v-if="plan.budget">dari {{ money(plan.budget) }}</span
-          ><span v-else>Opsional di Atur itinerary</span>
-        </section>
-      </div>
-      <template v-if="tab === 'Agenda'">
-        <MissionPanel :stats="stats" />
-        <p v-if="can('calendar') && !plan.hideCalendar">
-          Agenda otomatis tampil di
-          <RouterLink :to="{ name: 'dashboard-calendar', query: { date: plan.start } }">Kalender ↗</RouterLink
-          >. Jam mengikuti waktu lokal. Tanpa jam, kegiatan tampil seharian.
-        </p>
-        <section v-if="!stats.rows.length">
-          <h3>Mulai dari satu kegiatan</h3>
-          <p>Masukkan nama dan tanggal. Jam, lokasi, dan durasi bisa diisi nanti.</p>
-        </section>
-        <div v-for="[day, rows] in stats.days" :key="day">
-          <h2 class="day">
-            {{ dateLabel(day) }} <small>{{ rows.length }} kegiatan</small>
-          </h2>
-          <article
-            :id="'agenda-' + (a.index + 1)"
-            :class="{ focused: Number(route.query.item) === a.index + 1 }"
-            v-for="a in rows"
-            :key="a.index"
-            :style="{ '--cat': categories[a.category][1] }"
+      <template v-if="tab !== 'Ringkasan'">
+        <div class="totals">
+          <span v-if="tab === 'Agenda'"
+            >Selesai <b>{{ stats.done }} / {{ stats.rows.length }}</b></span
           >
-            <time
-              >{{ a.clock || "Bebas" }}<small v-if="a.minutes"><br />{{ a.minutes }} menit</small></time
-            >
-            <div class="grow">
-              <small>{{ categories[a.category][0] }} {{ a.transport }}</small>
-              <h3>{{ a.title }}</h3>
-              <div v-if="a.place">⌖ {{ a.place }}</div>
-              <p v-if="a.pause" :class="a.pause">
-                <b>{{ statuses[a.pause] }}</b> {{ a.reason }}
-              </p>
-              <p v-if="a.note">{{ a.note }}</p>
-              <b v-if="a.cost">{{ money(a.cost) }} · {{ a.paid ? "Lunas" : "Belum dibayar" }}</b>
-            </div>
-            <div class="line">
-              <button
-                :aria-pressed="a.done"
-                :disabled="busy || !editable"
-                @click="applyStatus(a.index, a.done ? 'planned' : 'done')"
-              >
-                {{ a.done ? "✓ Selesai" : "Tandai selesai" }}
-              </button>
-              <button v-if="editable" :disabled="busy" @click="chooseStatus(a)">Status ▾</button>
-              <button v-if="editable" :disabled="busy" @click="edit(a.index)">Edit</button>
-            </div>
-          </article>
+          <span
+            >Total <b>{{ money(stats.total) }}</b></span
+          >
+          <span v-if="tab === 'Biaya'"
+            >Lunas <b>{{ money(stats.paid) }}</b></span
+          >
+          <span v-if="tab === 'Biaya'"
+            >Belum dibayar <b>{{ money(stats.total - stats.paid) }}</b></span
+          >
+          <span v-if="plan.budget" :class="{ warn: stats.total > plan.budget }"
+            >{{ stats.total > plan.budget ? "Melebihi anggaran" : "Sisa anggaran" }}
+            <b>{{ money(Math.abs(plan.budget - stats.total)) }}</b></span
+          >
         </div>
+        <p v-if="tab === 'Biaya' && plan.expenses.length >= 600">Batas 600 biaya tercapai.</p>
+        <DailyList
+          :view="view"
+          :billing="tab === 'Biaya'"
+          :busy="busy"
+          :editable="editable"
+          :calendar="can('calendar') && !plan.hideCalendar"
+          :focus="focus"
+          @day="selectDay"
+          @edit="edit"
+          @bill="bill"
+          @pay="pay"
+          @status="chooseStatus"
+          @done="(a) => applyStatus(a.index, a.done ? 'planned' : 'done')"
+        />
+        <MissionPanel v-if="tab === 'Agenda'" :stats="stats" />
       </template>
-      <section v-else-if="tab === 'Biaya'">
-        <h2>Belum dibayar · {{ money(stats.total - stats.paid) }}</h2>
-        <p v-if="!plan.expenses.length">
-          Biaya opsional. Tambahkan biaya umum atau kaitkan ke kegiatan tertentu.
-        </p>
-        <p v-if="plan.expenses.length >= 600">Batas 600 biaya tercapai.</p>
-        <div v-for="(e, index) in plan.expenses" :key="index" class="line bill">
-          <div class="grow">
-            <small>{{ plan.items[e.activity - 1]?.title || "Umum" }}</small>
-            <h3>{{ e.title }}</h3>
-          </div>
-          <b>{{ money(e.cost) }}</b>
-          <button :aria-pressed="e.paid" :disabled="busy || !editable || !e.cost" @click="pay(index)">
-            {{ e.paid ? "✓ Lunas" : "Tandai lunas" }}
-          </button>
-          <button v-if="editable" :disabled="busy" @click="bill(index)">Edit</button>
-        </div>
-      </section>
       <template v-else>
         <ChartDialog ref="charts" :stats="stats" :budget="plan.budget" />
         <div class="overview">

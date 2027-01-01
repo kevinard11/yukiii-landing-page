@@ -42,7 +42,7 @@ aside {
   align-items: center;
   gap: 18px;
   flex-wrap: wrap;
-  padding: 16px 22px;
+  padding: 9px 16px;
   border-radius: 18px;
   background:
     radial-gradient(#ffffff18 1px, transparent 1px) 0 0/7px 7px,
@@ -50,7 +50,7 @@ aside {
   color: white;
 }
 svg {
-  width: 86px;
+  width: 54px;
   transform: rotate(-6deg);
 }
 aside > div {
@@ -64,12 +64,12 @@ small {
 }
 strong {
   display: block;
-  font-size: 22px;
+  font-size: 17px;
   line-height: 1.3;
 }
 span,
 p {
-  font-size: 14px;
+  font-size: 13px;
   color: #ede9ff;
 }
 p {

@@ -123,3 +123,32 @@ it("memisahkan durasi kegiatan selesai dari jumlah agenda dan biaya", () => {
   expect(composition(stats, "cost").total).toBe(stats.total);
   expect(composition(summary([]), "duration")).toEqual({ rows: [], total: 0 });
 });
+
+import { dailyView } from "../src/pages/itinerary/agenda.js";
+it("mempertahankan indeks dan total biaya per hari saat agenda diurutkan atau dipindah", () => {
+  const plan = fromTemplate("travel", "2027-04-02", true);
+  plan.items[0].date = "2027-04-03";
+  plan.items[0].done = true;
+  plan.expenses[0].paid = true;
+  plan.expenses.push({ title: "Parkir", cost: 5000, activity: 0 });
+  const stats = summary(plan.items, plan.expenses);
+  const day = dailyView(stats, plan.expenses, "2027-04-03", true);
+  expect(day).toMatchObject({
+    done: 1,
+    cost: 175000,
+    paid: 150000,
+    days: ["2027-04-02", "2027-04-03", "general"],
+  });
+  expect(day.bills.map((b) => b.index)).toEqual([0, 1]);
+  expect(day.items[0].index).toBe(0);
+  expect(dailyView(stats, plan.expenses, "general", true).cost).toBe(5000);
+  expect(dailyView(stats, plan.expenses, "general", false).date).toBe("2027-04-02");
+  expect(day.days.reduce((sum, key) => sum + dailyView(stats, plan.expenses, key, true).cost, 0)).toBe(
+    stats.total,
+  );
+});
+it("menangani itinerary kosong dan biaya umum tanpa agenda", () => {
+  const empty = summary([]);
+  expect(dailyView(empty, [], "", false).items).toEqual([]);
+  expect(dailyView(empty, [{ cost: 5000, activity: 0 }], "", true).date).toBe("general");
+});

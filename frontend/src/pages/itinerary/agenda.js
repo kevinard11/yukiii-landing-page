@@ -121,3 +121,24 @@ export function percentage(n, total) {
   if (n > total * 999) return ">99.900%";
   return Math.floor((n * 100) / total).toLocaleString("id-ID") + "%";
 }
+
+// Kelompokkan dari relasi kegiatan agar perubahan tanggal langsung memindahkan biaya.
+// Pertahankan indeks asli untuk aksi edit dan bayar di daftar yang sudah difilter.
+export function dailyView(stats, expenses, selected, billing) {
+  const days = [...stats.days.keys()];
+  if (billing && expenses.some((e) => !e.activity)) days.push("general");
+  const date = days.includes(selected) ? selected : days[0];
+  const items = stats.days.get(date) || [];
+  const bills = [];
+  let cost = 0,
+    paid = 0;
+  const lookup = new Map(items.map((i) => [i.index + 1, i]));
+  expenses.forEach((expense, index) => {
+    const item = lookup.get(expense.activity);
+    if (!item && !(date === "general" && !expense.activity)) return;
+    bills.push({ ...expense, index, item });
+    cost += expense.cost;
+    if (expense.paid) paid += expense.cost;
+  });
+  return { days, date, items, bills, cost, paid, done: items.filter((i) => i.done).length };
+}
