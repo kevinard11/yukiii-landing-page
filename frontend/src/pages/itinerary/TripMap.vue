@@ -10,6 +10,7 @@ const props = defineProps({
 });
 const emit = defineEmits(["pin"]);
 const canvas = ref(),
+  expanded = ref(false),
   failed = ref(false);
 let map, layer, observer;
 function render() {
@@ -47,7 +48,15 @@ function render() {
   map.fitBounds(L.latLngBounds(points), { padding: [32, 32], maxZoom: 16, animate: false });
 }
 onMounted(() => {
-  map = L.map(canvas.value, { scrollWheelZoom: false, maxZoom: 19 }).setView([-2, 118], 4);
+  map = L.map(canvas.value, {
+    scrollWheelZoom: true,
+    zoomAnimation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    zoomSnap: 0.25,
+    zoomDelta: 0.5,
+    wheelPxPerZoomLevel: 150,
+    wheelDebounceTime: 60,
+    maxZoom: 19,
+  }).setView([-2, 118], 4);
   map.zoomControl.setPosition("bottomleft");
   const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -64,18 +73,8 @@ onMounted(() => {
       emit("pin", { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) });
     });
   render();
-  observer = new ResizeObserver(() => {
-    const previous = map.getSize();
-    map.invalidateSize();
-    if (!props.picker && !previous.equals(map.getSize()) && props.stops.length) {
-      // Saat ukuran panel berubah cukup atur bingkai, tanpa membuat ulang marker.
-      map.fitBounds(L.latLngBounds(props.stops.map((row) => row.point)), {
-        padding: [32, 32],
-        maxZoom: 16,
-        animate: false,
-      });
-    }
-  });
+  // Pertahankan pusat dan skala pilihan pengguna ketika panel diperbesar.
+  observer = new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true }));
   observer.observe(canvas.value);
 });
 watch([() => props.point, () => props.stops], render);
@@ -89,10 +88,40 @@ onBeforeUnmount(() => {
     <strong v-if="!picker">Alur itinerary · {{ stops.length }} titik</strong>
     <small>{{
       picker
-        ? "Klik peta untuk menandai lokasi. Gunakan + dan − untuk mengatur skala."
+        ? "Klik untuk menandai lokasi. Gunakan roda mouse, trackpad, atau tombol + dan − untuk zoom."
         : "Arahkan kursor atau ketuk titik untuk detail. Nomor mengikuti waktu agenda. Garis menunjukkan urutan, bukan rute jalan."
     }}</small>
-    <div ref="canvas" class="map" :class="{ picker }" aria-label="Peta lokasi kegiatan"></div>
+    <div class="frame">
+      <div
+        ref="canvas"
+        class="map"
+        :class="{ picker, expanded }"
+        aria-label="Peta lokasi kegiatan"
+      ></div>
+      <button
+        type="button"
+        class="resize"
+        :aria-label="expanded ? 'Perkecil peta' : 'Perbesar peta'"
+        :title="expanded ? 'Perkecil peta' : 'Perbesar peta'"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="19"
+          height="19"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path v-if="expanded" d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6" />
+          <path v-else d="M9 3H3v6m18 0V3h-6M3 15v6h6m6 0h6v-6" />
+        </svg>
+      </button>
+    </div>
     <small v-if="failed" role="alert">Peta dasar gagal dimuat. Periksa koneksi internet.</small>
   </section>
 </template>
@@ -108,6 +137,29 @@ onBeforeUnmount(() => {
   padding: 12px;
   border-radius: 16px;
   color: #163547;
+}
+.frame {
+  position: relative;
+}
+.resize {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: white;
+  color: #075b54;
+  border: 1px solid #bccfd3;
+  border-radius: 9px;
+  box-shadow: 0 2px 6px #1233;
+  cursor: pointer;
+}
+.resize:hover,
+.resize:focus-visible {
+  background: #08675f;
+  color: white;
 }
 .map {
   height: clamp(260px, 35vh, 390px);
@@ -125,6 +177,12 @@ onBeforeUnmount(() => {
 }
 .picker {
   height: 230px;
+}
+.map.expanded {
+  height: clamp(330px, 58dvh, 560px);
+}
+.map.picker.expanded {
+  height: clamp(300px, 48dvh, 420px);
 }
 .map :deep(.route-pin) {
   background: #076961;
