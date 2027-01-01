@@ -61,6 +61,7 @@ onMounted(load);
             <li v-for="item in items.slice(0, 5)" :key="item.key" class="dashboard-task-item">
               <div class="dashboard-task-copy">
                 <RouterLink v-if="item.kind === 'task' && can('todos')" :to="todoDetailLocation(item.todo_id)"><strong>{{ item.title }}</strong></RouterLink>
+                <RouterLink v-else-if="item.itinerary" :to="item.itinerary"><strong>{{ item.title }}</strong></RouterLink>
                 <RouterLink v-else-if="item.kind === 'event' && can('calendar')" :to="calendarEventLocation(item.event_id, key)"><strong>{{ item.title }}</strong></RouterLink>
                 <strong v-else>{{ item.title }}</strong>
                 <span class="dashboard-task-meta">{{ calendarItemTime(item) }}<template v-if="item.kind === 'task'"> · {{ item.status === "done" ? "Tugas selesai" : "Tenggat To-Do" }}</template></span>

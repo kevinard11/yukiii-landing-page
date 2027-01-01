@@ -204,6 +204,11 @@ frontend-logs:
 git-status:
 	git status --short --branch
 
+# Tinjau atau commit source KevInside di branch aktif tanpa akses remote.
+.PHONY: commit-check commit
+commit-check commit:
+	@python3 scripts/local-commit.py $@
+
 # Mendorong commit branch aktif ke remote Git.
 git-push:
 	@branch=$$(git branch --show-current); \

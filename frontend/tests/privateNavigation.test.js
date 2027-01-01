@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test, vi } from "vitest";
 afterEach(() => vi.restoreAllMocks());
 import { can, canOpen, clearPermissions, loadPermissions } from "../src/stores/permissions.js";
-import { mayOpenRoute, navigationFor, workspaceHome } from "../src/router/privateNavigation.js";
+import { mayOpenRoute, menuLabels, navigationFor, workspaceHome } from "../src/router/privateNavigation.js";
 
 test("izin sesi menentukan sidebar, tujuan awal, akses URL langsung, dan tombol aksi", async () => {
   const permission = (feature, action = "read") => ({ feature, action });
@@ -49,4 +49,10 @@ test("Game terpisah dari Fitur dan hanya menampilkan permainan yang diizinkan", 
   assert.deepEqual(groups("capsah"), [["Game", ["Capsah"]]]);
   assert.deepEqual(groups("pages"), [["Fitur", ["Pages"]]]);
   assert.equal(workspaceHome(feature => feature === "capsah"), "dashboard-capsah");
+});
+
+test("RBAC menampilkan Itinerary untuk kode izin trips", () => {
+  assert.equal(menuLabels.trips, "Itinerary");
+  assert.equal(mayOpenRoute("dashboard-trips", feature => feature === "trips"), true);
+  assert.equal(mayOpenRoute("dashboard-trips", () => false), false);
 });

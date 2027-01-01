@@ -35,7 +35,7 @@
     box-shadow: 0 15px 24px rgba(29, 44, 75, .08);
   }
   .main-nav.is-open { display: grid; }
-  .main-nav .signed-in-name,
+  .main-nav .workspace-switch,
   .main-nav .login-button { grid-column: 1 / -1; margin: 0; }
   .main-nav .login-button { width: min(100%, 300px); }
 
@@ -107,7 +107,6 @@
   .footer-brand-column > p { max-width: 310px; }
   .footer-bottom { min-height: 43px; font-size: 8px; }
   .main-nav > a.login-button { height: 39px; min-height: 39px; }
-  .signed-in-name { min-height: 36px; align-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

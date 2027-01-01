@@ -75,7 +75,7 @@
     border-color: var(--line);
   }
 
-  [data-public-theme="dark"] :is(.brand-name, .signed-in-name) { color: var(--ink); }
+  [data-public-theme="dark"] :is(.brand-name, .workspace-switch) { color: var(--ink); }
 
   /* Latar kecil menjaga dua logo asli tetap kontras tanpa memfilter gambar. */
   [data-public-theme="dark"] .brand-logo {

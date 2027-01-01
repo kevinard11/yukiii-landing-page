@@ -100,10 +100,6 @@ async function logout() {
           <span class="authenticated-user-avatar" aria-hidden="true">{{ authSession.user?.username?.slice(0, 1).toUpperCase() || "U" }}</span>
           <span v-if="sidebarExpanded" class="authenticated-user-name">{{ authSession.user?.username || "User" }}</span>
         </RouterLink>
-        <button class="authenticated-nav-link authenticated-logout" type="button" title="Logout" @click="logout">
-          <span class="authenticated-nav-icon" aria-hidden="true">↪</span>
-          <span v-if="sidebarExpanded" class="authenticated-nav-label">Logout</span>
-        </button>
       </div>
     </aside>
 
@@ -111,6 +107,18 @@ async function logout() {
       <header class="authenticated-topbar">
         <GlobalSearch v-if="canOpen('todos') && canOpen('pages')" />
         <span class="authenticated-topbar-user">Masuk sebagai <strong>{{ authSession.user?.username || "User" }}</strong></span>
+        <RouterLink class="topbar-action public-switch" to="/" aria-label="Beranda publik">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7">
+            <circle cx="12" cy="12" r="9" />
+            <ellipse cx="12" cy="12" rx="4" ry="9" />
+            <path d="M3 12h18" />
+          </svg>
+        </RouterLink>
+        <button class="topbar-action authenticated-logout" type="button" aria-label="Logout" @click="logout">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 3h6v18h-6M15 12H3m5-5-5 5 5 5" />
+          </svg>
+        </button>
         <NotificationBell />
       </header>
       <p v-if="logoutError" class="profile-password-error" role="alert">{{ logoutError }}</p>

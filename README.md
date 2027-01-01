@@ -304,6 +304,21 @@ Proxy API memakai `localhost:8080` saat dijalankan lokal dan `backend:8080` saat
 
 GNU Make tersedia umum di Linux/macOS. Di Windows gunakan WSL atau Git Bash dengan GNU Make dan Docker Desktop.
 
+## Commit lokal KevInside
+
+Jalankan dari root repo KevInside pada branch kerja. Tinjau daftar berkas dan isinya sebelum commit.
+
+```bash
+make commit-check
+git diff
+make commit MESSAGE="Tambahkan simulasi fitur ruang kerja di halaman publik"
+git show --stat -1
+```
+
+`make commit` juga bisa dijalankan tanpa `MESSAGE`. Pesan bawaannya adalah “Perbarui source KevInside”. Perintah ini hanya membuat commit lokal. Push dan rilis tetap dijalankan terpisah.
+
+Periksa baris **Sertakan** dan **Lewati**. Perubahan lama di branch yang sama ikut masuk jika memenuhi filter. Target berhenti jika ada perubahan yang sudah di-stage. File baru dibatasi ke jenis source yang dikenal di frontend, backend, database, scripts, kubernetes, dan workflow GitHub. File lokal seperti `.env`, key, dan `docker-compose.ghcr.yml` dilewati. Filter nama file tidak mendeteksi rahasia di dalam kode. Periksa juga isi file baru karena belum muncul di `git diff`.
+
 ## Push perubahan ke Git
 
 Periksa perubahan terlebih dahulu:

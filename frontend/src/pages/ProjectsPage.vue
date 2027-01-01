@@ -37,6 +37,8 @@ import { kevinsideRepositories, projects } from "../data/projectsContent.js";
           <div class="project-tech-list" aria-label="Teknologi project">
             <span v-for="technology in project.technologies" :key="technology">{{ technology }}</span>
           </div>
+          <RouterLink v-if="project.visual === 'project-kevinside'" class="section-link" to="/try-features?demo=itinerary" style="margin-right: 1rem">Coba Itinerary →</RouterLink>
+          <RouterLink v-if="project.play" class="section-link" :to="project.play" style="margin-right: 1rem">Main Capsah →</RouterLink>
           <a class="section-link" :href="project.githubUrl" target="_blank" rel="noopener noreferrer">Lihat project ↗</a>
         </div>
       </article>

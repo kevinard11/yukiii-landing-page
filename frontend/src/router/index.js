@@ -83,6 +83,7 @@ const routes = [
       { path: "healthcheck", name: "dashboard-healthcheck", component: HealthcheckPage, meta: { title: "Healthcheck — KevInside" } },
       { path: "calendar", name: "dashboard-calendar", component: CalendarPage, meta: { title: "Kalender — KevInside", feature: "calendar" } },
       { path: "watermark-tte", name: "dashboard-watermark", component: () => import("../pages/watermark/WatermarkPage.vue"), meta: { title: "Watermark TTE — KevInside" } },
+      { path: "itinerary", name: "dashboard-trips", component: () => import("../pages/itinerary/ItineraryPage.vue"), meta: { title: "Itinerary — KevInside" } },
       { path: "resolusi", name: "dashboard-resolutions", component: () => import("../pages/ResolutionsPage.vue"), meta: { title: "Resolusi — KevInside" } },
       { path: "ujian-soal", name: "dashboard-exams", component: () => import("../pages/exams/ExamPage.vue"), meta: { title: "Ujian Soal — KevInside" } },
       { path: "todo", name: "dashboard-todo", component: TodoPage, meta: { title: "To-Do — KevInside" } },
@@ -113,19 +114,18 @@ const router = createRouter({
 
 // Route guard mencegah user tanpa sesi membuka dashboard secara langsung.
 router.beforeEach(async (to) => {
-  // Jika app dibuka langsung di dashboard/login, backend memvalidasi cookie sebelum route diputuskan.
-  if ((to.meta.requiresAuth || to.name === "login" || to.name === "home" || to.name === "playground-minesweeper") && !authSessionReady.value) {
-    await restoreAuthSession();
-  }
+  // Menu depan juga perlu mengenali sesi setelah tautan publik dimuat ulang.
+  if (!authSessionReady.value) await restoreAuthSession();
 
   if (to.meta.requiresAuth && !isAuthenticated.value) {
     return { name: "login", query: { redirect: to.fullPath } };
   }
 
   // Katalog tetap dapat dibuka dari tombol kembali. Detail meneruskan akun yang aktif ke dashboard.
-  if (to.name === "playground-minesweeper" && isAuthenticated.value) {
+  if (["playground-minesweeper", "playground-capsah"].includes(to.name) && isAuthenticated.value) {
     await loadPermissions();
-    return { name: canOpen("minesweeper") ? "dashboard-minesweeper" : workspaceHome(canOpen) };
+    const game = to.name === "playground-capsah" ? "capsah" : "minesweeper";
+    return { name: canOpen(game) ? "dashboard-" + game : workspaceHome(canOpen) };
   }
 
   // Ambil izin terbaru saat berpindah halaman. API sendiri tetap memeriksa setiap request.
@@ -134,11 +134,6 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth && !mayOpenRoute(to.name, canOpen)) {
     const home = workspaceHome(canOpen);
     if (home !== to.name) return { name: home };
-  }
-
-  // Pengguna yang masih memiliki sesi diarahkan ke workspace saat membuka alamat root aplikasi.
-  if (to.name === "home" && isAuthenticated.value) {
-    return { name: "dashboard" };
   }
 
   if (to.name === "login" && isAuthenticated.value) {

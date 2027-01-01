@@ -10,6 +10,7 @@ const menu = [
   ] },
   { label: "Fitur", items: [
     { name: "dashboard-watermark", feature: "watermark", label: "Watermark TTE", route: "/dashboard/watermark-tte", icon: "✒" },
+    { name: "dashboard-trips", feature: "trips", label: "Itinerary", route: "/dashboard/itinerary", icon: "✈" },
     { name: "dashboard-resolutions", feature: "resolutions", label: "Resolusi", route: "/dashboard/resolusi", icon: "✧" },
     { name: "dashboard-exams", feature: "exams", label: "Ujian Soal", route: "/dashboard/ujian-soal", icon: "✎" },
     { name: "dashboard-calendar", feature: "calendar", label: "Kalender", route: "/dashboard/calendar", icon: "▦" },
@@ -26,7 +27,11 @@ const menu = [
   ] },
 ];
 
-const byRoute = new Map(menu.flatMap(({ items }) => items.map(({ name, feature }) => [name, feature])));
+const entries = menu.flatMap(({ items }) => items);
+const byRoute = new Map(entries.map(({ name, feature }) => [name, feature]));
+
+// RBAC memakai nama yang sama dengan sidebar tanpa mengganti kode izin yang tersimpan.
+export const menuLabels = Object.fromEntries(entries.map(({ feature, label }) => [feature, label]));
 
 // Dashboard dapat dibuka oleh role yang hanya mendapat izin widget kalender.
 function mayOpenFeature(feature, canOpen) {
