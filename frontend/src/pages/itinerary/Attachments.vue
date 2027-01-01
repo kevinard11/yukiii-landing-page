@@ -2,6 +2,17 @@
 import { ref, defineAsyncComponent } from "vue";
 import { coordinates, thumbnail } from "./location.js";
 const TripMap = defineAsyncComponent(() => import("./TripMap.vue"));
+import PlaceSearch from "./PlaceSearch.vue";
+defineProps({ items: { type: Array, required: true } });
+const place = defineModel("place");
+let lastName = "";
+function choosePlace(row) {
+  pin(row.point);
+  if (!place.value || place.value === lastName) {
+    lastName = Array.from(row.name).slice(0, 120).join("");
+    place.value = lastName;
+  }
+}
 const link = defineModel("link"),
   photo = defineModel("photo"),
   point = defineModel("point");
@@ -67,6 +78,7 @@ defineExpose({ valid });
         </button>
         <button type="button" v-if="text" @click="pin(null)">Hapus titik</button>
       </div>
+      <PlaceSearch v-if="visible" :items="items" @pick="choosePlace" />
       <TripMap v-if="visible" picker :point="point" @pin="pin" />
       <label
         >Tautan<input

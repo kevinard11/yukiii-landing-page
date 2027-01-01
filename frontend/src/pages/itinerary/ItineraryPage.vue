@@ -684,6 +684,8 @@ function applyStatus(index, state, reason = "") {
             v-if="editingActivity"
             v-model:link="draft.link"
             v-model:point="draft.point"
+            :items="plan.items"
+            v-model:place="draft.place"
             v-model:photo="draft.photo"
           />
           <label v-if="draft.category === 'transport' || draft.transport"

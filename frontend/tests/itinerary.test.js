@@ -185,3 +185,13 @@ it("membaca titik lokasi dan menolak URL tanpa koordinat tujuan", () => {
   for (const value of ["-91,10", "1,181", "https://maps.app.goo.gl/abc", "1,", ""])
     expect(coordinates(value)).toBeNull();
 });
+
+import { knownPlaces } from "../src/pages/itinerary/location.js";
+it("mencari titik itinerary dengan nama dan judul tanpa duplikat", () => {
+  const point = { lat: -6.17, lng: 106.82 };
+  const item = { point, title: "Makan siang", place: "Gambir" };
+  expect(knownPlaces([item, item, { title: "Gambir" }], "GAMBIR siang")).toEqual([
+    { name: "Gambir", address: "Makan siang", point },
+  ]);
+  expect(knownPlaces([item], "Solo")).toEqual([]);
+});

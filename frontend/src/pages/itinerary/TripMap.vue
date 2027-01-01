@@ -65,8 +65,16 @@ onMounted(() => {
     });
   render();
   observer = new ResizeObserver(() => {
+    const previous = map.getSize();
     map.invalidateSize();
-    if (!props.picker) render();
+    if (!props.picker && !previous.equals(map.getSize()) && props.stops.length) {
+      // Saat ukuran panel berubah cukup atur bingkai, tanpa membuat ulang marker.
+      map.fitBounds(L.latLngBounds(props.stops.map((row) => row.point)), {
+        padding: [32, 32],
+        maxZoom: 16,
+        animate: false,
+      });
+    }
   });
   observer.observe(canvas.value);
 });
@@ -106,10 +114,17 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   isolation: isolate;
   overflow-wrap: normal;
+  cursor: crosshair;
+}
+.map:hover {
+  cursor: grab;
+}
+.map:active,
+.map.leaflet-drag-target {
+  cursor: grabbing;
 }
 .picker {
   height: 230px;
-  cursor: crosshair;
 }
 .map :deep(.route-pin) {
   background: #076961;

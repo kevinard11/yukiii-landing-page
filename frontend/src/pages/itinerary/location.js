@@ -42,3 +42,21 @@ export async function thumbnail(file) {
     image.close();
   }
 }
+
+// Pencarian lokal hanya membaca kegiatan bertitik pada itinerary yang sedang dibuka.
+export function knownPlaces(items, query) {
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const found = new Map();
+  for (const { point, title, place } of items) {
+    if (!point) continue;
+    const label = [place, title].filter(Boolean).join(" ").toLowerCase();
+    if (!terms.every((term) => label.includes(term))) continue;
+    found.set(point.lat + "," + point.lng, {
+      name: place || title,
+      address: place ? title : "",
+      point,
+    });
+    if (found.size === 5) break;
+  }
+  return [...found.values()];
+}
