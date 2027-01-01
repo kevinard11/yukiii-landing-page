@@ -3,7 +3,8 @@
   margin: auto;
   padding: clamp(12px, 3vw, 40px);
   color: #172f43;
-  font: inherit;
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   font-size: 15px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -19,7 +20,10 @@ p {
   color: inherit;
 }
 h1 {
-  font-size: clamp(28px, 4vw, 42px);
+  font-size: clamp(28px, 3.6vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
   margin: 5px 0;
 }
 h2 {
@@ -27,7 +31,7 @@ h2 {
   margin: 22px 0 12px;
 }
 h3 {
-  font-size: 18px;
+  font-size: 19px;
   margin: 5px 0;
 }
 p {
@@ -44,7 +48,7 @@ small {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: clamp(22px, 4vw, 42px);
+  padding: clamp(20px, 3vw, 32px);
   border-radius: 24px;
   background: linear-gradient(115deg, #103446, #11766d);
   color: white;
@@ -52,7 +56,7 @@ small {
 .cover div {
   max-width: 68%;
 }
-.cover svg {
+.cover .landscape {
   position: absolute;
   bottom: 0;
   right: 0;
@@ -183,7 +187,8 @@ dialog {
   margin: auto;
   background: white;
   color: #142d41;
-  width: min(470px, 94vw);
+  width: min(560px, 94vw);
+  box-sizing: border-box;
   max-height: 91dvh;
   border: none;
   padding: 22px;
@@ -232,12 +237,12 @@ input[type="checkbox"] {
   .cover div {
     max-width: 100%;
   }
-  .cover svg {
+  .cover .landscape {
     opacity: 0.38;
     width: 58%;
   }
   .metrics {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
   .metrics section:first-child {
@@ -315,4 +320,259 @@ input[type="checkbox"] {
   color: var(--ink);
   font-size: 20px;
   overflow-wrap: anywhere;
+}
+.cover .excel {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  padding: 10px;
+  color: #08714a;
+  background: #f1fff7;
+  border-radius: 16px;
+  box-shadow: 0 5px 18px #082c4240;
+  transition:
+    transform 0.18s,
+    background 0.18s;
+}
+.excel svg {
+  width: 100%;
+  height: 100%;
+}
+.excel:hover:not(:disabled),
+.excel:focus-visible {
+  transform: translateY(-2px);
+  background: #bcffda;
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.cover p {
+  letter-spacing: 0;
+  font-size: 16px;
+  color: #e0f9f7;
+}
+.back {
+  padding: 6px 0;
+  color: #37576a;
+  background: transparent;
+  border: none;
+  font-size: 14px;
+}
+.cards button {
+  position: relative;
+  padding: 23px 50px 24px 22px;
+  box-shadow: 0 5px 20px #11354a06;
+  background: linear-gradient(115deg, white 65%, #edf9f8);
+  color: #527184;
+}
+.cards button small {
+  letter-spacing: 0;
+  font-size: 13px;
+}
+.arrow {
+  position: absolute;
+  right: 14px;
+  top: 18px;
+  font-size: 20px;
+  width: 32px;
+  text-align: center;
+  border-radius: 50%;
+  background: #ddf5ef;
+  color: #156960;
+}
+.tabs {
+  background: #e8eef4;
+  border-radius: 16px;
+  padding: 5px;
+  gap: 4px;
+}
+.tabs button:not(.primary) {
+  border: none;
+  background: transparent;
+  color: #41566c;
+}
+.tabs button:not(.primary):hover {
+  background: #ffffffa6;
+  color: #164949;
+}
+.tabs button[aria-pressed="true"]:not(.primary) {
+  background: white;
+  box-shadow: 0 2px 6px #172f4317;
+  color: #06675f;
+}
+.metrics section {
+  font-size: 13px;
+  font-weight: 550;
+  box-shadow: 0 4px 15px #15304205;
+}
+.metrics h3 {
+  font-weight: 800;
+  font-size: clamp(20px, 2.2vw, 28px);
+  letter-spacing: -0.035em;
+}
+.metrics section:nth-child(2) {
+  background: #eff6ff;
+  border-color: #d9e8fb;
+}
+.metrics section:last-child:not(.warn) {
+  background: #e9faf4;
+  border-color: #d4efe7;
+}
+.metrics section:last-child:not(.warn) h3 {
+  color: var(--teal);
+}
+.metrics .warn {
+  background: #fff3ef;
+}
+.metrics progress {
+  margin: 6px 0 0;
+}
+.day {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.day small,
+article .grow small {
+  letter-spacing: 0.02em;
+  border-radius: 8px;
+  padding: 4px 9px;
+  background: #e1f4ef;
+  display: inline-block;
+}
+.day::after {
+  content: "";
+  height: 1px;
+  background: #d8e3ea;
+  flex: 1;
+}
+article time {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+  min-width: 84px;
+  line-height: 1.15;
+}
+article time small {
+  font-weight: 550;
+  color: #516680;
+  letter-spacing: 0;
+}
+article .grow small {
+  background: color-mix(in srgb, var(--cat) 10%, white);
+  color: color-mix(in srgb, var(--cat) 74%, black);
+}
+article b {
+  font-size: 14px;
+  color: #41566c;
+}
+article button,
+.bill button {
+  font-size: 14px;
+}
+.charges {
+  background: #eff8f6;
+  border: 1px solid #d3ebe6;
+  padding: 12px;
+  border-radius: 14px;
+  color: #104942;
+}
+.charges button {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.charge {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 8px;
+}
+.charge label {
+  font-size: 13px;
+}
+.charge .line,
+.charge button {
+  height: 40px;
+  gap: 4px;
+}
+.charge button {
+  font-size: 20px;
+  line-height: 1;
+}
+.subtotal {
+  justify-content: space-between;
+  border-top: 1px solid #c3dfda;
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.actions {
+  position: sticky;
+  bottom: -22px;
+  background: white;
+  padding: 12px 0;
+  border-top: 1px solid #dce6eb;
+  z-index: 1;
+}
+@media (max-width: 620px) {
+  .cover .excel {
+    width: 44px;
+    height: 44px;
+    top: 12px;
+    right: 12px;
+    padding: 7px;
+    border-radius: 12px;
+  }
+  .cover:has(.excel) h1 {
+    padding-right: 38px;
+  }
+  .cover p {
+    font-size: 14px;
+  }
+  .tabs button:not(.primary) {
+    flex: 1;
+    font-size: 13px;
+    padding: 10px 4px;
+  }
+  .metrics h3 {
+    font-size: 17px;
+  }
+  article {
+    gap: 10px;
+  }
+  article time {
+    min-width: 64px;
+    font-size: 17px;
+  }
+  article .grow {
+    flex-basis: 120px;
+  }
+  article h3 {
+    font-size: 17px;
+  }
+  article .line {
+    gap: 6px;
+  }
+  article button {
+    padding: 8px;
+  }
+  .charge {
+    grid-template-columns: 1fr 1fr;
+  }
+  .charge button {
+    justify-self: end;
+  }
+  dialog {
+    padding: 16px;
+  }
+  .actions {
+    bottom: -16px;
+    gap: 6px;
+  }
+  .actions button {
+    padding: 10px;
+  }
 }

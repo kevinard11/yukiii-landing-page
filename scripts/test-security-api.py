@@ -170,6 +170,8 @@ trip = dict(title="Akhir pekan", destination="Solo", start="2027-04-02", end="20
 alice.call("POST", trips, 403, dict(plan=trip), csrf=False)
 alice.call("POST", trips, 400, dict(plan=dict(trip, items=[dict(activity, cost=-1)])))
 journey = alice.call("POST", trips, 201, dict(plan=trip))
+created_at = journey["createdAt"]
+assert created_at
 detail = trips + "/" + str(journey["id"])
 schedule = trips + "/agenda?from=2027-04-02&until=2027-04-04"
 assert not bob.call("GET", schedule, 200)
@@ -186,7 +188,9 @@ admin.call("GET", detail, 404)
 bob.call("PUT", detail, 409, journey)
 bob.call("DELETE", detail + "?revision=1", 409)
 journey["plan"]["items"][0]["paid"] = True
-alice.call("PUT", detail, 200, journey)
+journey["createdAt"] = None
+assert alice.call("PUT", detail, 200, journey)["createdAt"] == created_at
+assert alice.call("GET", detail, 200)["createdAt"] == created_at
 assert not alice.call("GET", schedule, 200)
 alice.call("PUT", detail, 409, journey)
 assert alice.call("GET", detail, 200)["plan"]["items"][0]["paid"]

@@ -44,3 +44,10 @@ it("membentuk agenda seharian dan lintas malam", () => {
   expect(new Date(timed.ends_at).getHours()).toBe(1);
   expect(timed.itinerary.query).toEqual({ id: 5, item: 1 });
 });
+
+import { fileName } from "../src/pages/itinerary/agenda.js";
+it("menamai Excel menurut waktu pembuatan, membersihkan karakter dan menandai data lama", () => {
+  const date = new Date(2027, 0, 2, 12);
+  expect(fileName("Seminar / Kampus: A", date)).toBe("Itinerary-2027-01-02-Seminar Kampus A.xlsx");
+  expect(fileName("Festival", null, date)).toBe("Itinerary-diunduh-2027-01-02-Festival.xlsx");
+});

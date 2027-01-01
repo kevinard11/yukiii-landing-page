@@ -7720,6 +7720,9 @@ const docTemplate = `{
         "trips.Trip": {
             "type": "object",
             "properties": {
+                "createdAt": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "integer"
                 },

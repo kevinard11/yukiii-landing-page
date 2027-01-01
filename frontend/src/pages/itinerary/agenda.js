@@ -69,3 +69,25 @@ export function summary(items, expenses) {
   }
   return { days, rows, total, paid, done, costs, next: rows.find((i) => !i.done) };
 }
+
+// Gunakan tanggal lokal pembuat file. Baris lama tidak memiliki waktu pembuatan.
+export function fileName(title, createdAt, today = new Date()) {
+  const date = createdAt ? new Date(createdAt) : today;
+  const stamp = [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+  const safe = Array.from(
+    title
+      .normalize("NFC")
+      .replace(/[<>:"/\\|?*]/g, " ")
+      .replace(/\p{Cc}/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  )
+    .slice(0, 55)
+    .join("")
+    .replace(/[. ]+$/, "");
+  return "Itinerary-" + (createdAt ? "" : "diunduh-") + stamp + "-" + (safe || "Tanpa nama") + ".xlsx";
+}

@@ -1,5 +1,5 @@
 import writeXlsxFile from "write-excel-file/browser";
-import { categories } from "./agenda.js";
+import { categories, fileName } from "./agenda.js";
 
 function sheet(name, headers, widths, rows) {
   return {
@@ -17,7 +17,7 @@ function sheet(name, headers, widths, rows) {
     ],
   };
 }
-export function download(plan, stats) {
+export function download(plan, stats, createdAt) {
   return writeXlsxFile([
     sheet(
       "Ringkasan",
@@ -75,5 +75,5 @@ export function download(plan, stats) {
         e.paid ? "Lunas" : "Belum dibayar",
       ]),
     ),
-  ]).toFile("Itinerary-" + plan.start + ".xlsx");
+  ]).toFile(fileName(plan.title, createdAt));
 }

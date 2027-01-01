@@ -66,7 +66,7 @@ onMounted(() => run(() => (/^\d+$/.test(route.query.id) ? open(route.query.id) :
 function exportFile() {
   run(async () => {
     const { download } = await import("./excel.js");
-    await download(plan.value, stats.value);
+    await download(plan.value, stats.value, trip.value.createdAt);
   });
 }
 function bill(index = -1) {
@@ -86,6 +86,20 @@ async function back() {
   tab.value = "Agenda";
   return load();
 }
+// Salin hanya biaya kegiatan ini. Batal tidak boleh mengubah nilai atau status di tab Biaya.
+const charges = ref([]);
+const activityNumber = computed(() =>
+  editing.value === -1 ? plan.value.items.length + 1 : editing.value + 1,
+);
+const totalCharges = computed(() => charges.value.reduce((total, e) => total + Number(e.cost || 0), 0));
+function addCharge() {
+  charges.value.push({ title: "", cost: "", paid: false, activity: activityNumber.value });
+  nextTick(() => {
+    const row = dialog.value.querySelectorAll(".charge")[charges.value.length - 1];
+    row?.querySelector("input")?.focus();
+    row?.scrollIntoView({ block: "center" });
+  });
+}
 function edit(index = null) {
   billing.value = false;
   template.value = "general";
@@ -93,6 +107,10 @@ function edit(index = null) {
   error.value = "";
   editing.value = index;
   const p = plan.value;
+  charges.value =
+    index === null
+      ? []
+      : p.expenses.filter((e) => e.activity === activityNumber.value).map((e) => ({ ...e }));
   draft.value =
     index === null
       ? {
@@ -125,11 +143,11 @@ function save(p) {
     dialog.value.close();
   });
 }
-function change(index, item) {
+function change(index, item, expenses = plan.value.expenses) {
   const items = plan.value.items.slice();
   if (item) items[index] = item;
   else return save(removeActivity(plan.value, index));
-  return save({ ...plan.value, items });
+  return save({ ...plan.value, items, expenses });
 }
 function submit() {
   const d = draft.value;
@@ -153,10 +171,25 @@ function submit() {
       ...(!plan.value ? fromTemplate(template.value, d.start, includeCosts.value) : {}),
     });
   }
-  return change(editing.value === -1 ? plan.value.items.length : editing.value, {
-    ...d,
-    minutes: d.clock ? d.minutes || 0 : 0,
-  });
+  const expenses = plan.value.expenses.filter((e) => e.activity !== activityNumber.value);
+  if (expenses.length + charges.value.length > 600) {
+    error.value = "Maksimal 600 biaya per itinerary.";
+    return;
+  }
+  const first = plan.value.expenses.findIndex((e) => e.activity === activityNumber.value);
+  expenses.splice(
+    first < 0 ? expenses.length : first,
+    0,
+    ...charges.value.map((e) => ({ ...e, title: e.title || d.title, paid: !!e.cost && e.paid })),
+  );
+  return change(
+    activityNumber.value - 1,
+    {
+      ...d,
+      minutes: d.clock ? d.minutes || 0 : 0,
+    },
+    expenses,
+  );
 }
 function remove() {
   if (
@@ -193,9 +226,32 @@ function toggle(i, key) {
 <template>
   <main class="trips" :aria-busy="busy">
     <button v-if="plan" class="back" :disabled="busy" @click="run(back)">← Semua itinerary</button>
-    <button v-if="plan" class="back" :disabled="busy" @click="exportFile">↓ Unduh Excel</button>
+
     <header class="cover">
-      <svg viewBox="0 0 360 180" aria-hidden="true">
+      <button
+        v-if="plan"
+        class="excel"
+        title="Unduh Excel"
+        aria-label="Unduh Excel"
+        :disabled="busy"
+        @click="exportFile"
+      >
+        <svg
+          viewBox="0 0 36 36"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+        >
+          <path d="M10 7V4h14l6 6v9M24 4v7h6M10 27v4h7" />
+          <rect x="2" y="9" width="18" height="17" rx="3" fill="currentColor" stroke="none" />
+          <path d="m8 14 6 7m0-7-6 7" stroke="white" />
+          <path d="M27 21v11m-5-5 5 5 5-5" />
+        </svg>
+      </button>
+      <svg class="landscape" viewBox="0 0 360 180" aria-hidden="true">
         <circle cx="243" cy="79" r="48" fill="#ffce83" />
         <path d="M0 180L125 58L196 130L290 41L360 110V180Z" fill="#489998" />
         <path d="M0 180L175 92L246 154L360 77V180Z" fill="#145765" />
@@ -247,7 +303,8 @@ function toggle(i, key) {
             >{{ dateLabel(t.plan.start)
             }}<template v-if="t.plan.start !== t.plan.end"> – {{ dateLabel(t.plan.end) }}</template></small
           >
-          <h3>{{ t.plan.title }} ↗</h3>
+          <h3>{{ t.plan.title }}</h3>
+          <span class="arrow" aria-hidden="true">↗</span>
           {{ t.plan.destination }}
         </button>
       </div>
@@ -311,7 +368,9 @@ function toggle(i, key) {
           <p>Masukkan nama dan tanggal. Jam, lokasi, dan durasi bisa diisi nanti.</p>
         </section>
         <div v-for="[day, rows] in stats.days" :key="day">
-          <h2>{{ dateLabel(day) }}</h2>
+          <h2 class="day">
+            {{ dateLabel(day) }} <small>{{ rows.length }} kegiatan</small>
+          </h2>
           <article
             :id="'agenda-' + (a.index + 1)"
             :class="{ focused: Number(route.query.item) === a.index + 1 }"
@@ -523,10 +582,45 @@ function toggle(i, key) {
               type="number"
               placeholder="30 menit di Kalender jika kosong"
           /></label>
+          <div class="charges">
+            <div class="line">
+              <strong class="grow">Biaya kegiatan</strong
+              ><button type="button" @click="addCharge">＋ Biaya</button>
+            </div>
+            <div v-for="(e, i) in charges" :key="i" class="charge">
+              <label
+                >Nama biaya<input
+                  v-model.trim="e.title"
+                  maxlength="120"
+                  :placeholder="draft.title || 'Nama kegiatan'"
+              /></label>
+              <label
+                >Nominal (Rp)<input
+                  v-model.number="e.cost"
+                  type="number"
+                  min="0"
+                  max="1000000000000"
+                  required
+                  placeholder="0"
+              /></label>
+              <label class="line"><input type="checkbox" v-model="e.paid" :disabled="!e.cost" /> Lunas</label>
+              <button
+                type="button"
+                class="warn"
+                :aria-label="'Hapus biaya ' + (i + 1)"
+                @click="charges.splice(i, 1)"
+              >
+                ×
+              </button>
+            </div>
+            <div v-if="charges.length" class="line subtotal">
+              Total <b>{{ money(totalCharges) }}</b>
+            </div>
+          </div>
           <label>Catatan<textarea v-model.trim="draft.note" maxlength="500" rows="2" /></label>
         </template>
         <p v-if="error" role="alert">{{ error }}</p>
-        <div class="line">
+        <div class="line actions">
           <button
             v-if="editing === null ? plan && can('trips', 'delete') : editing >= 0"
             class="warn"
