@@ -16,7 +16,17 @@ type Trip struct {
 	Revision int64 `json:"revision"`
 	Plan     Plan  `json:"plan"`
 }
+type Expense struct {
+	Title    string `json:"title"`
+	Cost     int64  `json:"cost"`
+	Paid     bool   `json:"paid"`
+	Activity int    `json:"activity"` // Nomor kegiatan mulai dari 1. Nol untuk biaya umum.
+}
+
 type Plan struct {
+	Expenses     []Expense `json:"expenses"`
+	HideCalendar bool      `json:"hideCalendar"`
+
 	Title       string `json:"title"`
 	Destination string `json:"destination"`
 	Start       string `json:"start"`
@@ -25,6 +35,7 @@ type Plan struct {
 	Items       []Item `json:"items"`
 }
 type Item struct {
+	Minutes   int    `json:"minutes"`
 	Title     string `json:"title"`
 	Date      string `json:"date"`
 	Clock     string `json:"clock"`
@@ -47,12 +58,21 @@ func money(n int64) bool { return n >= 0 && n <= 1_000_000_000_000 }
 func (p Plan) Valid() bool {
 	if !short(p.Title) || strings.TrimSpace(p.Title) == "" || !short(p.Destination) ||
 		!validDate(p.Start) || !validDate(p.End) || p.Start > p.End ||
-		!money(p.Budget) || p.Items == nil || len(p.Items) > 300 {
+		!money(p.Budget) || p.Items == nil || len(p.Items) > 300 || len(p.Expenses) > 600 {
 		return false
 	}
+	for _, e := range p.Expenses {
+		if !short(e.Title) || strings.TrimSpace(e.Title) == "" || !money(e.Cost) || e.Activity < 0 || e.Activity > len(p.Items) {
+			return false
+		}
+	}
 	for _, i := range p.Items {
+		if i.Minutes < 0 || i.Minutes > 1440 || (i.Minutes > 0 && i.Clock == "") {
+			return false
+		}
+
 		switch i.Category {
-		case "transport", "stay", "food", "visit", "other":
+		case "transport", "stay", "food", "visit", "event", "work", "other":
 		default:
 			return false
 		}
@@ -72,7 +92,7 @@ func (p Plan) Valid() bool {
 
 // Daftar hanya memuat identitas perjalanan. Agenda diambil saat pengguna membukanya.
 func (s Store) List(ctx context.Context, uid, offset int64) ([]Trip, error) {
-	rows, err := s.DB.Query(ctx, "SELECT id,revision,plan-'items' FROM itineraries WHERE user_id=$1 AND NOT is_deleted ORDER BY id DESC LIMIT 30 OFFSET $2", uid, offset)
+	rows, err := s.DB.Query(ctx, "SELECT id,revision,plan-'items'-'expenses' FROM itineraries WHERE user_id=$1 AND NOT is_deleted ORDER BY id DESC LIMIT 30 OFFSET $2", uid, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -95,4 +115,31 @@ func (s Store) Update(ctx context.Context, uid int64, t *Trip) error {
 
 func (s Store) Delete(ctx context.Context, uid, id, rev int64) error {
 	return s.DB.QueryRow(ctx, "UPDATE itineraries SET is_deleted=true WHERE user_id=$1 AND id=$2 AND revision=$3 AND NOT is_deleted RETURNING id", uid, id, rev).Scan(&id)
+}
+
+// Agenda hanya mengambil data yang diperlukan kalender, tanpa biaya dan catatan.
+type Entry struct {
+	ID       int64  `json:"id"`
+	Position int64  `json:"position"`
+	Plan     string `json:"plan"`
+	Title    string `json:"title"`
+	Date     string `json:"date"`
+	Clock    string `json:"clock"`
+	Minutes  int    `json:"minutes"`
+	Done     bool   `json:"done"`
+}
+
+func (s Store) Agenda(ctx context.Context, uid int64, from, until string) ([]Entry, error) {
+	rows, err := s.DB.Query(ctx, `
+ SELECT t.id,n,plan->>'title',a->>'title',a->>'date',a->>'clock',
+ COALESCE((a->>'minutes')::int,0),(a->>'done')::bool
+ FROM itineraries t CROSS JOIN LATERAL jsonb_array_elements(plan->'items') WITH ORDINALITY AS activity(a,n)
+ WHERE user_id=$1 AND NOT is_deleted AND NOT COALESCE((plan->>'hideCalendar')::bool,false)
+ AND plan->>'start'<$3 AND plan->>'end'>=$2
+ AND a->>'date'>=$2 AND a->>'date'<$3
+ ORDER BY a->>'date',a->>'clock',t.id,n LIMIT 1001`, uid, from, until)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Entry])
 }

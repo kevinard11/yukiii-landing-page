@@ -16,3 +16,31 @@ it("memisahkan pembayaran dari penyelesaian kegiatan", () => {
   expect(s).toMatchObject({ paid: 300, total: 440, done: 1, costs: { stay: 320, food: 120 } });
   expect(summary([]).total).toBe(0);
 });
+
+import { fromTemplate } from "../src/pages/itinerary/templates.js";
+import { removeActivity } from "../src/pages/itinerary/agenda.js";
+import { tripEvent } from "../src/services/calendarService.js";
+
+it("menyiapkan lima kegiatan dan biaya opsional", () => {
+  for (const key of ["general", "travel", "campus"]) {
+    const p = fromTemplate(key, "2027-05-01", true);
+    expect(p.items).toHaveLength(5);
+    expect(p.expenses).toHaveLength(5);
+    expect(fromTemplate(key, "2027-05-01", false).expenses).toEqual([]);
+  }
+});
+it("menjaga pengeluaran saat kegiatan dihapus dan menggeser relasi lain", () => {
+  const p = fromTemplate("travel", "2027-01-01", true);
+  const before = summary(p.items, p.expenses);
+  expect(before.rows[0].cost).toBe(175000);
+  const next = removeActivity(p, 0);
+  expect(next.expenses.map((e) => e.activity)).toEqual([0, 0, 2, 3, 4]);
+  expect(summary(next.items, next.expenses).total).toBe(before.total);
+});
+it("membentuk agenda seharian dan lintas malam", () => {
+  const a = { date: "2027-01-01", title: "Tes", plan: "Kampus", position: 1, id: 5 };
+  expect(tripEvent(a).ends_at).toBe("2027-01-02");
+  const timed = tripEvent({ ...a, clock: "23:30", minutes: 90 });
+  expect(new Date(timed.ends_at).getHours()).toBe(1);
+  expect(timed.itinerary.query).toEqual({ id: 5, item: 1 });
+});

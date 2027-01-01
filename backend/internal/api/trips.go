@@ -13,15 +13,15 @@ import (
 
 type TripHandler struct{ Store trips.Store }
 
-// @Summary Daftar perjalanan pribadi
+// @Summary Daftar itinerary pribadi
 // @Tags Itinerary
 // @Security BearerAuth
-// @Param offset query int false "Lewati sejumlah perjalanan"
+// @Param offset query int false "Lewati sejumlah itinerary"
 // @Success 200 {array} trips.Trip
 // @Router /api/trips [get]
 func (h TripHandler) List(w http.ResponseWriter, r *http.Request) { h.run(w, r) }
 
-// @Summary Buka agenda perjalanan
+// @Summary Buka agenda itinerary
 // @Tags Itinerary
 // @Security BearerAuth
 // @Param trip_id path int true "ID"
@@ -29,25 +29,25 @@ func (h TripHandler) List(w http.ResponseWriter, r *http.Request) { h.run(w, r) 
 // @Router /api/trips/{trip_id} [get]
 func (h TripHandler) Read(w http.ResponseWriter, r *http.Request) { h.run(w, r) }
 
-// @Summary Buat perjalanan
+// @Summary Buat itinerary
 // @Tags Itinerary
 // @Security BearerAuth
-// @Param trip body trips.Trip true "Perjalanan dan agenda"
+// @Param trip body trips.Trip true "Itinerary dan agenda"
 // @Success 201 {object} trips.Trip
 // @Router /api/trips [post]
 func (h TripHandler) Create(w http.ResponseWriter, r *http.Request) { h.run(w, r) }
 
-// @Summary Simpan perjalanan dan agenda
+// @Summary Simpan itinerary dan agenda
 // @Tags Itinerary
 // @Security BearerAuth
 // @Param trip_id path int true "ID"
-// @Param trip body trips.Trip true "Perjalanan dengan revisi terbaru"
+// @Param trip body trips.Trip true "Itinerary dengan revisi terbaru"
 // @Success 200 {object} trips.Trip
 // @Failure 409 {object} ErrorResponse
 // @Router /api/trips/{trip_id} [put]
 func (h TripHandler) Update(w http.ResponseWriter, r *http.Request) { h.run(w, r) }
 
-// @Summary Hapus perjalanan
+// @Summary Hapus itinerary
 // @Tags Itinerary
 // @Security BearerAuth
 // @Param trip_id path int true "ID"
@@ -65,7 +65,7 @@ func (h TripHandler) run(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	invalid := func() {
-		writeJSON(w, 400, ErrorResponse{Error: "Periksa nama, tanggal kegiatan dan biaya perjalanan."})
+		writeJSON(w, 400, ErrorResponse{Error: "Periksa nama, tanggal kegiatan dan biaya itinerary."})
 	}
 	var id int64
 	var err error
@@ -123,15 +123,44 @@ func (h TripHandler) run(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		if r.Method == http.MethodGet {
-			writeJSON(w, 404, ErrorResponse{Error: "Perjalanan tidak ditemukan."})
+			writeJSON(w, 404, ErrorResponse{Error: "Itinerary tidak ditemukan."})
 		} else {
-			writeJSON(w, 409, ErrorResponse{Error: "Perjalanan telah berubah atau dihapus. Buka ulang dari daftar."})
+			writeJSON(w, 409, ErrorResponse{Error: "Itinerary telah berubah atau dihapus. Buka ulang dari daftar."})
 		}
 		return
 	}
 	if err != nil {
-		writeJSON(w, 500, ErrorResponse{Error: "Perjalanan belum dapat diproses."})
+		writeJSON(w, 500, ErrorResponse{Error: "Itinerary belum dapat diproses."})
 		return
 	}
 	writeJSON(w, status, result)
+}
+
+// @Summary Agenda itinerary pribadi berdasarkan tanggal lokal, termasuk hari sebelumnya untuk lintas tengah malam
+// @Tags Itinerary
+// @Security BearerAuth
+// @Param from query string true "Tanggal mulai YYYY-MM-DD"
+// @Param until query string true "Tanggal akhir eksklusif YYYY-MM-DD"
+// @Success 200 {array} trips.Entry
+// @Router /api/trips/agenda [get]
+func (h TripHandler) Agenda(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireUserPrincipal(w, r)
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	from, e1 := time.Parse(time.DateOnly, r.URL.Query().Get("from"))
+	until, e2 := time.Parse(time.DateOnly, r.URL.Query().Get("until"))
+	if e1 != nil || e2 != nil || !until.After(from) || until.Sub(from) > 42*24*time.Hour {
+		writeJSON(w, 400, ErrorResponse{Error: "Rentang kalender tidak valid."})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	rows, err := h.Store.Agenda(ctx, p.UserID, from.AddDate(0, 0, -1).Format(time.DateOnly), until.Format(time.DateOnly))
+	if err != nil {
+		writeJSON(w, 500, ErrorResponse{Error: "Agenda itinerary gagal dimuat."})
+		return
+	}
+	writeJSON(w, 200, rows)
 }

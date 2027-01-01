@@ -1495,6 +1495,37 @@ definitions:
       sealed:
         type: boolean
     type: object
+  trips.Entry:
+    properties:
+      clock:
+        type: string
+      date:
+        type: string
+      done:
+        type: boolean
+      id:
+        type: integer
+      minutes:
+        type: integer
+      plan:
+        type: string
+      position:
+        type: integer
+      title:
+        type: string
+    type: object
+  trips.Expense:
+    properties:
+      activity:
+        description: Nomor kegiatan mulai dari 1. Nol untuk biaya umum.
+        type: integer
+      cost:
+        type: integer
+      paid:
+        type: boolean
+      title:
+        type: string
+    type: object
   trips.Item:
     properties:
       category:
@@ -1507,6 +1538,8 @@ definitions:
         type: string
       done:
         type: boolean
+      minutes:
+        type: integer
       note:
         type: string
       paid:
@@ -1526,6 +1559,12 @@ definitions:
         type: string
       end:
         type: string
+      expenses:
+        items:
+          $ref: '#/definitions/trips.Expense'
+        type: array
+      hideCalendar:
+        type: boolean
       items:
         items:
           $ref: '#/definitions/trips.Item'
@@ -3077,7 +3116,7 @@ paths:
   /api/trips:
     get:
       parameters:
-      - description: Lewati sejumlah perjalanan
+      - description: Lewati sejumlah itinerary
         in: query
         name: offset
         type: integer
@@ -3090,12 +3129,12 @@ paths:
             type: array
       security:
       - BearerAuth: []
-      summary: Daftar perjalanan pribadi
+      summary: Daftar itinerary pribadi
       tags:
       - Itinerary
     post:
       parameters:
-      - description: Perjalanan dan agenda
+      - description: Itinerary dan agenda
         in: body
         name: trip
         required: true
@@ -3108,7 +3147,7 @@ paths:
             $ref: '#/definitions/trips.Trip'
       security:
       - BearerAuth: []
-      summary: Buat perjalanan
+      summary: Buat itinerary
       tags:
       - Itinerary
   /api/trips/{trip_id}:
@@ -3129,7 +3168,7 @@ paths:
           description: No Content
       security:
       - BearerAuth: []
-      summary: Hapus perjalanan
+      summary: Hapus itinerary
       tags:
       - Itinerary
     get:
@@ -3146,7 +3185,7 @@ paths:
             $ref: '#/definitions/trips.Trip'
       security:
       - BearerAuth: []
-      summary: Buka agenda perjalanan
+      summary: Buka agenda itinerary
       tags:
       - Itinerary
     put:
@@ -3156,7 +3195,7 @@ paths:
         name: trip_id
         required: true
         type: integer
-      - description: Perjalanan dengan revisi terbaru
+      - description: Itinerary dengan revisi terbaru
         in: body
         name: trip
         required: true
@@ -3173,7 +3212,33 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Simpan perjalanan dan agenda
+      summary: Simpan itinerary dan agenda
+      tags:
+      - Itinerary
+  /api/trips/agenda:
+    get:
+      parameters:
+      - description: Tanggal mulai YYYY-MM-DD
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: Tanggal akhir eksklusif YYYY-MM-DD
+        in: query
+        name: until
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/trips.Entry'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Agenda itinerary pribadi berdasarkan tanggal lokal, termasuk hari sebelumnya
+        untuk lintas tengah malam
       tags:
       - Itinerary
   /audit-logs:

@@ -2385,11 +2385,11 @@ const docTemplate = `{
                 "tags": [
                     "Itinerary"
                 ],
-                "summary": "Daftar perjalanan pribadi",
+                "summary": "Daftar itinerary pribadi",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Lewati sejumlah perjalanan",
+                        "description": "Lewati sejumlah itinerary",
                         "name": "offset",
                         "in": "query"
                     }
@@ -2415,10 +2415,10 @@ const docTemplate = `{
                 "tags": [
                     "Itinerary"
                 ],
-                "summary": "Buat perjalanan",
+                "summary": "Buat itinerary",
                 "parameters": [
                     {
-                        "description": "Perjalanan dan agenda",
+                        "description": "Itinerary dan agenda",
                         "name": "trip",
                         "in": "body",
                         "required": true,
@@ -2437,6 +2437,46 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/trips/agenda": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Itinerary"
+                ],
+                "summary": "Agenda itinerary pribadi berdasarkan tanggal lokal, termasuk hari sebelumnya untuk lintas tengah malam",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tanggal mulai YYYY-MM-DD",
+                        "name": "from",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tanggal akhir eksklusif YYYY-MM-DD",
+                        "name": "until",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/trips.Entry"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/trips/{trip_id}": {
             "get": {
                 "security": [
@@ -2447,7 +2487,7 @@ const docTemplate = `{
                 "tags": [
                     "Itinerary"
                 ],
-                "summary": "Buka agenda perjalanan",
+                "summary": "Buka agenda itinerary",
                 "parameters": [
                     {
                         "type": "integer",
@@ -2475,7 +2515,7 @@ const docTemplate = `{
                 "tags": [
                     "Itinerary"
                 ],
-                "summary": "Simpan perjalanan dan agenda",
+                "summary": "Simpan itinerary dan agenda",
                 "parameters": [
                     {
                         "type": "integer",
@@ -2485,7 +2525,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "Perjalanan dengan revisi terbaru",
+                        "description": "Itinerary dengan revisi terbaru",
                         "name": "trip",
                         "in": "body",
                         "required": true,
@@ -2518,7 +2558,7 @@ const docTemplate = `{
                 "tags": [
                     "Itinerary"
                 ],
-                "summary": "Hapus perjalanan",
+                "summary": "Hapus itinerary",
                 "parameters": [
                     {
                         "type": "integer",
@@ -7557,6 +7597,53 @@ const docTemplate = `{
                 }
             }
         },
+        "trips.Entry": {
+            "type": "object",
+            "properties": {
+                "clock": {
+                    "type": "string"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "done": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "minutes": {
+                    "type": "integer"
+                },
+                "plan": {
+                    "type": "string"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "trips.Expense": {
+            "type": "object",
+            "properties": {
+                "activity": {
+                    "description": "Nomor kegiatan mulai dari 1. Nol untuk biaya umum.",
+                    "type": "integer"
+                },
+                "cost": {
+                    "type": "integer"
+                },
+                "paid": {
+                    "type": "boolean"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "trips.Item": {
             "type": "object",
             "properties": {
@@ -7574,6 +7661,9 @@ const docTemplate = `{
                 },
                 "done": {
                     "type": "boolean"
+                },
+                "minutes": {
+                    "type": "integer"
                 },
                 "note": {
                     "type": "string"
@@ -7603,6 +7693,15 @@ const docTemplate = `{
                 },
                 "end": {
                     "type": "string"
+                },
+                "expenses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/trips.Expense"
+                    }
+                },
+                "hideCalendar": {
+                    "type": "boolean"
                 },
                 "items": {
                     "type": "array",

@@ -131,7 +131,7 @@ func featurePermission(method, path string) (string, string) {
 			return "calendar", "edit"
 		}
 		feature = "calendar"
-	case path == "/api/trips" || path == "/api/trips/{trip_id}":
+	case path == "/api/trips/agenda" || path == "/api/trips" || path == "/api/trips/{trip_id}":
 		feature = "trips"
 	case path == "/api/resolutions/{year}" || path == "/api/resolutions/links/{kind}":
 		feature = "resolutions"

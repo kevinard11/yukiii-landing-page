@@ -244,6 +244,7 @@ func main() {
 	register("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
 	travel := api.TripHandler{Store: trips.Store{DB: dbPool}}
 	register("GET /api/trips", travel.List)
+	register("GET /api/trips/agenda", travel.Agenda)
 	register("POST /api/trips", travel.Create)
 	register("GET /api/trips/{trip_id}", travel.Read)
 	register("PUT /api/trips/{trip_id}", travel.Update)

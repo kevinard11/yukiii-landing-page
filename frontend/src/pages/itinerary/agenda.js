@@ -3,6 +3,8 @@ export const categories = {
   stay: ["Penginapan", "#7161cc"],
   food: ["Kuliner", "#da7835"],
   visit: ["Wisata", "#3274cf"],
+  event: ["Acara", "#b24f87"],
+  work: ["Persiapan", "#4962ae"],
   other: ["Lainnya", "#a64e80"],
 };
 export const money = new Intl.NumberFormat("id-ID", {
@@ -17,7 +19,25 @@ export function dateLabel(date) {
     year: "numeric",
   });
 }
-export function summary(items) {
+// Konversi biaya versi awal saat dibuka. Data baru ditulis hanya saat pengguna menyimpan.
+export function expensesFor(items, expenses) {
+  const all = [...(expenses || [])];
+  items.forEach((i, index) => {
+    if (i.cost) all.push({ title: i.title, cost: i.cost, paid: !!i.paid, activity: index + 1 });
+  });
+  return all;
+}
+export function removeActivity(plan, index) {
+  return {
+    ...plan,
+    items: plan.items.filter((_, i) => i !== index),
+    expenses: plan.expenses.map((e) => ({
+      ...e,
+      activity: e.activity === index + 1 ? 0 : e.activity > index + 1 ? e.activity - 1 : e.activity,
+    })),
+  };
+}
+export function summary(items, expenses) {
   const days = new Map(),
     costs = {};
   let total = 0,
@@ -30,10 +50,22 @@ export function summary(items) {
   for (const item of rows) {
     if (!days.has(item.date)) days.set(item.date, []);
     days.get(item.date).push(item);
-    total += item.cost;
-    if (item.paid) paid += item.cost;
+
     if (item.done) done++;
-    costs[item.category] = (costs[item.category] || 0) + item.cost;
+    item.cost = 0;
+    item.paid = true;
+  }
+  const byIndex = new Map(rows.map((i) => [i.index + 1, i]));
+  for (const e of expensesFor(items, expenses)) {
+    const activity = byIndex.get(e.activity);
+    if (activity) {
+      activity.cost += e.cost;
+      activity.paid &&= e.paid;
+    }
+    const category = activity?.category || "other";
+    costs[category] = (costs[category] || 0) + e.cost;
+    total += e.cost;
+    if (e.paid) paid += e.cost;
   }
   return { days, rows, total, paid, done, costs, next: rows.find((i) => !i.done) };
 }
