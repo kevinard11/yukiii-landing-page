@@ -114,3 +114,10 @@ export function fileName(title, createdAt, today = new Date()) {
     .replace(/[. ]+$/, "");
   return "Itinerary-" + (createdAt ? "" : "diunduh-") + stamp + "-" + (safe || "Tanpa nama") + ".xlsx";
 }
+
+export function percentage(n, total) {
+  if (!total) return "—";
+  if (n > 0 && n * 100 < total) return "<1%";
+  if (n > total * 999) return ">99.900%";
+  return Math.floor((n * 100) / total).toLocaleString("id-ID") + "%";
+}

@@ -109,3 +109,17 @@ it("melewati agenda tertunda dan dilewati tanpa mengubah biaya atau memberi XP",
   expect(stateOf(withStatus(p.items[1], "done"))).toBe("done");
   expect(summary(p.items.slice(0, 2)).next).toBeUndefined();
 });
+
+import { composition } from "../src/pages/itinerary/breakdown.js";
+it("memisahkan durasi kegiatan selesai dari jumlah agenda dan biaya", () => {
+  const p = fromTemplate("travel", "2027-01-02", true);
+  p.items[0].done = true;
+  p.items[1].done = true;
+  p.items[1].minutes = 0;
+  p.items[2].pause = "hold";
+  const stats = summary(p.items, p.expenses);
+  expect(composition(stats, "count").total).toBe(5);
+  expect(composition(stats, "duration")).toEqual({ rows: [["transport", 60]], total: 60 });
+  expect(composition(stats, "cost").total).toBe(stats.total);
+  expect(composition(summary([]), "duration")).toEqual({ rows: [], total: 0 });
+});

@@ -113,10 +113,7 @@ article {
   flex-wrap: wrap;
   gap: 10px;
 }
-.tabs {
-  margin: 20px 0;
-  gap: 5px;
-}
+
 .primary {
   margin-left: auto;
 }
@@ -259,9 +256,7 @@ input[type="checkbox"] {
     font-size: 14px;
     padding: 9px;
   }
-  .tabs .primary {
-    width: 100%;
-  }
+
   article .line {
     width: 100%;
     justify-content: flex-end;
@@ -504,7 +499,6 @@ article button,
     font-size: 14px;
   }
   .tabs button:not(.primary) {
-    flex: 1;
     font-size: 13px;
     padding: 10px 4px;
   }
@@ -595,11 +589,30 @@ article button,
   padding: 7px;
 }
 .compact .tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 136px;
   margin: 10px 0;
 }
 .compact .tabs button {
-  flex: 1;
+  margin: 0;
+  min-height: 40px;
   padding: 8px 4px;
+}
+.tabs .primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+@media (max-width: 700px) {
+  .compact .tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .compact .tabs .primary {
+    grid-column: 1/-1;
+    min-height: 34px;
+    padding: 5px;
+  }
 }
 .overview {
   display: grid;

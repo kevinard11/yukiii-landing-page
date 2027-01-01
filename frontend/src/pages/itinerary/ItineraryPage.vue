@@ -3,10 +3,12 @@ import { computed, ref, onMounted, nextTick } from "vue";
 import { requestJson } from "../../services/apiClient.js";
 import { can } from "../../stores/permissions.js";
 import { useRoute, useRouter } from "vue-router";
+import ChartDialog from "./ChartDialog.vue";
 import ProgressChart from "./ProgressChart.vue";
 import MissionPanel from "./MissionPanel.vue";
 import { templates, fromTemplate } from "./templates.js";
 import {
+  percentage,
   statuses,
   stateOf,
   withStatus,
@@ -32,15 +34,10 @@ const busy = ref(false),
   dialog = ref(),
   draft = ref({}),
   editing = ref(null);
+const charts = ref();
 const plan = computed(() => trip.value?.plan);
 const stats = computed(() => summary(plan.value?.items || [], plan.value?.expenses));
 const editable = computed(() => can("trips", "edit"));
-function percentage(n, total) {
-  if (!total) return "—";
-  if (n > 0 && n * 100 < total) return "<1%";
-  if (n > total * 999) return ">99.900%";
-  return Math.floor((n * 100) / total).toLocaleString("id-ID") + "%";
-}
 const api = "/api/trips";
 async function run(action) {
   if (busy.value) return;
@@ -242,7 +239,7 @@ function applyStatus(index, state, reason = "") {
 </script>
 
 <template>
-  <main class="trips" :class="{ compact: tab === 'Ringkasan' && plan }" :aria-busy="busy">
+  <main class="trips" :class="{ compact: !!plan }" :aria-busy="busy">
     <button v-if="plan" class="back" :disabled="busy" @click="run(back)">← Semua itinerary</button>
 
     <header class="cover">
@@ -329,7 +326,7 @@ function applyStatus(index, state, reason = "") {
       <button v-if="more" :disabled="busy" @click="run(() => load(true))">Tampilkan lagi</button>
     </template>
     <template v-else>
-      <div class="line tabs">
+      <div class="tabs" role="group" aria-label="Tampilan itinerary">
         <button
           v-for="name in ['Agenda', 'Biaya', 'Ringkasan']"
           :key="name"
@@ -353,6 +350,26 @@ function applyStatus(index, state, reason = "") {
           @click="edit(-1)"
         >
           ＋ Kegiatan
+        </button>
+        <button
+          v-else-if="tab === 'Ringkasan'"
+          type="button"
+          class="primary"
+          aria-haspopup="dialog"
+          @click="charts.open()"
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8Z" />
+          </svg>
+          Grafik
         </button>
       </div>
       <p v-if="plan.items.length >= 300">Batas 300 kegiatan tercapai.</p>
@@ -442,6 +459,7 @@ function applyStatus(index, state, reason = "") {
         </div>
       </section>
       <template v-else>
+        <ChartDialog ref="charts" :stats="stats" :budget="plan.budget" />
         <div class="overview">
           <div>
             <small>BERIKUTNYA</small>
@@ -466,8 +484,7 @@ function applyStatus(index, state, reason = "") {
           <div :class="{ warn: plan.budget && stats.total > plan.budget }">
             <small>{{
               plan.budget && stats.total > plan.budget ? "MELEBIHI ANGGARAN" : "SISA ANGGARAN"
-            }}</small
-            ><strong>{{ plan.budget ? money(Math.abs(plan.budget - stats.total)) : "—" }}</strong>
+            }}</small><strong>{{ plan.budget ? money(Math.abs(plan.budget - stats.total)) : "—" }}</strong>
             <progress
               v-if="plan.budget"
               aria-label="Pemakaian anggaran"
