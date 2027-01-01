@@ -3,6 +3,7 @@ import { computed, ref, onMounted, nextTick } from "vue";
 import { requestJson } from "../../services/apiClient.js";
 import { can } from "../../stores/permissions.js";
 import { useRoute, useRouter } from "vue-router";
+import ProgressChart from "./ProgressChart.vue";
 import MissionPanel from "./MissionPanel.vue";
 import { templates, fromTemplate } from "./templates.js";
 import { expensesFor, removeActivity, categories, money, dateLabel, summary } from "./agenda.js";
@@ -415,51 +416,57 @@ function toggle(i, key) {
           <button v-if="editable" :disabled="busy" @click="bill(index)">Edit</button>
         </div>
       </section>
-      <section v-else>
-        <div class="charts">
-          <div
-            v-for="[name, n, total] in [
-              ['Kegiatan selesai', stats.done, stats.rows.length],
-              ['Biaya lunas', stats.paid, stats.total],
-              ['Anggaran terpakai', stats.total, plan.budget],
-            ]"
-            :key="name"
-          >
+      <template v-else>
+        <div class="insights">
+          <ProgressChart agenda :stats="stats" :expenses="plan.expenses" />
+          <ProgressChart :stats="stats" :expenses="plan.expenses" />
+        </div>
+        <section>
+          <div class="charts">
             <div
-              class="ring"
-              :style="{
-                '--arc': (total ? Math.min(n / total, 1) * 360 : 0) + 'deg',
-                '--ink': total && n > total ? '#c34346' : name === 'Biaya lunas' ? '#7155bc' : '#128276',
-              }"
+              v-for="[name, n, total] in [
+                ['Kegiatan selesai', stats.done, stats.rows.length],
+                ['Biaya lunas', stats.paid, stats.total],
+                ['Anggaran terpakai', stats.total, plan.budget],
+              ]"
+              :key="name"
             >
-              <b>{{ percentage(n, total) }}</b>
+              <div
+                class="ring"
+                :style="{
+                  '--arc': (total ? Math.min(n / total, 1) * 360 : 0) + 'deg',
+                  '--ink': total && n > total ? '#c34346' : name === 'Biaya lunas' ? '#7155bc' : '#128276',
+                }"
+              >
+                <b>{{ percentage(n, total) }}</b>
+              </div>
+              {{ name }}
             </div>
-            {{ name }}
           </div>
-        </div>
-        <small>AGENDA BERIKUTNYA</small>
-        <h3>
-          {{ stats.next?.title || (stats.rows.length ? "Semua kegiatan selesai" : "Belum ada kegiatan") }}
-        </h3>
-        <p v-if="stats.next">
-          {{ dateLabel(stats.next.date) }} {{ stats.next.clock }} {{ stats.next.place || plan.destination }}
-        </p>
-        <h2>Komposisi biaya</h2>
-        <p v-if="!stats.total">Belum ada biaya tercatat.</p>
-        <div v-for="(cost, key) in stats.costs" :key="key">
-          <template v-if="cost"
-            ><div class="line">
-              <b class="grow">{{ categories[key][0] }}</b>{{ money(cost) }} ·
-              {{ percentage(cost, stats.total) }}
-            </div>
-            <progress
-              :aria-label="categories[key][0]"
-              :style="{ accentColor: categories[key][1] }"
-              :max="stats.total"
-              :value="cost"
-          /></template>
-        </div>
-      </section>
+          <small>AGENDA BERIKUTNYA</small>
+          <h3>
+            {{ stats.next?.title || (stats.rows.length ? "Semua kegiatan selesai" : "Belum ada kegiatan") }}
+          </h3>
+          <p v-if="stats.next">
+            {{ dateLabel(stats.next.date) }} {{ stats.next.clock }} {{ stats.next.place || plan.destination }}
+          </p>
+          <h2>Komposisi biaya</h2>
+          <p v-if="!stats.total">Belum ada biaya tercatat.</p>
+          <div v-for="(cost, key) in stats.costs" :key="key">
+            <template v-if="cost"
+              ><div class="line">
+                <b class="grow">{{ categories[key][0] }}</b>{{ money(cost) }} ·
+                {{ percentage(cost, stats.total) }}
+              </div>
+              <progress
+                :aria-label="categories[key][0]"
+                :style="{ accentColor: categories[key][1] }"
+                :max="stats.total"
+                :value="cost"
+            /></template>
+          </div>
+        </section>
+      </template>
     </template>
 
     <dialog ref="dialog" @close="error = ''" @cancel="busy && $event.preventDefault()">

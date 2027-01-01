@@ -51,3 +51,39 @@ it("menamai Excel menurut waktu pembuatan, membersihkan karakter dan menandai da
   expect(fileName("Seminar / Kampus: A", date)).toBe("Itinerary-2027-01-02-Seminar Kampus A.xlsx");
   expect(fileName("Festival", null, date)).toBe("Itinerary-diunduh-2027-01-02-Festival.xlsx");
 });
+
+import { breakdown } from "../src/pages/itinerary/breakdown.js";
+it("merangkum kegiatan berdasarkan tanggal dan menjaga urutan jam", () => {
+  const items = [
+    { title: "B", date: "2027-01-02" },
+    { title: "A", date: "2027-01-01", done: true },
+    { title: "C", date: "2027-01-02", clock: "08:00", done: true },
+  ];
+  const { rows, peak } = breakdown(summary(items), [], "agenda");
+  expect(rows.map((r) => [r.total, r.complete])).toEqual([
+    [1, 1],
+    [2, 1],
+  ]);
+  expect(rows[1].entries[0].name).toBe("08:00 · C");
+  expect(peak).toBe(2);
+});
+it("menjaga total tiap grafik saat satu kegiatan dibayar sebagian dan ada biaya umum", () => {
+  const p = fromTemplate("travel", "2027-04-02", true);
+  p.items[0].done = true;
+  p.items[0].date = "2027-04-03";
+  p.expenses[0].paid = true;
+  p.expenses.push({ title: "Parkir", cost: 5000, activity: 0, paid: false });
+  const stats = summary(p.items, p.expenses);
+  for (const mode of ["category", "date", "activity"]) {
+    const { rows } = breakdown(stats, p.expenses, mode);
+    expect(rows.reduce((n, r) => n + r.total, 0)).toBe(stats.total);
+    expect(rows.reduce((n, r) => n + r.complete, 0)).toBe(150000);
+    expect(rows.find((r) => r.key === "general").total).toBe(5000);
+  }
+  expect(breakdown(stats, p.expenses, "date").rows[1]).toMatchObject({
+    key: "2027-04-03",
+    total: 175000,
+    complete: 150000,
+  });
+  expect(breakdown(summary([]), [], "date")).toEqual({ peak: 1, rows: [] });
+});
