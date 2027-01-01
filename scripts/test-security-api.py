@@ -162,6 +162,31 @@ bob.login("security_bob", password)
 carol.login("security_carol", password)
 sessions = alice.call("GET", "/sessions", 200)["sessions"]
 assert len(sessions) == 2 and sum(s["current"] for s in sessions) == 1
+# Agenda bersifat pribadi. Tab lama tidak boleh menimpa perubahan atau menghapus data.
+trips = "/api/trips"
+public.call("GET", trips, 401)
+activity = dict(title="Kereta", category="transport", date="2027-04-02", clock="09:15", cost=175000)
+trip = dict(title="Akhir pekan", destination="Solo", start="2027-04-02", end="2027-04-03", budget=500000, items=[activity])
+alice.call("POST", trips, 403, dict(plan=trip), csrf=False)
+alice.call("POST", trips, 400, dict(plan=dict(trip, items=[dict(activity, cost=-1)])))
+journey = alice.call("POST", trips, 201, dict(plan=trip))
+detail = trips + "/" + str(journey["id"])
+assert alice.call("GET", trips, 200)[0]["plan"]["items"] is None
+assert not bob.call("GET", trips, 200)
+bob.call("GET", detail, 404)
+admin.call("GET", detail, 404)
+bob.call("PUT", detail, 409, journey)
+bob.call("DELETE", detail + "?revision=1", 409)
+journey["plan"]["items"][0]["paid"] = True
+alice.call("PUT", detail, 200, journey)
+alice.call("PUT", detail, 409, journey)
+assert alice.call("GET", detail, 200)["plan"]["items"][0]["paid"]
+alice.call("DELETE", detail + "?revision=1", 409)
+alice.call("DELETE", detail + "?revision=2", 204)
+alice.call("GET", detail, 404)
+assert not alice.call("GET", trips, 200)
+print("Itinerary, privasi akun dan revisi lulus.")
+
 # Resolusi dan surat tersegel harus tetap privat, termasuk saat dua tab menyimpan.
 annual = "/api/resolutions/2099"
 public.call("GET", annual, 401)

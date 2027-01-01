@@ -83,6 +83,7 @@ const routes = [
       { path: "healthcheck", name: "dashboard-healthcheck", component: HealthcheckPage, meta: { title: "Healthcheck — KevInside" } },
       { path: "calendar", name: "dashboard-calendar", component: CalendarPage, meta: { title: "Kalender — KevInside", feature: "calendar" } },
       { path: "watermark-tte", name: "dashboard-watermark", component: () => import("../pages/watermark/WatermarkPage.vue"), meta: { title: "Watermark TTE — KevInside" } },
+      { path: "itinerary", name: "dashboard-trips", component: () => import("../pages/itinerary/ItineraryPage.vue"), meta: { title: "Itinerary — KevInside" } },
       { path: "resolusi", name: "dashboard-resolutions", component: () => import("../pages/ResolutionsPage.vue"), meta: { title: "Resolusi — KevInside" } },
       { path: "ujian-soal", name: "dashboard-exams", component: () => import("../pages/exams/ExamPage.vue"), meta: { title: "Ujian Soal — KevInside" } },
       { path: "todo", name: "dashboard-todo", component: TodoPage, meta: { title: "To-Do — KevInside" } },

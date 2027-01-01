@@ -1,0 +1,386 @@
+<script setup>
+import { computed, ref, onMounted } from "vue";
+import { requestJson } from "../../services/apiClient.js";
+import { can } from "../../stores/permissions.js";
+import { categories, money, dateLabel, summary } from "./agenda.js";
+
+const list = ref([]),
+  trip = ref(null),
+  tab = ref("Agenda"),
+  more = ref(false);
+const busy = ref(false),
+  error = ref(""),
+  dialog = ref(),
+  draft = ref({}),
+  editing = ref(null);
+const plan = computed(() => trip.value?.plan);
+const stats = computed(() => summary(plan.value?.items || []));
+const editable = computed(() => can("trips", "edit"));
+const api = "/api/trips";
+async function run(action) {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    await action();
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    busy.value = false;
+  }
+}
+async function load(append = false) {
+  const rows = await requestJson(api + "?offset=" + (append ? list.value.length : 0));
+  list.value = append ? [...list.value, ...rows] : rows;
+  more.value = rows.length === 30;
+}
+onMounted(() => run(() => load()));
+function back() {
+  trip.value = null;
+  list.value = [];
+  more.value = false;
+  tab.value = "Agenda";
+  return load();
+}
+function edit(index = null) {
+  error.value = "";
+  editing.value = index;
+  const p = plan.value;
+  draft.value =
+    index === null
+      ? { ...(p || { title: "", destination: "", start: "", end: "", items: [] }), budget: p?.budget || "" }
+      : index === -1
+        ? {
+            date: stats.value.rows.at(-1)?.date || p.start,
+            category: "visit",
+            title: "",
+            cost: "",
+            clock: "",
+            transport: "",
+            place: "",
+            note: "",
+            paid: false,
+            done: false,
+          }
+        : { ...p.items[index] };
+  dialog.value.showModal();
+}
+function save(p) {
+  return run(async () => {
+    const current = trip.value;
+    trip.value = await requestJson(current ? api + "/" + current.id : api, {
+      method: current ? "PUT" : "POST",
+      body: { ...current, plan: p },
+    });
+    dialog.value.close();
+  });
+}
+function change(index, item) {
+  const items = plan.value.items.slice();
+  if (item) items[index] = item;
+  else items.splice(index, 1);
+  return save({ ...plan.value, items });
+}
+function submit() {
+  const d = draft.value;
+  if (editing.value === null) {
+    if (d.items.some((i) => i.date < d.start || i.date > d.end)) {
+      error.value = "Ada kegiatan di luar rentang ini. Ubah tanggal kegiatannya terlebih dahulu.";
+      return;
+    }
+    return save({ ...d, budget: d.budget || 0 });
+  }
+  return change(editing.value === -1 ? plan.value.items.length : editing.value, {
+    ...d,
+    cost: d.cost || 0,
+    paid: !!d.cost && d.paid,
+  });
+}
+function remove() {
+  if (
+    !window.confirm(
+      "Hapus " + (editing.value === null ? "perjalanan beserta seluruh agenda" : "kegiatan") + " ini?",
+    )
+  )
+    return;
+  if (editing.value !== null) return change(editing.value);
+  run(async () => {
+    await requestJson(api + "/" + trip.value.id + "?revision=" + trip.value.revision, { method: "DELETE" });
+    dialog.value.close();
+    await back();
+  });
+}
+function toggle(i, key) {
+  const item = plan.value.items[i];
+  change(i, { ...item, [key]: !item[key] });
+}
+</script>
+
+<template>
+  <main class="trips" :aria-busy="busy">
+    <button v-if="plan" class="back" :disabled="busy" @click="run(back)">← Semua perjalanan</button>
+    <header class="cover">
+      <svg viewBox="0 0 360 180" aria-hidden="true">
+        <circle cx="243" cy="79" r="48" fill="#ffce83" />
+        <path d="M0 180L125 58L196 130L290 41L360 110V180Z" fill="#489998" />
+        <path d="M0 180L175 92L246 154L360 77V180Z" fill="#145765" />
+        <path d="M0 172Q100 98 180 157T360 127V180H0" fill="#113e52" />
+        <path
+          d="M24 129C180 102 80 6 57 65S179 71 197 20"
+          fill="none"
+          stroke="#fff"
+          stroke-width="2"
+          stroke-dasharray="5 6"
+        />
+      </svg>
+      <div>
+        <small>{{ plan ? "ITINERARY" : "PERJALANAN PRIBADI" }}</small>
+        <h1>{{ plan?.title || "Itinerary" }}</h1>
+        <p v-if="plan">
+          {{ plan.destination }} {{ plan.destination ? " · " : "" }}{{ dateLabel(plan.start) }} –
+          {{ dateLabel(plan.end) }}
+        </p>
+        <p v-else>Susun agenda harian dan pantau biaya perjalananmu.</p>
+        <button v-if="!plan && can('trips', 'create')" :disabled="busy" @click="edit()">
+          ＋ Buat perjalanan
+        </button>
+        <button v-else-if="plan && (editable || can('trips', 'delete'))" :disabled="busy" @click="edit()">
+          Atur perjalanan
+        </button>
+      </div>
+    </header>
+    <p v-if="error && !dialog?.open" role="alert">
+      {{ error }} <button v-if="!plan" @click="run(back)">Coba lagi</button>
+    </p>
+    <template v-if="!plan">
+      <h2>Daftar perjalanan</h2>
+      <p v-if="!list.length && !error">
+        {{ busy ? "Memuat…" : "Belum ada perjalanan. Mulai dengan nama dan tanggal berangkat." }}
+      </p>
+      <div class="cards">
+        <button
+          v-for="t in list"
+          :key="t.id"
+          :disabled="busy"
+          @click="
+            run(async () => {
+              trip = await requestJson(api + '/' + t.id);
+            })
+          "
+        >
+          <small>{{ dateLabel(t.plan.start) }} – {{ dateLabel(t.plan.end) }}</small>
+          <h3>{{ t.plan.title }} ↗</h3>
+          {{ t.plan.destination }}
+        </button>
+      </div>
+      <button v-if="more" :disabled="busy" @click="run(() => load(true))">Tampilkan lagi</button>
+    </template>
+    <template v-else>
+      <div class="line tabs">
+        <button
+          v-for="name in ['Agenda', 'Biaya', 'Ringkasan']"
+          :key="name"
+          :aria-pressed="tab === name"
+          @click="tab = name"
+        >
+          {{ name }}
+        </button>
+        <button
+          v-if="editable"
+          class="primary"
+          :disabled="busy || plan.items.length >= 300"
+          @click="edit(-1)"
+        >
+          ＋ Kegiatan
+        </button>
+      </div>
+      <p v-if="plan.items.length >= 300">Batas 300 kegiatan tercapai.</p>
+      <div class="metrics">
+        <section>
+          Kegiatan selesai
+          <h3>{{ stats.done }} / {{ stats.rows.length }}</h3>
+          <progress :value="stats.done" :max="stats.rows.length || 1" />
+        </section>
+        <section>
+          Total biaya
+          <h3>{{ money(stats.total) }}</h3>
+          Sudah dibayar {{ money(stats.paid) }}
+        </section>
+        <section :class="{ warn: plan.budget && stats.total > plan.budget }">
+          {{ plan.budget && stats.total > plan.budget ? "Melebihi anggaran" : "Sisa anggaran" }}
+          <h3>{{ plan.budget ? money(Math.abs(plan.budget - stats.total)) : "Belum diatur" }}</h3>
+          <span v-if="plan.budget">dari {{ money(plan.budget) }}</span
+          ><span v-else>Opsional di Atur perjalanan</span>
+        </section>
+      </div>
+      <template v-if="tab === 'Agenda'">
+        <section v-if="!stats.rows.length">
+          <h3>Mulai dari perjalanan berangkat</h3>
+          <p>
+            Tambahkan kegiatan seperti naik kereta, check-in hotel atau makan siang. Agenda akan diurutkan
+            otomatis.
+          </p>
+        </section>
+        <div v-for="[day, rows] in stats.days" :key="day">
+          <h2>{{ dateLabel(day) }}</h2>
+          <article v-for="a in rows" :key="a.index" :style="{ '--cat': categories[a.category][1] }">
+            <time>{{ a.clock || "Bebas" }}</time>
+            <div class="grow">
+              <small>{{ categories[a.category][0] }} {{ a.transport }}</small>
+              <h3>{{ a.title }}</h3>
+              <div v-if="a.place">⌖ {{ a.place }}</div>
+              <p v-if="a.note">{{ a.note }}</p>
+              <b v-if="a.cost">{{ money(a.cost) }} · {{ a.paid ? "Lunas" : "Belum dibayar" }}</b>
+            </div>
+            <div class="line">
+              <button :aria-pressed="a.done" :disabled="busy || !editable" @click="toggle(a.index, 'done')">
+                {{ a.done ? "✓ Selesai" : "Tandai selesai" }}
+              </button>
+              <button v-if="editable" :disabled="busy" @click="edit(a.index)">Edit</button>
+            </div>
+          </article>
+        </div>
+      </template>
+      <section v-else-if="tab === 'Biaya'">
+        <h2>Belum dibayar · {{ money(stats.total - stats.paid) }}</h2>
+        <p v-if="!stats.total">Isi biaya pada kegiatan untuk mulai mencatat pembayaran.</p>
+        <div v-for="a in stats.rows.filter((row) => row.cost)" :key="a.index" class="line bill">
+          <div class="grow">
+            <small>{{ dateLabel(a.date) }}</small>
+            <h3>{{ a.title }}</h3>
+          </div>
+          <b>{{ money(a.cost) }}</b><button
+            :aria-pressed="a.paid"
+            :disabled="busy || !editable"
+            @click="toggle(a.index, 'paid')"
+          >
+            {{ a.paid ? "✓ Lunas" : "Tandai lunas" }}
+          </button>
+        </div>
+      </section>
+      <section v-else>
+        <small>AGENDA BERIKUTNYA</small>
+        <h3>
+          {{ stats.next?.title || (stats.rows.length ? "Semua kegiatan selesai" : "Belum ada kegiatan") }}
+        </h3>
+        <p v-if="stats.next">
+          {{ dateLabel(stats.next.date) }} {{ stats.next.clock }} · {{ stats.next.place || plan.destination }}
+        </p>
+        <h2>Komposisi biaya</h2>
+        <p v-if="!stats.total">Belum ada biaya tercatat.</p>
+        <div v-for="(cost, key) in stats.costs" :key="key">
+          <template v-if="cost"
+            ><div class="line">
+              <b class="grow">{{ categories[key][0] }}</b
+              >{{ money(cost) }} · {{ Math.round((cost / stats.total) * 100) }}%
+            </div>
+            <progress
+              :aria-label="categories[key][0]"
+              :style="{ accentColor: categories[key][1] }"
+              :max="stats.total"
+              :value="cost"
+          /></template>
+        </div>
+      </section>
+    </template>
+
+    <dialog ref="dialog" @close="error = ''" @cancel="busy && $event.preventDefault()">
+      <form autocomplete="off" @submit.prevent="submit">
+        <h2>
+          {{
+            editing === null
+              ? plan
+                ? "Atur perjalanan"
+                : "Buat perjalanan"
+              : editing === -1
+                ? "Tambah kegiatan"
+                : "Edit kegiatan"
+          }}
+        </h2>
+        <label
+          >{{ editing === null ? "Nama perjalanan" : "Kegiatan"
+          }}<input
+            v-model.trim="draft.title"
+            required
+            autofocus
+            maxlength="120"
+            :placeholder="editing === null ? 'Akhir pekan di Solo' : 'Kereta ke Solo'"
+        /></label>
+        <template v-if="editing === null">
+          <label
+            >Tujuan<input v-model.trim="draft.destination" maxlength="120" placeholder="Kota atau wilayah"
+          /></label>
+          <div class="pair">
+            <label
+              >Berangkat<input
+                v-model="draft.start"
+                type="date"
+                required
+                @change="!draft.end || draft.end < draft.start ? (draft.end = draft.start) : null"
+            /></label>
+            <label>Pulang<input v-model="draft.end" type="date" required :min="draft.start" /></label>
+          </div>
+          <label
+            >Anggaran (Rp)<input
+              v-model.number="draft.budget"
+              type="number"
+              min="0"
+              max="1000000000000"
+              placeholder="Opsional"
+          /></label>
+        </template>
+        <template v-else-if="plan">
+          <div class="pair">
+            <label
+              >Tanggal<input v-model="draft.date" type="date" required :min="plan.start" :max="plan.end"
+            /></label>
+            <label>Jam<input v-model="draft.clock" type="time" /></label>
+          </div>
+          <label
+            >Jenis<select v-model="draft.category">
+              <option v-for="([name], key) in categories" :key="key" :value="key">{{ name }}</option>
+            </select></label
+          >
+          <label>Lokasi atau tujuan<input v-model.trim="draft.place" maxlength="120" /></label>
+          <label
+            >Transportasi<input
+              v-model.trim="draft.transport"
+              maxlength="120"
+              placeholder="Kereta, mobil, jalan kaki…"
+          /></label>
+          <div class="pair">
+            <label
+              >Biaya (Rp)<input
+                v-model.number="draft.cost"
+                type="number"
+                min="0"
+                max="1000000000000"
+                placeholder="0"
+            /></label>
+            <label v-if="draft.cost" class="line"
+              ><input v-model="draft.paid" type="checkbox" /> Sudah dibayar</label
+            >
+          </div>
+          <label>Catatan<textarea v-model.trim="draft.note" maxlength="500" rows="2" /></label>
+        </template>
+        <p v-if="error" role="alert">{{ error }}</p>
+        <div class="line">
+          <button
+            v-if="editing === null ? plan && can('trips', 'delete') : editing >= 0"
+            class="warn"
+            type="button"
+            :disabled="busy"
+            @click="remove"
+          >
+            Hapus
+          </button>
+          <button type="button" :disabled="busy" @click="dialog.close()">Batal</button>
+          <button v-if="plan ? editable : can('trips', 'create')" class="primary" :disabled="busy">
+            Simpan
+          </button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</template>
+<style scoped src="./itinerary.css"></style>

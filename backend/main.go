@@ -32,6 +32,7 @@ import (
 	"example.com/starter/backend/internal/resolutions"
 	"example.com/starter/backend/internal/storage"
 	minioStorage "example.com/starter/backend/internal/storage/minio"
+	"example.com/starter/backend/internal/trips"
 )
 
 // main merangkai konfigurasi, dependency, route, middleware, dan server HTTP backend.
@@ -241,6 +242,13 @@ func main() {
 	register("POST /albums/{album_id}/photos", photoHandler.UploadPhoto)
 	register("GET /albums/{album_id}/photos/{photo_id}", photoHandler.GetPhoto)
 	register("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
+	travel := api.TripHandler{Store: trips.Store{DB: dbPool}}
+	register("GET /api/trips", travel.List)
+	register("POST /api/trips", travel.Create)
+	register("GET /api/trips/{trip_id}", travel.Read)
+	register("PUT /api/trips/{trip_id}", travel.Update)
+	register("DELETE /api/trips/{trip_id}", travel.Delete)
+
 	plans := api.ResolutionHandler{Store: resolutions.Store{DB: dbPool}}
 	register("GET /api/resolutions/links/{kind}", plans.Links)
 	register("GET /api/resolutions/{year}", plans.Read)
