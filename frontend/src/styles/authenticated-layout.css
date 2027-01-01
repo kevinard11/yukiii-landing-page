@@ -31,8 +31,41 @@
 .authenticated-user-avatar { display: grid; width: 33px; height: 33px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; font-size: 12px; font-weight: 700; text-transform: uppercase; }
 .authenticated-user-name { overflow: hidden; color: #e2e8f3; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-collapsed .authenticated-user { justify-content: center; padding-inline: 0; }
-.authenticated-logout { color: #e0c3c0; }
-.authenticated-logout .authenticated-nav-icon { color: #e4b4ae; }
+.authenticated-topbar .global-search { min-width: 0; }
+.authenticated-topbar .authenticated-topbar-user { min-width: 0; max-width: 35%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.public-switch { border: 1px solid #cdd9f5; background: #eef4ff; color: #3459aa; transition: background .16s, color .16s; }
+.public-switch:is(:hover, :focus-visible) { background: #3459aa; color: white; }
+.topbar-action {
+  position: relative;
+  display: grid;
+  flex: 0 0 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.topbar-action:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  white-space: nowrap;
+  position: absolute;
+  top: calc(100% + 10px);
+  padding: 7px 13px;
+  border-radius: 10px;
+  background: #0f1d37;
+  color: white;
+  font-size: 15px;
+  font-weight: 650;
+  pointer-events: none;
+}
+@media (max-width: 380px) {
+  .authenticated-topbar .authenticated-topbar-user { display: none; }
+}
+@media (max-width: 620px) {
+  .authenticated-main .authenticated-topbar { gap: 7px; padding-inline: 8px; }
+  .authenticated-topbar .authenticated-topbar-user { flex: 0 1 90px; }
+  .authenticated-topbar-user strong { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-action { flex-basis: 38px; height: 38px; border-radius: 12px; }
+}
 .authenticated-main { min-width: 0; min-height: 100vh; }
 .dashboard-page { min-height: 100vh; padding-bottom: 64px; }
 .dashboard-placeholder-page { min-height: 100vh; padding-top: clamp(70px, 15vh, 150px); background: #f8f9fc; }

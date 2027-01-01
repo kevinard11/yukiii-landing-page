@@ -1,9 +1,27 @@
 // ID dipakai di tautan Home dan pemilih simulasi agar keduanya selalu sesuai.
+export const workspaceDemos = [
+  {
+    id: "itinerary", title: "Itinerary", symbol: "↝", tone: "mint",
+    description: "Susun agenda per hari, pantau biaya, dan lihat urutan lokasi di peta. Hubungkan ke Kalender atau unduh sebagai Excel.",
+    icon: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16",
+  },
+  {
+    id: "resolusi", title: "Resolusi", symbol: "◎", tone: "lilac",
+    description: "Pantau target tahunan, kaitkan kegiatan dengan Kalender dan Pages, lalu simpan pesan untuk diri sendiri di Kapsul Waktu.",
+    icon: "M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5m0 5L21 3m-5 0h5v5",
+  },
+  {
+    id: "ujian", title: "Ujian Soal", symbol: "✎", tone: "blue",
+    description: "Kerjakan ujian yang ditugaskan dan lihat hasilnya. Admin mengatur bank soal serta peserta.",
+    icon: "M5 3h14v18H5ZM9 8h6M9 12h6m-6 4 2 2 4-4",
+  },
+];
 export const featureDemos = [
   {
     id: "todo", title: "To-Do", description: "Pecah pekerjaan menjadi tugas kecil dan tandai yang sudah selesai.",
     icon: "M9 5h11v16H4V5h5M9 3h6v4H9ZM8 14l3 3 5-6",
   },
+  ...workspaceDemos,
   {
     id: "pages", title: "Pages", description: "Tuangkan ide, catatan rapat, dan referensi dalam satu halaman.",
     icon: "M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6M9 17h4",

@@ -2,7 +2,16 @@
 import MinesweeperMotif from "../components/MinesweeperMotif.vue";
 import PageIntro from "../components/PageIntro.vue";
 
+import { workspaceDemos } from "../data/featureDemos.js";
+
 const groups = [
+  {
+    id: "discover", title: "Coba tanpa login",
+    items: [
+      ...workspaceDemos.map(d => ({ ...d, icon: d.symbol, route: "try-features", link: "Coba simulasi" })),
+      { icon: "✧", tone: "peach", title: "Watermark TTE", description: "Gambar atau pilih tanda tangan, tambahkan watermark, lalu unduh hasilnya. Gambar diproses di browser.", route: "playground-watermark", link: "Buat watermark" },
+    ],
+  },
   {
     id: "workspace",
     title: "Ruang kerja",
@@ -31,8 +40,18 @@ const groups = [
       number="04"
       eyebrow="FEATURE"
       title="Fitur yang saya bangun di KevInside."
-      description="Kelola pekerjaan dan catatan, main Minesweeper dari Playground, serta lihat bagaimana aplikasi diuji dan dioperasikan."
+      description="Jelajahi ruang kerja lewat simulasi, main di Playground, dan lihat cara KevInside dijalankan."
     />
+
+    <section class="content-width feature-game capsah-feature" aria-labelledby="capsah-title">
+      <div class="feature-game-copy">
+        <p class="page-overline">Playground · 2–10 pemain</p>
+        <h2 id="capsah-title">Capsah</h2>
+        <p>Tantang bot atau bergantian di satu perangkat. Masuk untuk membuat ruang bersama teman. Pilih hingga tiga dek, atur timer, lalu adu kombinasi kartu. Gunakan Joker, aktifkan BOM atau WARIS, dan putar ulang pertandingan setelah selesai.</p>
+        <RouterLink class="feature-game-link" to="/playground/capsah">Main Capsah ↗</RouterLink>
+      </div>
+      <div class="feature-game-art" aria-hidden="true"><div class="fan"><b>Q♥</b><b>K♣</b><b>A♠</b></div></div>
+    </section>
 
     <section class="content-width feature-game" aria-labelledby="feature-game-title">
       <div class="feature-game-copy">
@@ -53,7 +72,7 @@ const groups = [
           <span class="feature-card-icon" aria-hidden="true">{{ item.icon }}</span>
           <h3>{{ item.title }}</h3>
           <p>{{ item.description }}</p>
-          <RouterLink v-if="item.route" :to="{ name: item.route }" class="section-link">{{ item.link }} ↗</RouterLink>
+          <RouterLink v-if="item.route" :to="{ name: item.route, query: item.id ? { demo: item.id } : {} }" class="section-link">{{ item.link }} ↗</RouterLink>
         </li>
       </ul>
     </section>
@@ -73,6 +92,12 @@ const groups = [
   background: linear-gradient(120deg, #182960, #2d3f98 72%, #4a51b5);
   color: #fff;
 }
+.capsah-feature { background: linear-gradient(115deg, #073b36, #187265); margin-bottom: 1.4rem; }
+.fan { display: flex; padding-right: 2.8rem; }
+.fan b { width: clamp(5rem, 9vw, 8rem); aspect-ratio: .72; padding: .75rem; border-radius: .7rem; background: #fff9ed; color: #17363a; font: bold 1.5rem Georgia, serif; margin-right: -2.8rem; box-shadow: 0 .4rem 1rem #042d3040; transform-origin: bottom; transform: rotate(-18deg); }
+.fan b:first-child { color: #b43443; }
+.fan b:nth-child(2) { transform: translateY(-8%); }
+.fan b:last-child { transform: rotate(18deg); }
 .feature-game-copy { z-index: 1; align-self: center; padding: clamp(1.4rem, 5vw, 3.25rem); }
 .feature-game-copy .page-overline { margin: 0 0 .7rem; color: #c0ccff; }
 .feature-game-copy h2 { margin: 0; font-size: clamp(2rem, 4.8vw, 4rem); line-height: 1; letter-spacing: -.055em; }

@@ -1495,6 +1495,115 @@ definitions:
       sealed:
         type: boolean
     type: object
+  trips.Entry:
+    properties:
+      clock:
+        type: string
+      date:
+        type: string
+      done:
+        type: boolean
+      id:
+        type: integer
+      minutes:
+        type: integer
+      pause:
+        type: string
+      plan:
+        type: string
+      position:
+        type: integer
+      title:
+        type: string
+    type: object
+  trips.Expense:
+    properties:
+      activity:
+        description: Nomor kegiatan mulai dari 1. Nol untuk biaya umum.
+        type: integer
+      cost:
+        type: integer
+      paid:
+        type: boolean
+      title:
+        type: string
+    type: object
+  trips.Item:
+    properties:
+      category:
+        type: string
+      clock:
+        type: string
+      cost:
+        type: integer
+      date:
+        type: string
+      done:
+        type: boolean
+      link:
+        type: string
+      minutes:
+        type: integer
+      note:
+        type: string
+      paid:
+        type: boolean
+      pause:
+        type: string
+      photo:
+        type: string
+      place:
+        type: string
+      point:
+        $ref: '#/definitions/trips.Point'
+      reason:
+        type: string
+      title:
+        type: string
+      transport:
+        type: string
+    type: object
+  trips.Plan:
+    properties:
+      budget:
+        type: integer
+      destination:
+        type: string
+      end:
+        type: string
+      expenses:
+        items:
+          $ref: '#/definitions/trips.Expense'
+        type: array
+      hideCalendar:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/trips.Item'
+        type: array
+      start:
+        type: string
+      title:
+        type: string
+    type: object
+  trips.Point:
+    properties:
+      lat:
+        type: number
+      lng:
+        type: number
+    type: object
+  trips.Trip:
+    properties:
+      createdAt:
+        type: string
+      id:
+        type: integer
+      plan:
+        $ref: '#/definitions/trips.Plan'
+      revision:
+        type: integer
+    type: object
 host: localhost:8080
 info:
   contact: {}
@@ -3025,6 +3134,134 @@ paths:
       summary: Daftar judul milik sendiri untuk misi Resolusi
       tags:
       - Resolusi
+  /api/trips:
+    get:
+      parameters:
+      - description: Lewati sejumlah itinerary
+        in: query
+        name: offset
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/trips.Trip'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Daftar itinerary pribadi
+      tags:
+      - Itinerary
+    post:
+      parameters:
+      - description: Itinerary dan agenda
+        in: body
+        name: trip
+        required: true
+        schema:
+          $ref: '#/definitions/trips.Trip'
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/trips.Trip'
+      security:
+      - BearerAuth: []
+      summary: Buat itinerary
+      tags:
+      - Itinerary
+  /api/trips/{trip_id}:
+    delete:
+      parameters:
+      - description: ID
+        in: path
+        name: trip_id
+        required: true
+        type: integer
+      - description: Revisi terakhir
+        in: query
+        name: revision
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Hapus itinerary
+      tags:
+      - Itinerary
+    get:
+      parameters:
+      - description: ID
+        in: path
+        name: trip_id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/trips.Trip'
+      security:
+      - BearerAuth: []
+      summary: Buka agenda itinerary
+      tags:
+      - Itinerary
+    put:
+      parameters:
+      - description: ID
+        in: path
+        name: trip_id
+        required: true
+        type: integer
+      - description: Itinerary dengan revisi terbaru
+        in: body
+        name: trip
+        required: true
+        schema:
+          $ref: '#/definitions/trips.Trip'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/trips.Trip'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Simpan itinerary dan agenda
+      tags:
+      - Itinerary
+  /api/trips/agenda:
+    get:
+      parameters:
+      - description: Tanggal mulai YYYY-MM-DD
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: Tanggal akhir eksklusif YYYY-MM-DD
+        in: query
+        name: until
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/trips.Entry'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Agenda itinerary pribadi berdasarkan tanggal lokal, termasuk hari sebelumnya
+        untuk lintas tengah malam
+      tags:
+      - Itinerary
   /audit-logs:
     get:
       description: Shows request metadata such as actor, action, route, source IP,

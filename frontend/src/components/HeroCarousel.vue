@@ -1,9 +1,10 @@
 <script setup>
 // ref menjaga slide terpilih reaktif agar track dan indikator bergeser bersama.
 import { onMounted, onUnmounted, ref } from "vue";
+import { isAuthenticated } from "../stores/authSession.js";
 import HeroOrnaments from "./HeroOrnaments.vue";
 import HeroTimeline from "./HeroTimeline.vue";
-import { heroHighlights } from "../data/heroHighlights.js";
+import { heroHighlights, newHighlights } from "../data/heroHighlights.js";
 import { createCarouselWheel } from "../utils/carouselWheel.js";
 
 // Konten slide dipisahkan dari template supaya pesan landing mudah diperbarui.
@@ -16,6 +17,7 @@ const slides = [
     visualNote: "Task, catatan, dan album tersusun berdampingan.",
     tone: "lavender",
   },
+  ...newHighlights,
   {
     eyebrow: "Rencana yang lebih jelas",
     title: "Pecah pekerjaan besar menjadi langkah kecil.",
@@ -44,12 +46,13 @@ let suppressClick = false;
 
 const slideIntervalMs = 8000;
 const paused = ref(false);
-let timer;
+const hero = ref();
+let timer, observer, visible = true;
 let linkFocused = false;
 
 function scheduleSlide() {
   clearTimeout(timer);
-  if (paused.value || gesture || linkFocused || document.hidden) return;
+  if (!visible || paused.value || gesture || linkFocused || document.hidden) return;
   timer = setTimeout(() => step(1), slideIntervalMs);
 }
 
@@ -65,12 +68,21 @@ function setLinkFocus(focused) {
 
 onMounted(() => {
   paused.value = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Hentikan rotasi saat pengunjung membaca bagian lain di Home.
+  if ("IntersectionObserver" in window) {
+    observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      scheduleSlide();
+    });
+    observer.observe(hero.value);
+  }
   document.addEventListener("visibilitychange", scheduleSlide);
   scheduleSlide();
 });
 
 onUnmounted(() => {
   clearTimeout(timer);
+  observer?.disconnect();
   document.removeEventListener("visibilitychange", scheduleSlide);
 });
 
@@ -147,7 +159,7 @@ function guardClick(event) {
 </script>
 
 <template>
-  <section class="hero-section" aria-label="Perkenalan KevInside">
+  <section ref="hero" class="hero-section" aria-label="Perkenalan KevInside">
     <div
       class="hero-frame"
       @pointermove="tiltArtwork"
@@ -183,8 +195,8 @@ function guardClick(event) {
             <p class="hero-description">{{ slide.description }}</p>
             <div v-if="slide.route" class="hero-actions">
               <RouterLink class="primary-button" :to="slide.route">{{ slide.action }} →</RouterLink>
-              <RouterLink class="text-link" :to="slide.route === '/playground/minesweeper' ? '/login' : '/signup'">
-                {{ slide.route === '/playground/minesweeper' ? 'Masuk' : 'Buat akun' }} ↗
+              <RouterLink v-if="!isAuthenticated" class="text-link" :to="slide.route.startsWith('/playground/') ? '/login' : '/signup'">
+                {{ slide.route.startsWith('/playground/') ? 'Masuk' : 'Buat akun' }} ↗
               </RouterLink>
             </div>
             <div v-else class="hero-actions">
@@ -283,7 +295,7 @@ function guardClick(event) {
         ></button>
       </div>
       <p>
-        <span class="hero-index">0{{ activeSlide + 1 }}</span> / 0{{ slides.length }}
+        <span class="hero-index">{{ String(activeSlide + 1).padStart(2, "0") }}</span> / {{ slides.length }}
         <span class="index-rule"></span> Temukan ruang untuk hal yang penting
       </p>
     </div>

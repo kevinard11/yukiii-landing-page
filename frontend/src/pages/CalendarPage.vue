@@ -18,6 +18,7 @@ const events = ref([]);
 const tasks = ref([]);
 const loading = ref(false);
 const error = ref("");
+const tripError = ref(false);
 const truncated = ref(false);
 const selectedTag = ref("");
 const editor = ref(false);
@@ -57,6 +58,7 @@ async function reload() {
   try {
     const result = await loadAgenda(calendarLocalBoundary(from), calendarLocalBoundary(until));
     if (version !== request) return;
+    tripError.value = result.tripError;
     events.value = result.events;
     tasks.value = result.tasks;
     truncated.value = result.truncated;
@@ -116,16 +118,17 @@ function openDay(day) {
   mode.value = "day";
 }
 
-function openEvent(item) { editor.value = item ? { ...item } : null; }
+function openEvent(item) { if (item?.itinerary) return router.push(item.itinerary); editor.value = item ? { ...item } : null; }
 </script>
 
 <template>
   <section class="calendar-page" aria-labelledby="calendar-heading">
     <header class="calendar-page-heading">
-      <div><h1 id="calendar-heading">Kalender</h1><p>Acara dan tenggat To-Do dalam satu agenda.</p></div>
+      <div><h1 id="calendar-heading">Kalender</h1><p>Acara, itinerary dan tenggat To-Do dalam satu agenda.</p></div>
       <button v-if="can('calendar', 'create')" class="cal-primary" type="button" @click="openEvent(null)">＋ Acara baru</button>
     </header>
 
+    <p v-if="tripError" role="status">Itinerary belum dapat dimuat. <button @click="reload">Coba lagi</button></p>
     <div class="calendar-toolbar">
       <div class="calendar-date-navigation" aria-label="Navigasi tanggal">
         <button type="button" class="cal-icon" aria-label="Sebelumnya" @click="step(-1)">‹</button>
