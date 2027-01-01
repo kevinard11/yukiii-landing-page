@@ -355,12 +355,14 @@ function applyStatus(index, state, reason = "") {
           v-else-if="tab === 'Ringkasan'"
           type="button"
           class="primary"
+          aria-label="Grafik"
+          title="Grafik"
           aria-haspopup="dialog"
           @click="charts.open()"
         >
           <svg
-            width="17"
-            height="17"
+            width="22"
+            height="22"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -369,7 +371,6 @@ function applyStatus(index, state, reason = "") {
           >
             <path d="M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8Z" />
           </svg>
-          Grafik
         </button>
       </div>
       <p v-if="plan.items.length >= 300">Batas 300 kegiatan tercapai.</p>

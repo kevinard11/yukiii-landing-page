@@ -109,7 +109,7 @@ async function logout() {
         <span class="authenticated-topbar-user">Masuk sebagai <strong>{{ authSession.user?.username || "User" }}</strong></span>
         <button class="authenticated-logout" type="button" aria-label="Logout" @click="logout">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5" />
+            <path d="M14 3h6v18h-6M15 12H3m5-5-5 5 5 5" />
           </svg>
         </button>
         <NotificationBell />
