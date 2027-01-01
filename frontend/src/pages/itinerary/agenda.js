@@ -37,7 +37,12 @@ export function removeActivity(plan, index) {
     })),
   };
 }
-export const statuses = { planned: "Terjadwal", done: "Selesai", hold: "Ditunda", skip: "Dilewati" };
+export const statuses = {
+  planned: "Terjadwal",
+  done: "Selesai",
+  hold: "Ditunda",
+  skip: "Dilewati",
+};
 export function stateOf(item) {
   return item.done ? "done" : item.pause || "planned";
 }
@@ -112,7 +117,9 @@ export function fileName(title, createdAt, today = new Date()) {
     .slice(0, 55)
     .join("")
     .replace(/[. ]+$/, "");
-  return "Itinerary-" + (createdAt ? "" : "diunduh-") + stamp + "-" + (safe || "Tanpa nama") + ".xlsx";
+  return (
+    "Itinerary-" + (createdAt ? "" : "diunduh-") + stamp + "-" + (safe || "Tanpa nama") + ".xlsx"
+  );
 }
 
 export function percentage(n, total) {
@@ -127,18 +134,22 @@ export function percentage(n, total) {
 export function dailyView(stats, expenses, selected, billing) {
   const days = [...stats.days.keys()];
   if (billing && expenses.some((e) => !e.activity)) days.push("general");
-  const date = days.includes(selected) ? selected : days[0];
-  const items = stats.days.get(date) || [];
+  const date = selected === "all" || days.includes(selected) ? selected : days[0];
+  const items = date === "all" ? stats.rows : stats.days.get(date) || [];
   const bills = [];
   let cost = 0,
     paid = 0;
   const lookup = new Map(items.map((i) => [i.index + 1, i]));
   expenses.forEach((expense, index) => {
     const item = lookup.get(expense.activity);
-    if (!item && !(date === "general" && !expense.activity)) return;
+    if (!item && !((date === "general" || date === "all") && !expense.activity)) return;
     bills.push({ ...expense, index, item });
     cost += expense.cost;
     if (expense.paid) paid += expense.cost;
   });
+  if (date === "all") {
+    const order = new Map(items.map((item, n) => [item.index + 1, n]));
+    bills.sort((a, b) => (order.get(a.activity) ?? Infinity) - (order.get(b.activity) ?? Infinity));
+  }
   return { days, date, items, bills, cost, paid, done: items.filter((i) => i.done).length };
 }

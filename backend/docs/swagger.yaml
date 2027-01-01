@@ -1540,6 +1540,8 @@ definitions:
         type: string
       done:
         type: boolean
+      link:
+        type: string
       minutes:
         type: integer
       note:
@@ -1548,8 +1550,12 @@ definitions:
         type: boolean
       pause:
         type: string
+      photo:
+        type: string
       place:
         type: string
+      point:
+        $ref: '#/definitions/trips.Point'
       reason:
         type: string
       title:
@@ -1579,6 +1585,13 @@ definitions:
         type: string
       title:
         type: string
+    type: object
+  trips.Point:
+    properties:
+      lat:
+        type: number
+      lng:
+        type: number
     type: object
   trips.Trip:
     properties:

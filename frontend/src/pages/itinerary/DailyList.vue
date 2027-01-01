@@ -20,6 +20,9 @@ watch(
   },
   { immediate: true, flush: "pre" },
 );
+function group(row) {
+  return props.billing ? row.item?.date || "general" : row.date;
+}
 function label(day) {
   return day === "general" ? "Umum" : dateLabel(day);
 }
@@ -38,7 +41,12 @@ function status(row) {
         >
           ‹
         </button>
-        <select aria-label="Pilih hari" :value="view.date" @change="$emit('day', $event.target.value)">
+        <select
+          aria-label="Pilih hari"
+          :value="view.date"
+          @change="$emit('day', $event.target.value)"
+        >
+          <option value="all">Semua tanggal</option>
           <option v-for="day in view.days" :key="day" :value="day">{{ label(day) }}</option>
         </select>
         <button
@@ -51,12 +59,13 @@ function status(row) {
       </div>
       <div class="sub">
         <span v-if="billing"
-          >{{ view.bills.length }} biaya · Belum dibayar <b>{{ money(view.cost - view.paid) }}</b></span
+          >{{ view.bills.length }} biaya · Belum dibayar
+          <b>{{ money(view.cost - view.paid) }}</b></span
         >
         <span v-else>{{ view.done }} / {{ view.items.length }} selesai</span>
         <strong>{{ money(view.cost) }}</strong>
         <RouterLink
-          v-if="calendar && view.date !== 'general'"
+          v-if="calendar && view.date !== 'general' && view.date !== 'all'"
           :to="{ name: 'dashboard-calendar', query: { date: view.date } }"
           >Kalender ↗</RouterLink
         >
@@ -69,71 +78,121 @@ function status(row) {
           : "Pilih ＋ Kegiatan untuk mulai menyusun agenda."
       }}
     </p>
-    <article
-      v-for="row in rows"
-      :key="row.index"
-      :id="(billing ? 'bill-' : 'agenda-') + (row.index + 1)"
-      :class="{ bill: billing, opened: expanded === row.index }"
-    >
-      <button
-        class="headline"
-        :aria-expanded="expanded === row.index"
-        @click="expanded = expanded === row.index ? null : row.index"
+    <template v-for="(row, n) in rows" :key="row.index">
+      <h4 v-if="view.date === 'all' && (!n || group(row) !== group(rows[n - 1]))">
+        {{ label(group(row)) }}
+      </h4>
+      <article
+        :id="(billing ? 'bill-' : 'agenda-') + (row.index + 1)"
+        :class="{ bill: billing, opened: expanded === row.index }"
       >
-        <time v-if="!billing">{{ row.clock || "Bebas" }}</time>
-        <strong>{{ row.title }}</strong>
-        <span class="amount" v-if="billing || row.cost">{{ money(row.cost) }}</span>
-        <span class="badge" :class="billing ? (row.paid ? 'done' : 'due') : stateOf(row)">{{
-          status(row)
-        }}</span>
-        <span class="caret" aria-hidden="true">›</span>
-      </button>
-      <div v-if="expanded === row.index" class="detail">
-        <template v-if="billing">
-          <p>{{ row.item?.title || "Biaya umum tanpa kegiatan" }} {{ row.item?.clock }}</p>
-        </template>
-        <template v-else>
-          <p>
-            {{
-              [
-                categories[row.category][0],
-                row.minutes ? row.minutes + " menit" : "",
-                row.transport,
-                row.place,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            }}
-          </p>
-          <p v-if="row.reason">{{ statuses[row.pause] }} · {{ row.reason }}</p>
-          <p v-if="row.note">{{ row.note }}</p>
-          <div v-if="row.cost" class="charges">
-            <div v-for="e in view.bills.filter((e) => e.activity === row.index + 1)" :key="e.index">
-              <span>{{ e.title }}</span
-              ><b>{{ money(e.cost) }} · {{ e.paid ? "Lunas" : "Belum lunas" }}</b>
-            </div>
-          </div>
-        </template>
-        <div v-if="editable" class="controls">
+        <button
+          class="headline"
+          :aria-expanded="expanded === row.index"
+          @click="expanded = expanded === row.index ? null : row.index"
+        >
+          <time v-if="!billing">{{ row.clock || "Bebas" }}</time>
+          <strong>{{ row.title }}</strong>
+          <span class="amount" v-if="billing || row.cost">{{ money(row.cost) }}</span>
+          <span class="badge" :class="billing ? (row.paid ? 'done' : 'due') : stateOf(row)">{{
+            status(row)
+          }}</span>
+          <span class="caret" aria-hidden="true">›</span>
+        </button>
+        <div v-if="expanded === row.index" class="detail">
           <template v-if="billing">
-            <button class="primary" :disabled="busy || !row.cost" @click="$emit('pay', row.index)">
-              {{ row.paid ? "Batalkan lunas" : "Tandai lunas" }}
-            </button>
-            <button :disabled="busy" @click="$emit('bill', row.index)">Edit</button>
+            <p>{{ row.item?.title || "Biaya umum tanpa kegiatan" }} {{ row.item?.clock }}</p>
           </template>
           <template v-else>
-            <button class="primary" :disabled="busy" @click="$emit('done', row)">
-              {{ row.done ? "Batal selesai" : "Tandai selesai" }}
-            </button>
-            <button :disabled="busy" @click="$emit('status', row)">Status ▾</button>
-            <button :disabled="busy" @click="$emit('edit', row.index)">Edit</button>
+            <p>
+              {{
+                [
+                  categories[row.category][0],
+                  row.minutes ? row.minutes + " menit" : "",
+                  row.transport,
+                  row.place,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              }}
+            </p>
+            <p v-if="row.reason">{{ statuses[row.pause] }} · {{ row.reason }}</p>
+            <div v-if="row.link || row.point" class="controls links">
+              <a
+                v-if="row.point"
+                :href="
+                  'https://www.google.com/maps/search/?api=1&query=' +
+                  row.point.lat +
+                  ',' +
+                  row.point.lng
+                "
+                target="_blank"
+                rel="noopener noreferrer"
+                >Buka Maps ↗</a
+              >
+              <a v-if="row.link" :href="row.link" target="_blank" rel="noopener noreferrer"
+                >Buka tautan ↗</a
+              >
+            </div>
+            <img v-if="row.photo" :src="row.photo" :alt="row.title" />
+            <p v-if="row.note">{{ row.note }}</p>
+            <div v-if="row.cost" class="charges">
+              <div
+                v-for="e in view.bills.filter((e) => e.activity === row.index + 1)"
+                :key="e.index"
+              >
+                <span>{{ e.title }}</span><b
+                  >{{ money(e.cost) }} · {{ e.paid ? "Lunas" : "Belum lunas" }}</b
+                >
+              </div>
+            </div>
           </template>
+          <div v-if="editable" class="controls">
+            <template v-if="billing">
+              <button
+                class="primary"
+                :disabled="busy || !row.cost"
+                @click="$emit('pay', row.index)"
+              >
+                {{ row.paid ? "Batalkan lunas" : "Tandai lunas" }}
+              </button>
+              <button :disabled="busy" @click="$emit('bill', row.index)">Edit</button>
+            </template>
+            <template v-else>
+              <button class="primary" :disabled="busy" @click="$emit('done', row)">
+                {{ row.done ? "Batal selesai" : "Tandai selesai" }}
+              </button>
+              <button :disabled="busy" @click="$emit('status', row)">Status ▾</button>
+              <button :disabled="busy" @click="$emit('edit', row.index)">Edit</button>
+            </template>
+          </div>
         </div>
-      </div>
-    </article>
+      </article></template
+    >
   </section>
 </template>
 <style scoped>
+h4 {
+  margin: 0;
+  padding: 8px 14px;
+  background: #e7f1f4;
+  color: #21576b;
+  font-size: 13px;
+}
+.detail img {
+  max-width: 100%;
+  max-height: 280px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+.detail .links {
+  justify-content: flex-start;
+  margin-bottom: 10px;
+}
+.links a {
+  color: var(--teal);
+  font-weight: 650;
+}
 .daily {
   background: white;
   border: 1px solid #dae5ec;

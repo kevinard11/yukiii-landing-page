@@ -95,7 +95,14 @@ it("melewati agenda tertunda dan dilewati tanpa mengubah biaya atau memberi XP",
   p.items[0] = withStatus(p.items[0], "skip", " Hujan ");
   p.items[1] = withStatus(p.items[1], "hold", "");
   const s = summary(p.items, p.expenses);
-  expect(s).toMatchObject({ skip: 1, hold: 1, planned: 3, done: 0, total: before.total, next: { index: 2 } });
+  expect(s).toMatchObject({
+    skip: 1,
+    hold: 1,
+    planned: 3,
+    done: 0,
+    total: before.total,
+    next: { index: 2 },
+  });
   expect(breakdown(s, p.expenses, "agenda").rows[0]).toMatchObject({
     hold: 1,
     skip: 1,
@@ -105,7 +112,11 @@ it("melewati agenda tertunda dan dilewati tanpa mengubah biaya atau memberi XP",
   expect(p.items[0].reason).toBe("Hujan");
   expect(tripEvent(p.items[0]).title).toContain("Dilewati");
   expect(tripEvent(p.items[1]).title).toContain("Ditunda");
-  expect(withStatus(p.items[0], "planned", "Hujan")).toMatchObject({ pause: "", reason: "", done: false });
+  expect(withStatus(p.items[0], "planned", "Hujan")).toMatchObject({
+    pause: "",
+    reason: "",
+    done: false,
+  });
   expect(stateOf(withStatus(p.items[1], "done"))).toBe("done");
   expect(summary(p.items.slice(0, 2)).next).toBeUndefined();
 });
@@ -143,12 +154,34 @@ it("mempertahankan indeks dan total biaya per hari saat agenda diurutkan atau di
   expect(day.items[0].index).toBe(0);
   expect(dailyView(stats, plan.expenses, "general", true).cost).toBe(5000);
   expect(dailyView(stats, plan.expenses, "general", false).date).toBe("2027-04-02");
-  expect(day.days.reduce((sum, key) => sum + dailyView(stats, plan.expenses, key, true).cost, 0)).toBe(
-    stats.total,
-  );
+  expect(
+    day.days.reduce((sum, key) => sum + dailyView(stats, plan.expenses, key, true).cost, 0),
+  ).toBe(stats.total);
 });
 it("menangani itinerary kosong dan biaya umum tanpa agenda", () => {
   const empty = summary([]);
   expect(dailyView(empty, [], "", false).items).toEqual([]);
   expect(dailyView(empty, [{ cost: 5000, activity: 0 }], "", true).date).toBe("general");
+});
+
+import { coordinates } from "../src/pages/itinerary/location.js";
+it("menyatukan semua tanggal sesuai urutan agenda, lalu biaya umum", () => {
+  const p = fromTemplate("travel", "2027-04-02", true);
+  p.items[0].date = "2027-04-03";
+  p.expenses.push({ activity: 0, title: "Parkir", cost: 3000 });
+  const stats = summary(p.items, p.expenses);
+  const all = dailyView(stats, p.expenses, "all", true);
+  expect(all.cost).toBe(stats.total);
+  expect(all.items.at(-1).index).toBe(0);
+  expect(all.bills.slice(-3).map((e) => e.index)).toEqual([0, 1, p.expenses.length - 1]);
+});
+it("membaca titik lokasi dan menolak URL tanpa koordinat tujuan", () => {
+  for (const value of [
+    "-6, 107",
+    "https://maps.google.com/?q=-6%2C107",
+    "https://google.com/maps/@1,2,3z/data=!3d-6!4d107",
+  ])
+    expect(coordinates(value)).toEqual({ lat: -6, lng: 107 });
+  for (const value of ["-91,10", "1,181", "https://maps.app.goo.gl/abc", "1,", ""])
+    expect(coordinates(value)).toBeNull();
 });

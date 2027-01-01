@@ -7665,6 +7665,9 @@ const docTemplate = `{
                 "done": {
                     "type": "boolean"
                 },
+                "link": {
+                    "type": "string"
+                },
                 "minutes": {
                     "type": "integer"
                 },
@@ -7677,8 +7680,14 @@ const docTemplate = `{
                 "pause": {
                     "type": "string"
                 },
+                "photo": {
+                    "type": "string"
+                },
                 "place": {
                     "type": "string"
+                },
+                "point": {
+                    "$ref": "#/definitions/trips.Point"
                 },
                 "reason": {
                     "type": "string"
@@ -7723,6 +7732,17 @@ const docTemplate = `{
                 },
                 "title": {
                     "type": "string"
+                }
+            }
+        },
+        "trips.Point": {
+            "type": "object",
+            "properties": {
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
                 }
             }
         },

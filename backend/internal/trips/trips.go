@@ -36,6 +36,9 @@ type Plan struct {
 	Items       []Item `json:"items"`
 }
 type Item struct {
+	Link      string `json:"link,omitempty"`
+	Photo     string `json:"photo,omitempty"`
+	Point     *Point `json:"point,omitempty"`
 	Pause     string `json:"pause,omitempty"`
 	Reason    string `json:"reason,omitempty"`
 	Minutes   int    `json:"minutes"`
@@ -70,6 +73,9 @@ func (p Plan) Valid() bool {
 		}
 	}
 	for _, i := range p.Items {
+		if !i.validAttachments() {
+			return false
+		}
 		// Pertahankan kompatibilitas agenda lama yang hanya menyimpan done.
 		if i.Pause == "" {
 			if i.Reason != "" {

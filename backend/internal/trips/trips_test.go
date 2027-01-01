@@ -7,7 +7,7 @@ func TestPlan(t *testing.T) {
 	if !p.Valid() {
 		t.Fatal("agenda boleh kosong")
 	}
-	valid := Item{Title: "Kereta", Category: "transport", Clock: "00:00", Date: p.End}
+	valid := Item{Point: &Point{Lat: -6.2, Lng: 106.8}, Link: "https://example.com", Title: "Kereta", Category: "transport", Clock: "00:00", Date: p.End}
 	p.Items = []Item{valid}
 	if !p.Valid() {
 		t.Fatal("hari terakhir harus dapat dipilih")
@@ -19,6 +19,10 @@ func TestPlan(t *testing.T) {
 		}
 	}
 	for name, change := range map[string]func(*Item){
+		"lintang":                    func(i *Item) { i.Point = &Point{Lat: 91} },
+		"bujur":                      func(i *Item) { i.Point = &Point{Lng: -181} },
+		"tautan":                     func(i *Item) { i.Link = "javascript:alert(1)" },
+		"foto":                       func(i *Item) { i.Photo = "data:image/jpeg;base64,AAAA" },
 		"status tidak dikenal":       func(i *Item) { i.Pause = "other" },
 		"selesai sekaligus ditunda":  func(i *Item) { i.Pause = "hold"; i.Done = true },
 		"alasan tanpa status":        func(i *Item) { i.Reason = "Hujan" },
