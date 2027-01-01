@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, watch } from "vue";
+import { nextTick, ref, onMounted, onBeforeUnmount, watch } from "vue";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { dateLabel, money, statuses, stateOf } from "./agenda.js";
@@ -10,9 +10,21 @@ const props = defineProps({
 });
 const emit = defineEmits(["pin"]);
 const canvas = ref(),
+  panel = ref(),
   expanded = ref(false),
   failed = ref(false);
 let map, layer, observer;
+// Gunakan satu peta agar titik, skala dan posisi tetap sama di kedua ukuran.
+async function expand() {
+  expanded.value = true;
+  await nextTick();
+  panel.value.showModal();
+  map.invalidateSize();
+}
+function collapse() {
+  panel.value.close();
+  expanded.value = false;
+}
 function render() {
   if (!map) return;
   layer.clearLayers();
@@ -91,34 +103,49 @@ onBeforeUnmount(() => {
         ? "Klik untuk menandai lokasi. Gunakan roda mouse, trackpad, atau tombol + dan − untuk zoom."
         : "Arahkan kursor atau ketuk titik untuk detail. Nomor mengikuti waktu agenda. Garis menunjukkan urutan, bukan rute jalan."
     }}</small>
-    <div class="frame">
-      <div
-        ref="canvas"
-        class="map"
-        :class="{ picker, expanded }"
-        aria-label="Peta lokasi kegiatan"
-      ></div>
+    <div class="frame" :class="{ picker }">
+      <dialog
+        ref="panel"
+        class="map-panel"
+        aria-label="Peta itinerary"
+        @cancel.prevent.stop="collapse"
+      >
+        <header>
+          <div>
+            <strong>{{ picker ? "Pilih lokasi" : "Alur itinerary" }}</strong>
+            <small>{{
+              picker
+                ? "Klik peta untuk memindahkan titik."
+                : stops.length + " titik · Ketuk untuk detail."
+            }}</small>
+          </div>
+          <button
+            type="button"
+            class="resize"
+            aria-label="Perkecil peta"
+            title="Perkecil peta (Esc)"
+            autofocus
+            @click="collapse"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6" />
+            </svg>
+          </button>
+        </header>
+      </dialog>
+      <Teleport :to="panel || 'body'" :disabled="!expanded">
+        <div ref="canvas" class="map" :class="{ picker }" aria-label="Peta lokasi kegiatan"></div>
+      </Teleport>
       <button
         type="button"
         class="resize"
-        :aria-label="expanded ? 'Perkecil peta' : 'Perbesar peta'"
-        :title="expanded ? 'Perkecil peta' : 'Perbesar peta'"
-        :aria-expanded="expanded"
-        @click="expanded = !expanded"
+        aria-label="Perbesar peta"
+        title="Perbesar peta"
+        aria-haspopup="dialog"
+        @click="expand"
       >
-        <svg
-          viewBox="0 0 24 24"
-          width="19"
-          height="19"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path v-if="expanded" d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6" />
-          <path v-else d="M9 3H3v6m18 0V3h-6M3 15v6h6m6 0h6v-6" />
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 3H3v6m18 0V3h-6M3 15v6h6m6 0h6v-6" />
         </svg>
       </button>
     </div>
@@ -140,11 +167,80 @@ onBeforeUnmount(() => {
 }
 .frame {
   position: relative;
+  height: clamp(260px, 35vh, 390px);
 }
-.resize {
+.frame.picker {
+  height: 230px;
+}
+.map-panel {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(1120px, 95vw);
+  height: min(840px, 90dvh);
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  background: #f7fbfc;
+  color: #14384a;
+  border: 1px solid #c9dce2;
+  padding: 0 10px 10px;
+  border-radius: 20px;
+  box-shadow: 0 24px 70px #031a3355;
+  overflow: hidden;
+}
+.map-panel[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.map-panel::backdrop {
+  background: #081c30a6;
+}
+.map-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 2px 10px 6px;
+}
+.map-panel strong,
+.map-panel small {
+  display: block;
+}
+.map-panel strong {
+  font-size: 17px;
+}
+.map-panel small {
+  font-size: 12px;
+  color: #486675;
+}
+.map-panel .resize {
+  background: #08675f;
+  color: white;
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+.map-panel .resize:hover {
+  background: #054e48;
+}
+.resize svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.frame > .resize {
   position: absolute;
   top: 10px;
   right: 10px;
+  z-index: 1;
+}
+.resize {
+  padding: 0;
   display: grid;
   place-items: center;
   width: 36px;
@@ -162,7 +258,8 @@ onBeforeUnmount(() => {
   color: white;
 }
 .map {
-  height: clamp(260px, 35vh, 390px);
+  height: 100%;
+  min-height: 0;
   border-radius: 10px;
   isolation: isolate;
   overflow-wrap: normal;
@@ -174,15 +271,6 @@ onBeforeUnmount(() => {
 .map:active,
 .map.leaflet-drag-target {
   cursor: grabbing;
-}
-.picker {
-  height: 230px;
-}
-.map.expanded {
-  height: clamp(330px, 58dvh, 560px);
-}
-.map.picker.expanded {
-  height: clamp(300px, 48dvh, 420px);
 }
 .map :deep(.route-pin) {
   background: #076961;
