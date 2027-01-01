@@ -12,7 +12,16 @@ func TestPlan(t *testing.T) {
 	if !p.Valid() {
 		t.Fatal("hari terakhir harus dapat dipilih")
 	}
+	for _, pause := range []string{"hold", "skip"} {
+		p.Items[0].Pause = pause
+		if !p.Valid() {
+			t.Fatal("alasan boleh kosong")
+		}
+	}
 	for name, change := range map[string]func(*Item){
+		"status tidak dikenal":       func(i *Item) { i.Pause = "other" },
+		"selesai sekaligus ditunda":  func(i *Item) { i.Pause = "hold"; i.Done = true },
+		"alasan tanpa status":        func(i *Item) { i.Reason = "Hujan" },
 		"tanggal di luar perjalanan": func(i *Item) { i.Date = "2027-02-26" },
 		"tanggal tidak ada":          func(i *Item) { i.Date = "2027-02-29" },
 		"jam":                        func(i *Item) { i.Clock = "24:01" },

@@ -87,3 +87,25 @@ it("menjaga total tiap grafik saat satu kegiatan dibayar sebagian dan ada biaya 
   });
   expect(breakdown(summary([]), [], "date")).toEqual({ peak: 1, rows: [] });
 });
+
+import { withStatus, stateOf } from "../src/pages/itinerary/agenda.js";
+it("melewati agenda tertunda dan dilewati tanpa mengubah biaya atau memberi XP", () => {
+  const p = fromTemplate("travel", "2027-01-02", true);
+  const before = summary(p.items, p.expenses);
+  p.items[0] = withStatus(p.items[0], "skip", " Hujan ");
+  p.items[1] = withStatus(p.items[1], "hold", "");
+  const s = summary(p.items, p.expenses);
+  expect(s).toMatchObject({ skip: 1, hold: 1, planned: 3, done: 0, total: before.total, next: { index: 2 } });
+  expect(breakdown(s, p.expenses, "agenda").rows[0]).toMatchObject({
+    hold: 1,
+    skip: 1,
+    complete: 0,
+    total: 5,
+  });
+  expect(p.items[0].reason).toBe("Hujan");
+  expect(tripEvent(p.items[0]).title).toContain("Dilewati");
+  expect(tripEvent(p.items[1]).title).toContain("Ditunda");
+  expect(withStatus(p.items[0], "planned", "Hujan")).toMatchObject({ pause: "", reason: "", done: false });
+  expect(stateOf(withStatus(p.items[1], "done"))).toBe("done");
+  expect(summary(p.items.slice(0, 2)).next).toBeUndefined();
+});

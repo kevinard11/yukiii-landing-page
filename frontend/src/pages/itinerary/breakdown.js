@@ -1,19 +1,29 @@
-import { categories, dateLabel } from "./agenda.js";
+import { stateOf, categories, dateLabel } from "./agenda.js";
 
 // Jadwal memakai tanggal kegiatan. Biaya umum tidak mempunyai tanggal transaksi.
 export function breakdown(stats, expenses, mode) {
   const activities = mode === "agenda";
   const groups = new Map();
-  function add(key, label, name, amount, complete) {
-    if (!groups.has(key)) groups.set(key, { key, label, total: 0, complete: 0, entries: [] });
+  function add(key, label, name, amount, complete, item) {
+    if (!groups.has(key))
+      groups.set(key, { key, label, total: 0, complete: 0, hold: 0, skip: 0, entries: [] });
     const group = groups.get(key);
-    group.entries.push({ name, amount, complete });
+    group.entries.push({ name, amount, complete, state: item ? stateOf(item) : null, reason: item?.reason });
+    if (item?.pause === "hold") group.hold++;
+    if (item?.pause === "skip") group.skip++;
     group.total += amount;
     if (complete) group.complete += amount;
   }
   if (activities) {
     for (const row of stats.rows) {
-      add(row.date, dateLabel(row.date), [row.clock, row.title].filter(Boolean).join(" · "), 1, row.done);
+      add(
+        row.date,
+        dateLabel(row.date),
+        [row.clock, row.title].filter(Boolean).join(" · "),
+        1,
+        row.done,
+        row,
+      );
     }
   } else {
     const items = new Map(stats.rows.map((row) => [row.index + 1, row]));

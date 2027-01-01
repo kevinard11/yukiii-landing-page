@@ -36,6 +36,8 @@ type Plan struct {
 	Items       []Item `json:"items"`
 }
 type Item struct {
+	Pause     string `json:"pause,omitempty"`
+	Reason    string `json:"reason,omitempty"`
 	Minutes   int    `json:"minutes"`
 	Title     string `json:"title"`
 	Date      string `json:"date"`
@@ -68,6 +70,15 @@ func (p Plan) Valid() bool {
 		}
 	}
 	for _, i := range p.Items {
+		// Pertahankan kompatibilitas agenda lama yang hanya menyimpan done.
+		if i.Pause == "" {
+			if i.Reason != "" {
+				return false
+			}
+		} else if i.Done || (i.Pause != "hold" && i.Pause != "skip") || utf8.RuneCountInString(i.Reason) > 300 || strings.ContainsRune(i.Reason, 0) {
+			return false
+		}
+
 		if i.Minutes < 0 || i.Minutes > 1440 || (i.Minutes > 0 && i.Clock == "") {
 			return false
 		}
@@ -120,6 +131,7 @@ func (s Store) Delete(ctx context.Context, uid, id, rev int64) error {
 
 // Agenda hanya mengambil data yang diperlukan kalender, tanpa biaya dan catatan.
 type Entry struct {
+	Pause    string `json:"pause,omitempty"`
 	ID       int64  `json:"id"`
 	Position int64  `json:"position"`
 	Plan     string `json:"plan"`
@@ -132,7 +144,7 @@ type Entry struct {
 
 func (s Store) Agenda(ctx context.Context, uid int64, from, until string) ([]Entry, error) {
 	rows, err := s.DB.Query(ctx, `
- SELECT t.id,n,plan->>'title',a->>'title',a->>'date',a->>'clock',
+ SELECT COALESCE(a->>'pause',''),t.id,n,plan->>'title',a->>'title',a->>'date',a->>'clock',
  COALESCE((a->>'minutes')::int,0),(a->>'done')::bool
  FROM itineraries t CROSS JOIN LATERAL jsonb_array_elements(plan->'items') WITH ORDINALITY AS activity(a,n)
  WHERE user_id=$1 AND NOT is_deleted AND NOT COALESCE((plan->>'hideCalendar')::bool,false)

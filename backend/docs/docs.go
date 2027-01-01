@@ -7615,6 +7615,9 @@ const docTemplate = `{
                 "minutes": {
                     "type": "integer"
                 },
+                "pause": {
+                    "type": "string"
+                },
                 "plan": {
                     "type": "string"
                 },
@@ -7671,7 +7674,13 @@ const docTemplate = `{
                 "paid": {
                     "type": "boolean"
                 },
+                "pause": {
+                    "type": "string"
+                },
                 "place": {
+                    "type": "string"
+                },
+                "reason": {
                     "type": "string"
                 },
                 "title": {

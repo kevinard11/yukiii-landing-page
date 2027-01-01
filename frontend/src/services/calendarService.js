@@ -10,8 +10,8 @@ export function tripEvent(row) {
   return {
     event_id: "trip-" + row.id + "-" + row.position,
     itinerary: { name: "dashboard-trips", query: { id: row.id, item: row.position } },
-    title: (row.done ? "✓ " : "✦ ") + row.title + " · " + row.plan,
-    tags: ["Itinerary"], color: "violet", all_day: !row.clock,
+    title: (row.pause==="hold"?"Ditunda · ":row.pause==="skip"?"Dilewati · ":row.done ? "✓ " : "✦ ") + row.title + " · " + row.plan,
+    tags: ["Itinerary"], color: row.pause==="hold"?"amber":row.pause==="skip"?"slate":"violet", all_day: !row.clock,
     starts_at: row.clock ? start.toISOString() : row.date,
     ends_at: end,
   };

@@ -37,12 +37,22 @@ export function removeActivity(plan, index) {
     })),
   };
 }
+export const statuses = { planned: "Terjadwal", done: "Selesai", hold: "Ditunda", skip: "Dilewati" };
+export function stateOf(item) {
+  return item.done ? "done" : item.pause || "planned";
+}
+export function withStatus(item, state, reason) {
+  const pause = state === "hold" || state === "skip" ? state : "";
+  return { ...item, done: state === "done", pause, reason: pause ? reason.trim() : "" };
+}
 export function summary(items, expenses) {
   const days = new Map(),
     costs = {};
   let total = 0,
     paid = 0,
-    done = 0;
+    done = 0,
+    hold = 0,
+    skip = 0;
   // Indeks asli dipakai saat mengedit, meski tampilan diurutkan berdasarkan waktu.
   const rows = items
     .map((item, index) => ({ ...item, index }))
@@ -52,6 +62,8 @@ export function summary(items, expenses) {
     days.get(item.date).push(item);
 
     if (item.done) done++;
+    if (item.pause === "skip") skip++;
+    if (item.pause === "hold") hold++;
     item.cost = 0;
     item.paid = true;
   }
@@ -67,7 +79,18 @@ export function summary(items, expenses) {
     total += e.cost;
     if (e.paid) paid += e.cost;
   }
-  return { days, rows, total, paid, done, costs, next: rows.find((i) => !i.done) };
+  return {
+    days,
+    rows,
+    total,
+    paid,
+    done,
+    hold,
+    skip,
+    planned: rows.length - done - hold - skip,
+    costs,
+    next: rows.find((i) => !i.done && !i.pause),
+  };
 }
 
 // Gunakan tanggal lokal pembuat file. Baris lama tidak memiliki waktu pembuatan.

@@ -6,7 +6,17 @@ import { useRoute, useRouter } from "vue-router";
 import ProgressChart from "./ProgressChart.vue";
 import MissionPanel from "./MissionPanel.vue";
 import { templates, fromTemplate } from "./templates.js";
-import { expensesFor, removeActivity, categories, money, dateLabel, summary } from "./agenda.js";
+import {
+  statuses,
+  stateOf,
+  withStatus,
+  expensesFor,
+  removeActivity,
+  categories,
+  money,
+  dateLabel,
+  summary,
+} from "./agenda.js";
 
 const route = useRoute(),
   router = useRouter();
@@ -142,6 +152,7 @@ function save(p) {
       body: { ...current, plan: p },
     });
     dialog.value.close();
+    statusDialog.value.close();
   });
 }
 function change(index, item, expenses = plan.value.expenses) {
@@ -218,14 +229,20 @@ function pay(index) {
   const expenses = plan.value.expenses.map((e, i) => (i === index ? { ...e, paid: !e.paid } : e));
   save({ ...plan.value, expenses });
 }
-function toggle(i, key) {
-  const item = plan.value.items[i];
-  change(i, { ...item, [key]: !item[key] });
+const statusDialog = ref(),
+  statusDraft = ref({});
+function chooseStatus(item) {
+  error.value = "";
+  statusDraft.value = { index: item.index, state: stateOf(item), reason: item.reason || "" };
+  statusDialog.value.showModal();
+}
+function applyStatus(index, state, reason = "") {
+  return change(index, withStatus(plan.value.items[index], state, reason));
 }
 </script>
 
 <template>
-  <main class="trips" :aria-busy="busy">
+  <main class="trips" :class="{ compact: tab === 'Ringkasan' && plan }" :aria-busy="busy">
     <button v-if="plan" class="back" :disabled="busy" @click="run(back)">← Semua itinerary</button>
 
     <header class="cover">
@@ -281,7 +298,7 @@ function toggle(i, key) {
         </button>
       </div>
     </header>
-    <p v-if="error && !dialog?.open" role="alert">
+    <p v-if="error && !dialog?.open && !statusDialog?.open" role="alert">
       {{ error }} <button v-if="!plan" @click="run(back)">Coba lagi</button>
     </p>
     <template v-if="!plan">
@@ -330,7 +347,7 @@ function toggle(i, key) {
           ＋ Biaya
         </button>
         <button
-          v-else-if="editable"
+          v-else-if="editable && tab === 'Agenda'"
           class="primary"
           :disabled="busy || plan.items.length >= 300"
           @click="edit(-1)"
@@ -339,7 +356,7 @@ function toggle(i, key) {
         </button>
       </div>
       <p v-if="plan.items.length >= 300">Batas 300 kegiatan tercapai.</p>
-      <div class="metrics">
+      <div class="metrics" v-if="tab !== 'Ringkasan'">
         <section>
           Kegiatan selesai
           <h3>{{ stats.done }} / {{ stats.rows.length }}</h3>
@@ -386,13 +403,21 @@ function toggle(i, key) {
               <small>{{ categories[a.category][0] }} {{ a.transport }}</small>
               <h3>{{ a.title }}</h3>
               <div v-if="a.place">⌖ {{ a.place }}</div>
+              <p v-if="a.pause" :class="a.pause">
+                <b>{{ statuses[a.pause] }}</b> {{ a.reason }}
+              </p>
               <p v-if="a.note">{{ a.note }}</p>
               <b v-if="a.cost">{{ money(a.cost) }} · {{ a.paid ? "Lunas" : "Belum dibayar" }}</b>
             </div>
             <div class="line">
-              <button :aria-pressed="a.done" :disabled="busy || !editable" @click="toggle(a.index, 'done')">
+              <button
+                :aria-pressed="a.done"
+                :disabled="busy || !editable"
+                @click="applyStatus(a.index, a.done ? 'planned' : 'done')"
+              >
                 {{ a.done ? "✓ Selesai" : "Tandai selesai" }}
               </button>
+              <button v-if="editable" :disabled="busy" @click="chooseStatus(a)">Status ▾</button>
               <button v-if="editable" :disabled="busy" @click="edit(a.index)">Edit</button>
             </div>
           </article>
@@ -417,57 +442,76 @@ function toggle(i, key) {
         </div>
       </section>
       <template v-else>
+        <div class="overview">
+          <div>
+            <small>BERIKUTNYA</small>
+            <strong>{{
+              stats.next?.title ||
+              (stats.hold
+                ? "Menunggu jadwal baru"
+                : stats.done === stats.rows.length && stats.done
+                  ? "Semua kegiatan selesai"
+                  : "Tidak ada agenda aktif")
+            }}</strong>
+            <span v-if="stats.next">{{ dateLabel(stats.next.date) }} {{ stats.next.clock }}</span>
+          </div>
+          <div>
+            <small>TOTAL BIAYA</small><strong>{{ money(stats.total) }}</strong>
+            <span>{{
+              plan.budget
+                ? percentage(stats.total, plan.budget) + " dari " + money(plan.budget)
+                : "Tanpa anggaran"
+            }}</span>
+          </div>
+          <div :class="{ warn: plan.budget && stats.total > plan.budget }">
+            <small>{{
+              plan.budget && stats.total > plan.budget ? "MELEBIHI ANGGARAN" : "SISA ANGGARAN"
+            }}</small
+            ><strong>{{ plan.budget ? money(Math.abs(plan.budget - stats.total)) : "—" }}</strong>
+            <progress
+              v-if="plan.budget"
+              aria-label="Pemakaian anggaran"
+              :value="Math.min(plan.budget, stats.total)"
+              :max="plan.budget"
+            />
+          </div>
+        </div>
         <div class="insights">
           <ProgressChart agenda :stats="stats" :expenses="plan.expenses" />
           <ProgressChart :stats="stats" :expenses="plan.expenses" />
         </div>
-        <section>
-          <div class="charts">
-            <div
-              v-for="[name, n, total] in [
-                ['Kegiatan selesai', stats.done, stats.rows.length],
-                ['Biaya lunas', stats.paid, stats.total],
-                ['Anggaran terpakai', stats.total, plan.budget],
-              ]"
-              :key="name"
-            >
-              <div
-                class="ring"
-                :style="{
-                  '--arc': (total ? Math.min(n / total, 1) * 360 : 0) + 'deg',
-                  '--ink': total && n > total ? '#c34346' : name === 'Biaya lunas' ? '#7155bc' : '#128276',
-                }"
-              >
-                <b>{{ percentage(n, total) }}</b>
-              </div>
-              {{ name }}
-            </div>
-          </div>
-          <small>AGENDA BERIKUTNYA</small>
-          <h3>
-            {{ stats.next?.title || (stats.rows.length ? "Semua kegiatan selesai" : "Belum ada kegiatan") }}
-          </h3>
-          <p v-if="stats.next">
-            {{ dateLabel(stats.next.date) }} {{ stats.next.clock }} {{ stats.next.place || plan.destination }}
-          </p>
-          <h2>Komposisi biaya</h2>
-          <p v-if="!stats.total">Belum ada biaya tercatat.</p>
-          <div v-for="(cost, key) in stats.costs" :key="key">
-            <template v-if="cost"
-              ><div class="line">
-                <b class="grow">{{ categories[key][0] }}</b>{{ money(cost) }} ·
-                {{ percentage(cost, stats.total) }}
-              </div>
-              <progress
-                :aria-label="categories[key][0]"
-                :style="{ accentColor: categories[key][1] }"
-                :max="stats.total"
-                :value="cost"
-            /></template>
-          </div>
-        </section>
       </template>
     </template>
+
+    <dialog ref="statusDialog" @close="error = ''" @cancel="busy && $event.preventDefault()">
+      <form
+        v-if="plan"
+        @submit.prevent="applyStatus(statusDraft.index, statusDraft.state, statusDraft.reason)"
+      >
+        <h2>{{ plan.items[statusDraft.index]?.title }}</h2>
+        <label
+          >Status kegiatan<select v-model="statusDraft.state">
+            <option v-for="(name, key) in statuses" :key="key" :value="key">{{ name }}</option>
+          </select></label
+        >
+        <template v-if="['hold', 'skip'].includes(statusDraft.state)">
+          <label
+            >Alasan (opsional)<textarea
+              v-model="statusDraft.reason"
+              rows="3"
+              maxlength="300"
+              placeholder="Misalnya hujan atau jadwal berubah"
+            />
+          </label>
+          <span>Biaya tetap tercatat. Pilih Terjadwal untuk mengaktifkan kembali kegiatan.</span>
+        </template>
+        <p v-if="error" role="alert">{{ error }}</p>
+        <div class="line">
+          <button type="button" :disabled="busy" @click="statusDialog.close()">Batal</button
+          ><button class="primary" :disabled="busy">Simpan status</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog ref="dialog" @close="error = ''" @cancel="busy && $event.preventDefault()">
       <form autocomplete="off" @submit.prevent="submit">

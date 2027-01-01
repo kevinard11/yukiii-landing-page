@@ -292,35 +292,6 @@ input[type="checkbox"] {
 .focused {
   outline: 3px solid #745ec9;
 }
-.charts {
-  display: flex;
-  justify-content: space-evenly;
-  flex-wrap: wrap;
-  text-align: center;
-  gap: 16px;
-  margin: 10px 0 28px;
-  font-weight: 650;
-}
-.ring {
-  background: conic-gradient(var(--ink) var(--arc), #e6edf5 0);
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  margin: 0 auto 9px;
-}
-.ring b {
-  display: grid;
-  place-items: center;
-  width: 89px;
-  height: 89px;
-  border-radius: 50%;
-  background: white;
-  color: var(--ink);
-  font-size: 20px;
-  overflow-wrap: anywhere;
-}
 .cover .excel {
   position: absolute;
   top: 18px;
@@ -581,4 +552,136 @@ article button,
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
   gap: 14px;
   margin-bottom: 16px;
+}
+.compact {
+  padding-block: 10px;
+}
+.compact .back {
+  margin: 0 0 4px;
+}
+.compact .cover {
+  padding: 14px 80px 14px 20px;
+  border-radius: 16px;
+}
+.compact .cover div {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+}
+.compact .cover small,
+.compact .landscape {
+  display: none;
+}
+.compact .cover h1 {
+  font-size: 24px;
+  margin: 0;
+}
+.compact .cover p {
+  font-size: 14px;
+  margin: 0;
+}
+.compact .cover div button {
+  margin: 0 0 0 auto;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+.compact .excel {
+  top: 50%;
+  translate: 0 -50%;
+  width: 42px;
+  height: 42px;
+  padding: 7px;
+}
+.compact .tabs {
+  margin: 10px 0;
+}
+.compact .tabs button {
+  flex: 1;
+  padding: 8px 4px;
+}
+.overview {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  background: white;
+  border: 1px solid #dce6eb;
+  border-radius: 16px;
+  padding: 14px 0;
+  margin-bottom: 12px;
+}
+.overview div {
+  min-width: 0;
+  padding: 0 18px;
+}
+.overview div + div {
+  border-left: 1px solid #e4ecf3;
+}
+.overview strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+.overview small {
+  font-size: 11px;
+}
+.overview span {
+  color: #52647c;
+  font-size: 13px;
+}
+.overview progress {
+  margin: 4px 0 0;
+  height: 10px;
+}
+article p.hold,
+article p.skip {
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #fff2d7;
+  color: #845008;
+}
+article p.skip {
+  background: #eef1f6;
+  color: #4a556b;
+}
+@media (max-width: 700px) {
+  .compact .cover {
+    padding-block: 8px;
+  }
+  .compact .tabs {
+    margin: 5px 0;
+  }
+  .compact .insights {
+    gap: 8px;
+  }
+  .compact .cover div {
+    display: block;
+  }
+  .compact .cover div button {
+    margin-top: 5px;
+  }
+  .overview {
+    padding: 8px 0;
+    margin-bottom: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 0;
+  }
+  .overview div {
+    padding: 0 10px;
+  }
+  .overview div:first-child {
+    grid-column: 1/-1;
+  }
+  .overview strong {
+    font-size: 15px;
+  }
+  .overview small {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  article .line button {
+    font-size: 13px;
+    padding: 8px 6px;
+  }
 }

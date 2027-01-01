@@ -1,5 +1,5 @@
 import writeXlsxFile from "write-excel-file/browser";
-import { categories, fileName } from "./agenda.js";
+import { statuses, stateOf, categories, fileName } from "./agenda.js";
 
 function sheet(name, headers, widths, rows) {
   return {
@@ -28,6 +28,9 @@ export function download(plan, stats, createdAt) {
         ["Mulai", plan.start],
         ["Selesai", plan.end],
         ["Agenda selesai", stats.done + " / " + stats.rows.length],
+        ["Ditunda", stats.hold],
+        ["Dilewati", stats.skip],
+        ["Terjadwal", stats.planned],
         ["Anggaran (Rp)", plan.budget || "Belum diatur"],
         ["Total (Rp)", stats.total],
         ["Lunas (Rp)", stats.paid],
@@ -47,10 +50,11 @@ export function download(plan, stats, createdAt) {
         "Lokasi",
         "Transportasi",
         "Status",
+        "Alasan",
         "Biaya (Rp)",
         "Catatan",
       ],
-      [16, 10, 10, 36, 19, 25, 20, 16, 18, 50],
+      [16, 10, 10, 36, 19, 25, 20, 16, 36, 18, 50],
       stats.rows.map((i) => [
         i.date,
         i.clock,
@@ -59,7 +63,8 @@ export function download(plan, stats, createdAt) {
         categories[i.category][0],
         i.place,
         i.transport,
-        i.done ? "Selesai" : "Terjadwal",
+        statuses[stateOf(i)],
+        i.reason,
         i.cost,
         i.note,
       ]),
