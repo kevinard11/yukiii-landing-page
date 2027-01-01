@@ -1,10 +1,10 @@
 <script setup>
-// ref mengelola menu mobile; authSession membuat label header mengikuti status login.
+// ref mengelola menu mobile; isAuthenticated membuat label header mengikuti status login.
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import BrandMark from "./BrandMark.vue";
 import SiteThemeToggle from "./SiteThemeToggle.vue";
-import { authSession, clearAuthSession, isAuthenticated } from "../stores/authSession.js";
+import { clearAuthSession, isAuthenticated } from "../stores/authSession.js";
 import { logoutSession } from "../services/authService.js";
 
 defineProps({ dark: Boolean });
@@ -79,7 +79,7 @@ async function logout() {
           :key="item.route"
           :to="item.route"
           class="nav-icon"
-          :class="{ 'is-active': item.child && item.child === $route.name, 'login-button': item === loginItem }"
+          :class="{ 'is-active': (item.child && item.child === $route.name) || (item.route === '/playground' && $route.name === 'playground-capsah'), 'login-button': item === loginItem }"
           :aria-label="item.label"
           exact-active-class="is-active"
           @click="closeMenu"
@@ -87,7 +87,11 @@ async function logout() {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="item.icon" /></svg>
         </RouterLink>
         <template v-if="isAuthenticated">
-          <span class="signed-in-name">{{ authSession.user?.username }}</span>
+          <RouterLink class="nav-icon workspace-switch" to="/dashboard" aria-label="Ruang kerja" @click="closeMenu">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z" />
+            </svg>
+          </RouterLink>
           <button class="login-button" type="button" @click="logout">Logout</button>
         </template>
       </nav>

@@ -8,10 +8,12 @@
   border-radius: 1.2rem;
   background: color-mix(in srgb, var(--project-accent) 6%, var(--paper));
 }
-.project-dago { --project-accent: #db7956; --art-start: #ffbf98; --art-end: #f6aabd; }
+.project-capsah { --project-accent: #127666; --art-start: #80d6bd; --art-end: #ffe3a5; }
+.project-capsah .project-visual-art > span { color: #104534; font-size: 4rem; transform: rotate(-12deg); }
+.project-traffic { --project-accent: #db7956; --art-start: #ffbf98; --art-end: #f6aabd; }
 .project-smartest { --project-accent: #8d6dee; --art-start: #c3a7ff; --art-end: #9dd9ed; }
 .project-kevinside { --project-accent: #337eae; --art-start: #85b9f4; --art-end: #79dbca; }
-.project-kevinside.project-detail-card { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+.project-kevinside.project-detail-card, .project-capsah.project-detail-card { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
 .project-detail-visual {
   position: relative;
   isolation: isolate;
@@ -52,9 +54,9 @@
 }
 .project-visual-art > i, .project-visual-art > b { position: absolute; width: 170px; height: 70px; border: 1px solid #ffffffc7; border-radius: 50%; transform: rotate(-32deg); }
 .project-visual-art > b { width: 145px; height: 165px; transform: rotate(35deg); }
-.project-dago .project-visual-art > span { max-width: 104px; color: #622e25; text-align: center; }
-.project-dago .project-visual-art > i { width: 180px; height: 0; border: 0; border-top: 2px solid #98493680; transform: rotate(-11deg); }
-.project-dago .project-visual-art > b { width: 0; height: 170px; border: 0; border-left: 2px dashed #98493680; transform: rotate(-11deg); }
+.project-traffic .project-visual-art > span { max-width: 104px; color: #622e25; text-align: center; }
+.project-traffic .project-visual-art > i { width: 180px; height: 0; border: 0; border-top: 2px solid #98493680; transform: rotate(-11deg); }
+.project-traffic .project-visual-art > b { width: 0; height: 170px; border: 0; border-left: 2px dashed #98493680; transform: rotate(-11deg); }
 .project-smartest .project-visual-art > span { min-height: auto; padding: 1.1rem; background: #463276; color: #fff; font-family: ui-monospace, monospace; }
 .project-smartest .project-visual-art > i, .project-smartest .project-visual-art > b { width: 135px; height: 1px; border: 0; border-top: 1px dashed #4a388f9c; transform: rotate(45deg) translateX(-45px); }
 .project-smartest .project-visual-art > b { transform: rotate(-45deg) translateX(45px); }
@@ -93,6 +95,6 @@
 
 @media (max-width: 760px) {
   .project-list { grid-template-columns: 1fr; padding-block: 1.25rem 2.5rem; }
-  .project-kevinside.project-detail-card { grid-template-columns: 1fr; }
+  .project-kevinside.project-detail-card, .project-capsah.project-detail-card { grid-template-columns: 1fr; }
   .project-detail-visual { min-height: 180px; }
 }

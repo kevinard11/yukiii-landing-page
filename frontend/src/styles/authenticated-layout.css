@@ -33,7 +33,9 @@
 .sidebar-collapsed .authenticated-user { justify-content: center; padding-inline: 0; }
 .authenticated-topbar .global-search { min-width: 0; }
 .authenticated-topbar .authenticated-topbar-user { min-width: 0; max-width: 35%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.authenticated-logout {
+.public-switch { border: 1px solid #cdd9f5; background: #eef4ff; color: #3459aa; transition: background .16s, color .16s; }
+.public-switch:is(:hover, :focus-visible) { background: #3459aa; color: white; }
+.topbar-action {
   position: relative;
   display: grid;
   flex: 0 0 42px;
@@ -42,8 +44,9 @@
   border-radius: 12px;
   cursor: pointer;
 }
-.authenticated-logout:is(:hover, :focus-visible)::after {
+.topbar-action:is(:hover, :focus-visible)::after {
   content: attr(aria-label);
+  white-space: nowrap;
   position: absolute;
   top: calc(100% + 10px);
   padding: 7px 13px;
@@ -54,11 +57,14 @@
   font-weight: 650;
   pointer-events: none;
 }
+@media (max-width: 380px) {
+  .authenticated-topbar .authenticated-topbar-user { display: none; }
+}
 @media (max-width: 620px) {
   .authenticated-main .authenticated-topbar { gap: 7px; padding-inline: 8px; }
   .authenticated-topbar .authenticated-topbar-user { flex: 0 1 90px; }
   .authenticated-topbar-user strong { display: block; overflow: hidden; text-overflow: ellipsis; }
-  .authenticated-logout { flex-basis: 38px; height: 38px; border-radius: 12px; }
+  .topbar-action { flex-basis: 38px; height: 38px; border-radius: 12px; }
 }
 .authenticated-main { min-width: 0; min-height: 100vh; }
 .dashboard-page { min-height: 100vh; padding-bottom: 64px; }

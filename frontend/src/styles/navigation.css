@@ -140,16 +140,10 @@
   transform: translate(-50%, 0);
 }
 
-.signed-in-name {
-  min-width: 0;
-  max-width: 130px;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.main-nav .workspace-switch {
+  color: var(--blue-dark);
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
 }
-
 .menu-toggle { display: none; }
 
 /* Ruang kiri dan kanan sama agar enam tujuan utama berada di tengah layar. */
@@ -165,7 +159,7 @@
     position: absolute;
     right: 0;
   }
-  .main-nav .signed-in-name {
+  .main-nav .workspace-switch {
     position: absolute;
     right: 90px;
   }
