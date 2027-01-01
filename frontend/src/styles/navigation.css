@@ -97,6 +97,22 @@
   box-shadow: 0 5px 14px #3158d42b;
 }
 
+/* Login berupa tautan biru, sedangkan kedua tombol keluar memakai aksen merah. */
+.authenticated-topbar .authenticated-logout,
+.main-nav button.login-button {
+  border: 1px solid #f1b9c0;
+  background: #fff1f3;
+  color: #ad2640;
+  transition: background .16s, color .16s, box-shadow .16s;
+}
+.authenticated-topbar .authenticated-logout:is(:hover, :focus-visible),
+.main-nav button.login-button:is(:hover, :focus-visible) {
+  background: #b42340;
+  border-color: #b42340;
+  color: white;
+  box-shadow: 0 4px 12px #ad264029;
+}
+
 /* Label mengambang di bawah indikator tanpa menggeser konten halaman. */
 .nav-icon::before {
   content: attr(aria-label);

@@ -39,13 +39,9 @@
   flex: 0 0 42px;
   height: 42px;
   place-items: center;
-  border: none;
-  border-radius: 14px;
-  background: #3158d4;
-  color: white;
+  border-radius: 12px;
   cursor: pointer;
 }
-.authenticated-logout:is(:hover, :focus-visible) { background: #213eaa; box-shadow: 0 5px 14px #3158d42b; }
 .authenticated-logout:is(:hover, :focus-visible)::after {
   content: attr(aria-label);
   position: absolute;

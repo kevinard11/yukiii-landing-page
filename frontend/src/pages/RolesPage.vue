@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { assignRole, deleteRole, listPermissions, listRoleAssignees, listRoles, saveRole } from "../services/rbacService.js";
 import { authSession } from "../stores/authSession.js";
+import { menuLabels } from "../router/privateNavigation.js";
 import { can } from "../stores/permissions.js";
 import TOTPSettings from "../components/TOTPSettings.vue";
 import "../styles/roles-page.css";
@@ -21,13 +22,11 @@ const isAdmin = computed(() => authSession.user?.role?.role_name === "admin");
 const selectedRole = computed(() => roles.value.find((role) => role.role_id === selected.value));
 const actionLabels = { revoke: "Cabut sesi", read: "Baca", create: "Buat", edit: "Edit", delete: "Hapus", assign: "Tetapkan role", restore: "Pulihkan", read_shared: "Baca snippet bersama" };
 const featureLabels = {
-  exams: "Ujian Soal", roles: "RBAC", calendar: "Kalender", todos: "To-Do", pages: "Pages", albums: "Album", snippets: "Snippet",
-  dashboard: "Dashboard", dashboard_calendar: "Dashboard · Kalender", audit_logs: "Audit Log", healthcheck_backend: "Healthcheck · Backend",
-  sessions: "Sesi pengguna",
-  healthcheck_minesweeper: "Healthcheck · Minesweeper", minesweeper: "Minesweeper", capsah: "Capsah",
+  ...menuLabels,
+  dashboard_calendar: "Dashboard · Kalender", sessions: "Sesi pengguna",
+  healthcheck_backend: "Healthcheck · Backend", healthcheck_minesweeper: "Healthcheck · Minesweeper",
   healthcheck_frontend: "Healthcheck · Frontend", healthcheck_nginx: "Healthcheck · Nginx", healthcheck_traefik: "Healthcheck · Traefik",
   healthcheck_minio: "Healthcheck · MinIO", healthcheck_wazuh: "Healthcheck · Wazuh",
-  trash: "Trash", system: "System",
 };
 
 function managesAccess(role) {
