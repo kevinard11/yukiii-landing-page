@@ -321,6 +321,11 @@ function deleteDay() {
   removeDay(doc.value, dayIndex.value);
   dayIndex.value = Math.min(dayIndex.value, days.value.length - 1);
 }
+function toggleManualDay(manual) {
+  if (manual) doc.value.fields.dayText = formatted.value.day;
+  else delete doc.value.fields.dayText;
+  select("day");
+}
 function changeDay(input, index) {
   if (input.value && input.validity.valid) days.value[index].fields.day = input.value;
   else input.value = days.value[index].fields.day;
@@ -338,7 +343,7 @@ const bind = computed(() => ({
   editable: editable.value,
   onFocus: select,
   onEdit: (name, value) => {
-    doc.value.fields[name] = value;
+    doc.value.fields[name === "day" ? "dayText" : name] = value;
   },
 }));
 </script>
@@ -651,6 +656,30 @@ const bind = computed(() => ({
                     :placeholder="k === 'attachment' ? formatted.attachment : ''"
                   />
                 </label>
+                <template v-if="k === 'day'">
+                  <label
+                    ><input
+                      type="checkbox"
+                      :checked="doc.fields.dayText != null"
+                      @change="toggleManualDay($event.target.checked)"
+                    />
+                    Tulis manual hari dan tanggal</label
+                  >
+                  <template v-if="doc.fields.dayText != null">
+                    <label
+                      >Hari, tanggal pada surat
+                      <textarea
+                        rows="3"
+                        v-model="doc.fields.dayText"
+                        @focus="select('day')"
+                        :placeholder="formatted.day"
+                      />
+                    </label>
+                    <small
+                      >Hanya untuk surat utama. Kosongkan untuk mengikuti jadwal kegiatan.</small
+                    >
+                  </template>
+                </template>
                 <TimePicker v-if="k === 'time'" v-model="doc.fields.time" letter />
               </template>
               <label v-if="file.invitation"
@@ -822,8 +851,12 @@ const bind = computed(() => ({
                       :key="k"
                     >
                       <span>{{ title }}</span><span>:</span
-                      ><span v-if="k === 'day'">{{ formatted.day }}</span
-                      ><F v-else v-bind="bind" :name="k" />
+                      ><F
+                        v-bind="bind"
+                        :name="k"
+                        :value="k === 'day' ? formatted.day : undefined"
+                        :label="k === 'day' ? 'Hari, tanggal' : undefined"
+                      />
                     </div>
                     <p><F v-bind="bind" name="closing" /></p>
                   </template>

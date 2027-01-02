@@ -124,14 +124,19 @@ export function removeDay(d, index) {
     d.agenda = first.agenda;
   }
 }
+function letterDay(d) {
+  const dates = scheduleDays(d).map((day) => day.fields.day);
+  const consecutive =
+    dates.length > 1 && dates.every((date, i) => i === 0 || date === shiftDay(dates[i - 1]));
+  if (consecutive) return dateText(dates[0], true) + " s.d. " + dateText(dates.at(-1), true);
+  return dates.map((date) => dateText(date, true)).join("; ");
+}
 export function values(d) {
   const f = d.fields;
   return {
     ...f,
     date: dateText(f.date),
-    day: scheduleDays(d)
-      .map((day) => dateText(day.fields.day, true))
-      .join("; "),
+    day: f.dayText?.trim() || letterDay(d),
     attachment:
       f.attachment ||
       ["–", "1 (satu) berkas", "2 (dua) berkas"][Number(d.guests) + Number(d.schedule)],
