@@ -8,6 +8,7 @@ import {
   addDay,
   removeDay,
   scheduleDays,
+  separateDate,
 } from "../src/pages/documents/model.js";
 import { mayOpenRoute, menuLabels } from "../src/router/privateNavigation.js";
 it("menjaga nama file sesuai tanggal pembuatan dan membersihkan pemisah path", () => {
@@ -141,4 +142,16 @@ it("meringkas hanya tanggal berurutan dan memisahkan teks surat dari lampiran", 
   year.fields.day = "2026-12-31";
   addDay(year);
   expect(values(year).day).toBe("Kamis, 31 Desember 2026 s.d. Jumat, 1 Januari 2027");
+});
+
+it("memisahkan tanggal bila lebar nomor dan tanggal melebihi ruang satu baris", () => {
+  const d = fresh("Undangan");
+  d.fields.date = "2027-01-02";
+  const measure = (text) => text.length * 6;
+  d.fields.number = "123/X";
+  expect(separateDate(d, measure)).toBe(false);
+  d.fields.number = "B-12345/DJTPD/DIPD/UNDANGAN/KEGIATAN/09/2027";
+  expect(separateDate(d, measure)).toBe(true);
+  d.fields.number = "123/X";
+  expect(separateDate(d, measure)).toBe(false);
 });

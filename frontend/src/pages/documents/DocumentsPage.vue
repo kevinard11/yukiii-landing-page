@@ -9,6 +9,7 @@ import {
   filename,
   values,
   duplicateDraft,
+  separateDate,
   scheduleDays,
   shiftDay,
   addDay,
@@ -108,6 +109,7 @@ const fields = computed(() =>
     ? Object.entries(labels)
     : [["event", "Nama acara untuk file"], ...file.value.fields],
 );
+const stacked = computed(() => separateDate(doc.value));
 const formatted = computed(() => values(doc.value));
 const active = computed(() => doc.value.styles[selected.value] || {});
 const sections = computed(() =>
@@ -849,7 +851,7 @@ const bind = computed(() => ({
                         >
                       </div>
                     </div>
-                    <div class="stamp"><F v-bind="bind" name="city" />, {{ formatted.date }}</div>
+                    <div class="stamp" :class="{ stacked }"><F v-bind="bind" name="city" />, {{ formatted.date }}</div>
                     <div v-for="k in ['number', 'nature', 'attachment', 'subject']" :key="k">
                       <span class="key">{{ k === "number" ? "Nomor" : labels[k] }}</span> :
                       <F
@@ -884,7 +886,7 @@ const bind = computed(() => ({
                     <p><F v-bind="bind" name="closing" /></p>
                   </template>
                   <template v-else>
-                    <div class="annex">
+                    <div class="annex" :class="{ shifted: stacked && (page === 1 || !doc.guests) }">
                       Lampiran {{ page === 1 || !doc.guests ? "I" : "II" }} :
                       <F v-bind="bind" name="subject" /><br />Nomor :
                       <F v-bind="bind" name="number" /><br />Tanggal : {{ formatted.date }}
