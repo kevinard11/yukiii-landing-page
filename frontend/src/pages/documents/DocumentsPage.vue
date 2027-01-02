@@ -3,7 +3,18 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, shallowRef } from "vu
 import { onBeforeRouteLeave } from "vue-router";
 import { requestJson, requestFormData } from "../../services/apiClient.js";
 import { can } from "../../stores/permissions.js";
-import { labels, lists, filename, values, duplicateDraft } from "./model.js";
+import {
+  labels,
+  lists,
+  filename,
+  values,
+  duplicateDraft,
+  scheduleDays,
+  shiftDay,
+  addDay,
+  removeDay,
+  dateText,
+} from "./model.js";
 import { template, exportWord } from "./word.js";
 import CatalogButton from "./CatalogButton.vue";
 import DateColor from "./DateColor.vue";
@@ -130,6 +141,7 @@ function open(id, kind, draftId, readOnly = false) {
     if (t.invitation)
       for (const key of ["internal", "external"])
         model[key] = model[key].map(([name]) => [cleanGuest(name)]);
+    dayIndex.value = 0;
     preview.value = readOnly;
     expanded.value = "";
     file.value = t;
@@ -173,6 +185,7 @@ function undo(from, to) {
   to.push(previous);
   restoring = true;
   doc.value = JSON.parse(from.pop());
+  dayIndex.value = Math.min(dayIndex.value, days.value.length - 1);
 }
 async function save() {
   clearTimeout(timer);
@@ -294,6 +307,37 @@ const guestLists = computed(() => ({
   internal: guestLines(doc.value.internal),
   external: guestLines(doc.value.external),
 }));
+const dayIndex = ref(0);
+const days = computed(() => scheduleDays(doc.value));
+const activeDay = computed(() => days.value[dayIndex.value] || days.value[0]);
+const listOwner = computed(() => (section.value === "Kegiatan" ? activeDay.value : doc.value));
+function appendDay() {
+  addDay(doc.value);
+  dayIndex.value = days.value.length - 1;
+}
+function deleteDay(index) {
+  const date = dateText(days.value[index].fields.day, true);
+  if (!confirm("Hapus tanggal " + date + " beserta seluruh kegiatannya dari Surat dan Kegiatan?"))
+    return;
+  removeDay(doc.value, index);
+  dayIndex.value = Math.min(dayIndex.value - Number(index < dayIndex.value), days.value.length - 1);
+}
+function dateBounds(index) {
+  const list = days.value;
+  return {
+    min: index ? shiftDay(list[index - 1].fields.day) : undefined,
+    max: list[index + 1] ? shiftDay(list[index + 1].fields.day, -1) : undefined,
+  };
+}
+function toggleManualDay(manual) {
+  if (manual) doc.value.fields.dayText = formatted.value.day;
+  else delete doc.value.fields.dayText;
+  select("day");
+}
+function changeDay(input, index) {
+  if (input.value && input.validity.valid) days.value[index].fields.day = input.value;
+  else input.value = days.value[index].fields.day;
+}
 const visibleLists = computed(() =>
   section.value === "Paraf"
     ? ["sign", ...(doc.value.shared ? [] : ["second"])]
@@ -307,7 +351,7 @@ const bind = computed(() => ({
   editable: editable.value,
   onFocus: select,
   onEdit: (name, value) => {
-    doc.value.fields[name] = value;
+    doc.value.fields[name === "day" ? "dayText" : name] = value;
   },
 }));
 </script>
@@ -389,7 +433,10 @@ const bind = computed(() => ({
       </div>
     </header>
     <p class="privacy">
-      <strong>Server KevInside tidak menerima atau menyimpan file DOCX dan PDF hasil unduhan Anda.</strong>
+      <strong
+        >Server KevInside tidak menerima atau menyimpan file DOCX dan PDF hasil unduhan
+        Anda.</strong
+      >
       Browser Anda membuat file tersebut di perangkat Anda. KevInside menyimpan isi draft di server,
       termasuk nama penerima dan jadwal, agar Anda dapat membuka, mengedit, dan menduplikasi draft.
     </p>
@@ -591,8 +638,34 @@ const bind = computed(() => ({
           </nav>
           <fieldset :disabled="!editable">
             <template v-if="section === 'Surat'">
-              <template v-for="[k, label] in fields" :key="k"
-                ><label
+              <template v-for="[k, label] in fields" :key="k">
+                <div v-if="k === 'day'" class="letter-days">
+                  <strong>{{ label }} · {{ days.length }} hari</strong>
+                  <div v-for="(day, i) in days" :key="i" class="letter-date">
+                    <span>{{ i + 1 }}.</span>
+                    <input
+                      type="date"
+                      :value="day.fields.day"
+                      :aria-label="'Tanggal hari ke-' + (i + 1)"
+                      v-bind="dateBounds(i)"
+                      @focus="
+                        dayIndex = i;
+                        select(k);
+                      "
+                      @change="changeDay($event.target, i)"
+                    />
+                    <CatalogButton
+                      v-if="days.length > 1"
+                      icon="remove"
+                      :label="'Hapus hari ke-' + (i + 1)"
+                      @click="deleteDay(i)"
+                    />
+                  </div>
+                  <button class="primary" @click="appendDay" :disabled="!days.at(-1).fields.day">
+                    ＋ Tambah hari
+                  </button>
+                </div>
+                <label v-else
                   >{{ label }}
                   <textarea
                     v-if="['opening', 'closing'].includes(k) || k.startsWith('custom_')"
@@ -609,6 +682,30 @@ const bind = computed(() => ({
                     :placeholder="k === 'attachment' ? formatted.attachment : ''"
                   />
                 </label>
+                <template v-if="k === 'day'">
+                  <label
+                    ><input
+                      type="checkbox"
+                      :checked="doc.fields.dayText != null"
+                      @change="toggleManualDay($event.target.checked)"
+                    />
+                    Tulis manual hari dan tanggal</label
+                  >
+                  <template v-if="doc.fields.dayText != null">
+                    <label
+                      >Hari, tanggal pada surat
+                      <textarea
+                        rows="3"
+                        v-model="doc.fields.dayText"
+                        @focus="select('day')"
+                        :placeholder="formatted.day"
+                      />
+                    </label>
+                    <small
+                      >Hanya untuk surat utama. Kosongkan untuk mengikuti jadwal kegiatan.</small
+                    >
+                  </template>
+                </template>
                 <TimePicker v-if="k === 'time'" v-model="doc.fields.time" letter />
               </template>
               <label v-if="file.invitation"
@@ -626,7 +723,32 @@ const bind = computed(() => ({
               <label v-if="section === 'Kegiatan'"
                 ><input type="checkbox" v-model="doc.schedule" /> Sertakan susunan kegiatan</label
               >
-              <DateColor v-if="section === 'Kegiatan' && doc.schedule" v-model="doc.dateInk" />
+              <template v-if="section === 'Kegiatan'">
+                <div class="row">
+                  <label class="day-select"
+                    >Hari kegiatan
+                    <select v-model.number="dayIndex">
+                      <option v-for="(day, i) in days" :key="i" :value="i">
+                        {{ i + 1 }} · {{ dateText(day.fields.day, true) }}
+                      </option>
+                    </select>
+                  </label>
+                  <button class="primary" @click="appendDay" :disabled="!days.at(-1).fields.day">
+                    ＋ Tambah hari
+                  </button>
+                  <button v-if="days.length > 1" @click="deleteDay(dayIndex)">Hapus hari</button>
+                </div>
+                <label
+                  >Tanggal hari ke-{{ dayIndex + 1 }}
+                  <input
+                    type="date"
+                    :value="activeDay.fields.day"
+                    v-bind="dateBounds(dayIndex)"
+                    @change="changeDay($event.target, dayIndex)"
+                  />
+                </label>
+                <DateColor v-if="doc.schedule" :key="dayIndex" v-model="activeDay.dateInk" />
+              </template>
               <template v-if="section === 'Paraf'">
                 <label><input type="checkbox" v-model="doc.showSign" /> Paraf surat</label>
                 <label><input type="checkbox" v-model="doc.showSecond" /> Paraf lampiran</label>
@@ -634,27 +756,27 @@ const bind = computed(() => ({
                   ><input type="checkbox" v-model="doc.shared" /> Gunakan daftar yang sama</label
                 >
               </template>
-              <section v-for="key in visibleLists" :key="key">
-                <h3>{{ lists[key][0] }} · {{ doc[key].length }}</h3>
+              <section v-for="key in visibleLists" :key="key + (key === 'agenda' ? dayIndex : '')">
+                <h3>{{ lists[key][0] }} · {{ listOwner[key].length }}</h3>
                 <GuestImport
                   v-if="section === 'Undangan'"
-                  v-model:rows="doc[key]"
+                  v-model:rows="listOwner[key]"
                   :label="lists[key][0]"
                 />
-                <div class="entry" v-for="(row, i) in doc[key]" :key="i">
+                <div class="entry" v-for="(row, i) in listOwner[key]" :key="i">
                   <div class="row">
                     <b>{{ i + 1 }}</b>
-                    <button :disabled="!i" @click="move(doc[key], i, -1)" aria-label="Naik">
+                    <button :disabled="!i" @click="move(listOwner[key], i, -1)" aria-label="Naik">
                       ↑
                     </button>
                     <button
-                      :disabled="i === doc[key].length - 1"
-                      @click="move(doc[key], i, 1)"
+                      :disabled="i === listOwner[key].length - 1"
+                      @click="move(listOwner[key], i, 1)"
                       aria-label="Turun"
                     >
                       ↓
                     </button>
-                    <button @click="move(doc[key], i, 0)">Hapus</button>
+                    <button @click="move(listOwner[key], i, 0)">Hapus</button>
                   </div>
                   <input
                     v-for="(v, j) in row"
@@ -666,7 +788,7 @@ const bind = computed(() => ({
                   />
                   <TimePicker v-if="key === 'agenda'" v-model="row[0]" />
                 </div>
-                <button @click="doc[key].push(lists[key].slice(1).map(() => ''))">
+                <button @click="listOwner[key].push(lists[key].slice(1).map(() => ''))">
                   ＋ Tambah {{ lists[key][0] }}
                 </button>
               </section>
@@ -752,8 +874,12 @@ const bind = computed(() => ({
                       :key="k"
                     >
                       <span>{{ title }}</span><span>:</span
-                      ><span v-if="k === 'day'">{{ formatted.day }}</span
-                      ><F v-else v-bind="bind" :name="k" />
+                      ><F
+                        v-bind="bind"
+                        :name="k"
+                        :value="k === 'day' ? formatted.day : undefined"
+                        :label="k === 'day' ? 'Hari, tanggal' : undefined"
+                      />
                     </div>
                     <p><F v-bind="bind" name="closing" /></p>
                   </template>
@@ -785,14 +911,19 @@ const bind = computed(() => ({
                           <th>Kegiatan</th>
                           <th>Keterangan</th>
                         </tr>
-                        <tr>
-                          <th colspan="3" class="date-row" :style="dateColor(doc.dateInk)">
-                            {{ formatted.day }}
+                      </thead>
+                      <tbody v-for="(day, index) in days" :key="index">
+                        <tr class="day-heading">
+                          <th
+                            scope="rowgroup"
+                            colspan="3"
+                            class="date-row"
+                            :style="dateColor(day.dateInk)"
+                          >
+                            {{ dateText(day.fields.day, true) }}
                           </th>
                         </tr>
-                      </thead>
-                      <tbody>
-                        <tr v-for="(r, i) in doc.agenda" :key="i">
+                        <tr v-for="(r, i) in day.agenda" :key="i">
                           <td v-for="(v, j) in r" :key="j">{{ v }}</td>
                         </tr>
                       </tbody>

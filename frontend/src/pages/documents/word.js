@@ -1,7 +1,7 @@
 import { dateColor } from "./dateColor.js";
 import { guestLines } from "./guests.js";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
-import { fresh, values } from "./model.js";
+import { fresh, values, scheduleDays, dateText } from "./model.js";
 const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const all = (el, name) => Array.from(el.getElementsByTagNameNS(ns, name));
 const text = (el) =>
@@ -148,10 +148,23 @@ function set(p, s, style = {}) {
     }
   }
 }
-function table(node, skip, data) {
-  const original = all(node, "tr").slice(skip);
+function setDateRow(tr, day) {
+  const dateCell = cells(tr)[0];
+  const { backgroundColor, color } = dateColor(day.dateInk);
+  const props = all(dateCell, "tcPr")[0] || element(dateCell, "tcPr");
+  const shading = all(props, "shd")[0] || element(props, "shd", "clear");
+  shading.removeAttributeNS(ns, "themeFill");
+  shading.setAttributeNS(ns, "w:fill", backgroundColor.slice(1));
+  const dateParagraph = all(dateCell, "p")[0];
+  set(dateParagraph, dateText(day.fields.day, true));
+  for (const run of all(dateParagraph, "rPr")) {
+    all(run, "color").forEach((node) => node.remove());
+    element(run, "color", color.slice(1));
+  }
+}
+function appendRows(node, templateRow, data) {
   for (const row of data) {
-    const tr = original[0].cloneNode(true);
+    const tr = templateRow.cloneNode(true);
     all(tr, "trHeight").forEach((h) => h.remove());
     cells(tr).forEach((cell, i) => {
       const [p, ...extra] = all(cell, "p");
@@ -160,6 +173,10 @@ function table(node, skip, data) {
     });
     node.append(tr);
   }
+}
+function table(node, skip, data) {
+  const original = all(node, "tr").slice(skip);
+  appendRows(node, original[0], data);
   original.forEach((x) => x.remove());
 }
 function invitation(body, d) {
@@ -217,19 +234,17 @@ function invitation(body, d) {
       }
       b.slice(from, end + 1).forEach((p) => p.remove());
     }
-  const dateCell = cells(all(b[68], "tr")[1])[0];
-  const { backgroundColor, color } = dateColor(d.dateInk);
-  const props = all(dateCell, "tcPr")[0] || element(dateCell, "tcPr");
-  const shading = all(props, "shd")[0] || element(props, "shd", "clear");
-  shading.removeAttributeNS(ns, "themeFill");
-  shading.setAttributeNS(ns, "w:fill", backgroundColor.slice(1));
-  const dateParagraph = all(dateCell, "p")[0];
-  set(dateParagraph, f.day);
-  for (const run of all(dateParagraph, "rPr")) {
-    all(run, "color").forEach((node) => node.remove());
-    element(run, "color", color.slice(1));
+  if (d.schedule) {
+    const [, heading, ...original] = all(b[68], "tr");
+    for (const day of scheduleDays(d)) {
+      const tr = heading.cloneNode(true);
+      setDateRow(tr, day);
+      b[68].append(tr);
+      appendRows(b[68], original[0], day.agenda);
+    }
+    heading.remove();
+    original.forEach((row) => row.remove());
   }
-  table(b[68], 2, d.agenda);
   // Pindahkan section terakhir bila lampiran dimatikan supaya tidak mencetak halaman kosong.
   const sections = [all(b[24], "sectPr")[0], all(b[61], "sectPr")[0], b[70]];
   for (const sec of sections)

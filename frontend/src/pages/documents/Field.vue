@@ -1,8 +1,15 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { labels } from "./model.js";
-const props = defineProps({ doc: Object, name: String, label: String, editable: Boolean });
+const props = defineProps({
+  doc: Object,
+  value: String,
+  name: String,
+  label: String,
+  editable: Boolean,
+});
 const emit = defineEmits(["focus", "edit"]);
+const editing = ref(false);
 const style = computed(() => props.doc.styles[props.name] || {});
 // Isi selalu teks biasa. Jangan menyisipkan HTML yang berasal dari dokumen.
 function sync(el, binding) {
@@ -15,9 +22,15 @@ const vTextField = { mounted: sync, updated: sync };
     role="textbox"
     :aria-label="'Pratinjau ' + (label || labels[name])"
     :data-label="label || labels[name]"
-    v-text-field="doc.fields[name]"
+    v-text-field="
+      editing && name === 'day' ? (doc.fields.dayText ?? value) : (value ?? doc.fields[name])
+    "
     :contenteditable="editable ? 'plaintext-only' : 'false'"
-    @focus="emit('focus', name)"
+    @focus="
+      editing = true;
+      emit('focus', name);
+    "
+    @blur="editing = false"
     @input="emit('edit', name, $event.target.innerText)"
     :style="{
       fontWeight: style.b ? 'bold' : undefined,
