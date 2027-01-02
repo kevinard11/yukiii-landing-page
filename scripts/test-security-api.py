@@ -5,6 +5,7 @@ import http.cookiejar
 import hashlib
 import json
 import os
+from pathlib import Path
 import secrets
 import struct
 import zlib
@@ -163,6 +164,15 @@ carol.login("security_carol", password)
 sessions = alice.call("GET", "/sessions", 200)["sessions"]
 assert len(sessions) == 2 and sum(s["current"] for s in sessions) == 1
 # Draft pribadi, kontrol revisi dan penghapusan logis.
+template_path = "/api/documents/templates/0/file"
+public.call("GET", template_path, 401)
+with alice.opener.open(BASE + template_path, timeout=15) as response:
+    assert response.headers.get_content_type() == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    assert response.headers.get_content_disposition() == "attachment"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert "no-store" in response.headers["Cache-Control"]
+    assert response.read() == (Path(__file__).resolve().parents[1] / "backend/internal/documents/undangan.docx").read_bytes()
+
 docs = "/api/documents/drafts"
 public.call("GET", docs, 401)
 doc = dict(title="Surat contoh", state={"fields": {"event": "Surat contoh"}})

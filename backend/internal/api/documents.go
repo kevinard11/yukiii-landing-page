@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"example.com/starter/backend/internal/documents"
@@ -51,7 +52,7 @@ func (h DocumentHandler) serve(w http.ResponseWriter, r *http.Request) {
 					w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 					w.Header().Set("Content-Disposition", "attachment; filename=template.docx")
 					w.Header().Set("X-Content-Type-Options", "nosniff")
-					_, _ = w.Write(data)
+					http.ServeContent(w, r, "template.docx", time.Time{}, bytes.NewReader(data))
 					return
 				}
 			} else {
