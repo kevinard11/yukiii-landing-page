@@ -187,6 +187,15 @@ func requestEntity(path string) (string, *int64) {
 			return "sessions", &id
 		}
 	}
+	if len(parts) >= 3 && parts[0] == "api" && parts[1] == "documents" {
+		entity := "document_" + parts[2]
+		if len(parts) >= 4 {
+			if id, err := strconv.ParseInt(parts[3], 10, 64); err == nil {
+				return entity, &id
+			}
+		}
+		return entity, nil
+	}
 	// API role memakai prefix /api/rbac. Simpan ID target dari route untuk penelusuran audit.
 	if len(parts) >= 3 && parts[0] == "api" && parts[1] == "rbac" {
 		switch parts[2] {

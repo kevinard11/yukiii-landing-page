@@ -131,6 +131,11 @@ func featurePermission(method, path string) (string, string) {
 			return "calendar", "edit"
 		}
 		feature = "calendar"
+	case strings.HasPrefix(path, "/api/documents/"):
+		if strings.HasPrefix(path, "/api/documents/templates") && method != http.MethodGet {
+			return "documents", "templates"
+		}
+		feature = "documents"
 	case path == "/api/trips/agenda" || path == "/api/trips" || path == "/api/trips/{trip_id}":
 		feature = "trips"
 	case path == "/api/resolutions/{year}" || path == "/api/resolutions/links/{kind}":

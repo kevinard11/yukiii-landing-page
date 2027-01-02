@@ -20,7 +20,7 @@ const message = ref("");
 const error = ref("");
 const isAdmin = computed(() => authSession.user?.role?.role_name === "admin");
 const selectedRole = computed(() => roles.value.find((role) => role.role_id === selected.value));
-const actionLabels = { revoke: "Cabut sesi", read: "Baca", create: "Buat", edit: "Edit", delete: "Hapus", assign: "Tetapkan role", restore: "Pulihkan", read_shared: "Baca snippet bersama" };
+const actionLabels = { templates: "Kelola template", revoke: "Cabut sesi", read: "Baca", create: "Buat", edit: "Edit", delete: "Hapus", assign: "Tetapkan role", restore: "Pulihkan", read_shared: "Baca snippet bersama" };
 const featureLabels = {
   ...menuLabels,
   dashboard_calendar: "Dashboard · Kalender", sessions: "Sesi pengguna",
