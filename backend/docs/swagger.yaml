@@ -2633,9 +2633,13 @@ paths:
           description: Created
           schema:
             $ref: '#/definitions/documents.Template'
+        "403":
+          description: Unggah template dinonaktifkan
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Unggah template DOCX pribadi
+      summary: Unggah template DOCX pribadi (dinonaktifkan)
       tags:
       - Draft Dokumen
   /api/documents/templates/{document_id}:

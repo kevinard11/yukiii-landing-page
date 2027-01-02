@@ -1531,7 +1531,7 @@ const docTemplate = `{
                 "tags": [
                     "Draft Dokumen"
                 ],
-                "summary": "Unggah template DOCX pribadi",
+                "summary": "Unggah template DOCX pribadi (dinonaktifkan)",
                 "parameters": [
                     {
                         "type": "string",
@@ -1553,6 +1553,12 @@ const docTemplate = `{
                         "description": "Created",
                         "schema": {
                             "$ref": "#/definitions/documents.Template"
+                        }
+                    },
+                    "403": {
+                        "description": "Unggah template dinonaktifkan",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
                         }
                     }
                 }

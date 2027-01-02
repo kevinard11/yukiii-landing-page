@@ -14,7 +14,10 @@ import (
 	"unicode/utf8"
 )
 
-type DocumentHandler struct{ Store documents.Store }
+type DocumentHandler struct {
+	Store               documents.Store
+	AllowTemplateUpload bool
+}
 
 func labelOK(s string) bool {
 	return strings.TrimSpace(s) != "" && utf8.RuneCountInString(s) <= 120 && !strings.ContainsRune(s, 0)
@@ -59,6 +62,11 @@ func (h DocumentHandler) serve(w http.ResponseWriter, r *http.Request) {
 				result, err = h.Store.Templates(ctx, uid)
 			}
 		case "POST":
+			// Tolak sebelum membaca berkas atau membuat file sementara multipart.
+			if !h.AllowTemplateUpload {
+				fail(http.StatusForbidden, "Unggah template dinonaktifkan.")
+				return
+			}
 			r.Body = http.MaxBytesReader(w, r.Body, documents.MaxSize+16384)
 			if r.ParseMultipartForm(documents.MaxSize+16384) != nil {
 				fail(400, "Gunakan DOCX hingga 5 MiB.")
@@ -138,7 +146,8 @@ func (h DocumentHandler) serve(w http.ResponseWriter, r *http.Request) {
 // @Router /api/documents/templates [get]
 func (h DocumentHandler) Templates(w http.ResponseWriter, r *http.Request) { h.serve(w, r) }
 
-// @Summary Unggah template DOCX pribadi
+// @Summary Unggah template DOCX pribadi (dinonaktifkan)
+// @Failure 403 {object} ErrorResponse "Unggah template dinonaktifkan"
 // @Tags Draft Dokumen
 // @Security BearerAuth
 // @Accept multipart/form-data

@@ -18,6 +18,20 @@ nav {
   justify-content: space-between;
   margin-bottom: 18px;
 }
+.privacy {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-left: 3px solid #087365;
+  border-radius: 6px;
+  background: #ecf8f5;
+  color: #304f55;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.privacy strong {
+  display: block;
+  color: #075c53;
+}
 h1,
 h2,
 h3 {

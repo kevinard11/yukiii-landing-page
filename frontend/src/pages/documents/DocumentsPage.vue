@@ -388,6 +388,11 @@ const bind = computed(() => ({
         </button>
       </div>
     </header>
+    <p class="privacy">
+      <strong>Server KevInside tidak menerima atau menyimpan file DOCX dan PDF hasil unduhan Anda.</strong>
+      Browser Anda membuat file tersebut di perangkat Anda. KevInside menyimpan isi draft di server,
+      termasuk nama penerima dan jadwal, agar Anda dapat membuka, mengedit, dan menduplikasi draft.
+    </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="busy" role="status">Memuat dokumen…</p>
     <template v-if="!doc">

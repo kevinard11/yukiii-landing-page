@@ -166,6 +166,8 @@ assert len(sessions) == 2 and sum(s["current"] for s in sessions) == 1
 # Draft pribadi, kontrol revisi dan penghapusan logis.
 template_path = "/api/documents/templates/0/file"
 public.call("GET", template_path, 401)
+blocked = alice.call("POST", "/api/documents/templates", 403, multipart=b"test")
+assert blocked["error"] == "Unggah template dinonaktifkan."
 with alice.opener.open(BASE + template_path, timeout=15) as response:
     assert response.headers.get_content_type() == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     assert response.headers.get_content_disposition() == "attachment"
