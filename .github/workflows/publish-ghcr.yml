@@ -27,9 +27,6 @@ jobs:
           - app: backend
             context: backend
             target: k3s
-          - app: frontend
-            context: frontend
-            target: k3s
           - app: migrations
             context: database
             target: runtime
@@ -78,3 +75,93 @@ jobs:
             org.opencontainers.image.revision=${{ github.event.pull_request.merge_commit_sha }}
           cache-from: type=gha,scope=ghcr-${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=ghcr-${{ matrix.app }}
+
+  # npm ci menjalankan biner sesuai CPU. Gunakan runner asli untuk setiap arsitektur.
+  frontend-build:
+    name: Build frontend ${{ matrix.arch }}
+    if: github.event.pull_request.merged == true
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/frontend" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        id: build
+        with:
+          context: ./frontend
+          target: k3s
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.pull_request.merge_commit_sha }}
+          cache-from: type=gha,scope=ghcr-frontend-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=ghcr-frontend-${{ matrix.arch }}
+      - name: Save image digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "$DIGEST" > "${{ matrix.arch }}.digest"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-${{ matrix.arch }}-digest
+          path: ${{ matrix.arch }}.digest
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  frontend-publish:
+    name: Publish frontend
+    needs: frontend-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frontend-*-digest
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish and verify both platforms
+        env:
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/frontend"
+          tag="$image:sha-$MERGE_SHA"
+          sources=()
+          for arch in amd64 arm64; do
+            digest=$(cat "$arch.digest")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            sources+=("$image@$digest")
+          done
+          docker buildx imagetools create --tag "$tag" "${sources[@]}"
+          docker buildx imagetools inspect --raw "$tag" | jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture]
+            | sort == ["amd64", "arm64"]'
