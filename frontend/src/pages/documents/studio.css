@@ -338,6 +338,19 @@ table {
   width: 100%;
   table-layout: fixed;
 }
+.letter-days {
+  font-size: 13px;
+}
+.letter-date {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 7px 0;
+}
+.letter-date input[type="date"] {
+  margin: 0;
+  flex: 1;
+}
 .day-select,
 .day-select select {
   width: 100%;

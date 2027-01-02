@@ -315,11 +315,19 @@ function appendDay() {
   addDay(doc.value);
   dayIndex.value = days.value.length - 1;
 }
-function deleteDay() {
-  if (!confirm("Hapus semua kegiatan pada " + dateText(activeDay.value.fields.day, true) + "?"))
+function deleteDay(index) {
+  const date = dateText(days.value[index].fields.day, true);
+  if (!confirm("Hapus tanggal " + date + " beserta seluruh kegiatannya dari Surat dan Kegiatan?"))
     return;
-  removeDay(doc.value, dayIndex.value);
-  dayIndex.value = Math.min(dayIndex.value, days.value.length - 1);
+  removeDay(doc.value, index);
+  dayIndex.value = Math.min(dayIndex.value - Number(index < dayIndex.value), days.value.length - 1);
+}
+function dateBounds(index) {
+  const list = days.value;
+  return {
+    min: index ? shiftDay(list[index - 1].fields.day) : undefined,
+    max: list[index + 1] ? shiftDay(list[index + 1].fields.day, -1) : undefined,
+  };
 }
 function toggleManualDay(manual) {
   if (manual) doc.value.fields.dayText = formatted.value.day;
@@ -630,19 +638,37 @@ const bind = computed(() => ({
           </nav>
           <fieldset :disabled="!editable">
             <template v-if="section === 'Surat'">
-              <template v-for="[k, label] in fields" :key="k"
-                ><label
+              <template v-for="[k, label] in fields" :key="k">
+                <div v-if="k === 'day'" class="letter-days">
+                  <strong>{{ label }} · {{ days.length }} hari</strong>
+                  <div v-for="(day, i) in days" :key="i" class="letter-date">
+                    <span>{{ i + 1 }}.</span>
+                    <input
+                      type="date"
+                      :value="day.fields.day"
+                      :aria-label="'Tanggal hari ke-' + (i + 1)"
+                      v-bind="dateBounds(i)"
+                      @focus="
+                        dayIndex = i;
+                        select(k);
+                      "
+                      @change="changeDay($event.target, i)"
+                    />
+                    <CatalogButton
+                      v-if="days.length > 1"
+                      icon="remove"
+                      :label="'Hapus hari ke-' + (i + 1)"
+                      @click="deleteDay(i)"
+                    />
+                  </div>
+                  <button class="primary" @click="appendDay" :disabled="!days.at(-1).fields.day">
+                    ＋ Tambah hari
+                  </button>
+                </div>
+                <label v-else
                   >{{ label }}
-                  <input
-                    v-if="k === 'day'"
-                    type="date"
-                    :value="doc.fields.day"
-                    :max="days.length > 1 ? shiftDay(days[1].fields.day, -1) : undefined"
-                    @change="changeDay($event.target, 0)"
-                    @focus="select(k)"
-                  />
                   <textarea
-                    v-else-if="['opening', 'closing'].includes(k) || k.startsWith('custom_')"
+                    v-if="['opening', 'closing'].includes(k) || k.startsWith('custom_')"
                     v-model="doc.fields[k]"
                     rows="3"
                     @focus="select(k)"
@@ -710,17 +736,14 @@ const bind = computed(() => ({
                   <button class="primary" @click="appendDay" :disabled="!days.at(-1).fields.day">
                     ＋ Tambah hari
                   </button>
-                  <button v-if="days.length > 1" @click="deleteDay">Hapus hari</button>
+                  <button v-if="days.length > 1" @click="deleteDay(dayIndex)">Hapus hari</button>
                 </div>
                 <label
                   >Tanggal hari ke-{{ dayIndex + 1 }}
                   <input
                     type="date"
                     :value="activeDay.fields.day"
-                    :min="dayIndex ? shiftDay(days[dayIndex - 1].fields.day) : undefined"
-                    :max="
-                      days[dayIndex + 1] ? shiftDay(days[dayIndex + 1].fields.day, -1) : undefined
-                    "
+                    v-bind="dateBounds(dayIndex)"
                     @change="changeDay($event.target, dayIndex)"
                   />
                 </label>
