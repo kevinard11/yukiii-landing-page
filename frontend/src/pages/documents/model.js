@@ -150,3 +150,21 @@ export function duplicateDraft({ templateId, state }, title) {
   copy.fields.event = title;
   return { templateId, title, state: copy };
 }
+
+// Ruang antara tab nomor dan batas kanan di Word, dikurangi spasi pemisah.
+const headerWidth = (9900 - 2433) / 20 - 20;
+let ruler;
+export function separateDate(d, measure = textWidth) {
+  const { number, city, date } = d.fields;
+  if (!number) return false;
+  return (
+    /[\r\n]/.test(number) ||
+    measure(number, d.styles.number) + measure(city + ", " + dateText(date), d.styles.city) > headerWidth
+  );
+}
+
+function textWidth(text, style) {
+  ruler ??= document.createElement("canvas").getContext("2d");
+  ruler.font = (style?.b ? "bold " : "") + "12px Arial, sans-serif";
+  return ruler.measureText(text).width;
+}

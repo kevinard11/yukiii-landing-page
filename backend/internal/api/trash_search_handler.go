@@ -168,9 +168,9 @@ func (h *TrashSearchHandler) RestorePage(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, MessageResponse{Message: "Pages berhasil dipulihkan; gambar yang filenya telah dihapus dari storage tidak disertakan"})
 }
 
-// Search melakukan pencarian lintas To-Do dan Pages, termasuk judul tautan dan URL.
-// @Summary Search To-Dos and Pages
-// @Description Searches the authenticated user's active To-Dos and Pages, including linked Pages and URLs.
+// Search mencari data pribadi sesuai akses fitur.
+// @Summary Search workspace
+// @Description Searches accessible tasks, pages, calendar events, itineraries, documents, resolutions and snippets.
 // @Tags Search
 // @Produce json
 // @Security BearerAuth
@@ -178,6 +178,7 @@ func (h *TrashSearchHandler) RestorePage(w http.ResponseWriter, r *http.Request)
 // @Success 200 {object} models.GlobalSearchResponse
 // @Failure 400 {object} ErrorResponse
 // @Failure 401 {object} ErrorResponse
+// @Failure 403 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Router /search [get]
 func (h *TrashSearchHandler) Search(w http.ResponseWriter, r *http.Request) {

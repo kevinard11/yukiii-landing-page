@@ -50,5 +50,10 @@ func (r *DashboardRepository) Summary(ctx context.Context, actorID int64) (model
 		}
 		result.Pages = append(result.Pages, page)
 	}
-	return result, pages.Err()
+	if err := pages.Err(); err != nil {
+		return result, err
+	}
+	pages.Close()
+	result.Workspace, err = workspaceItems(ctx, r.db, actorID, "")
+	return result, err
 }

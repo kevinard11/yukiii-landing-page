@@ -1,5 +1,5 @@
 <script setup>
-import { defineAsyncComponent, computed, ref, onMounted, nextTick } from "vue";
+import { defineAsyncComponent, computed, ref, watch, nextTick } from "vue";
 import { requestJson } from "../../services/apiClient.js";
 import { can } from "../../stores/permissions.js";
 import { useRoute, useRouter } from "vue-router";
@@ -90,7 +90,12 @@ async function open(id) {
       ?.scrollIntoView({ block: "center" });
   }
 }
-onMounted(() => run(() => (/^\d+$/.test(route.query.id) ? open(route.query.id) : load())));
+watch(() => [route.query.id, route.query.item], ([id]) => {
+  if (!/^\d+$/.test(id)) return trip.value ? back() : run(() => load());
+  tab.value = "Agenda";
+  selectDay("");
+  run(() => open(id));
+}, { immediate: true });
 function exportFile() {
   run(async () => {
     const { download } = await import("./excel.js");
@@ -109,7 +114,7 @@ function bill(index = -1) {
 }
 
 async function back() {
-  if (route.query.id) await router.replace({ name: "dashboard-trips" });
+  if (route.query.id) return router.replace({ name: "dashboard-trips" });
   selectDay("");
   trip.value = null;
   list.value = [];

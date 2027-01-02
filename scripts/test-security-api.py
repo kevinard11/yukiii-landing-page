@@ -180,14 +180,30 @@ public.call("GET", docs, 401)
 doc = dict(title="Surat contoh", state={"fields": {"event": "Surat contoh"}})
 alice.call("POST", docs, 403, doc, csrf=False)
 created = alice.call("POST", docs, 201, doc)
+
+
+def matches(client, term, feature):
+    return [item for item in client.call("GET", "/search?q=" + term, 200)["workspace"]
+            if item["feature"] == feature]
+
+
+assert matches(alice, "contoh", "documents")[0]["id"] == created["id"]
+assert not matches(bob, "contoh", "documents")
+assert any(i["title"] == doc["title"] for i in alice.call("GET", "/api/dashboard/summary", 200)["workspace"])
+assert not any(i["title"] == doc["title"] for i in bob.call("GET", "/api/dashboard/summary", 200)["workspace"])
 draft_path = docs + "/" + str(created["id"])
 bob.call("GET", draft_path, 404)
 bob.call("PUT", draft_path, 409, created)
 assert bob.call("GET", docs, 200) == []
+newest = alice.call("POST", docs, 201, dict(doc, title="Surat terbaru"))
 saved = alice.call("PUT", draft_path, 200, created)
+summary = alice.call("GET", "/api/dashboard/summary", 200)["workspace"]
+assert [row["id"] for row in summary if row["feature"] == "documents"] == [newest["id"], created["id"]]
+alice.call("DELETE", docs + "/" + str(newest["id"]) + "?revision=" + str(newest["revision"]), 204)
 alice_other.call("PUT", draft_path, 409, created)
 alice.call("DELETE", draft_path + "?revision=" + str(saved["revision"]), 204)
 alice.call("GET", draft_path, 404)
+assert not matches(alice, "contoh", "documents")
 print("Draft Dokumen: sesi, CSRF, versi dan kepemilikan lulus.")
 
 # Agenda bersifat pribadi. Tab lama tidak boleh menimpa perubahan atau menghapus data.
@@ -198,6 +214,9 @@ trip = dict(title="Akhir pekan", destination="Solo", start="2027-04-02", end="20
 alice.call("POST", trips, 403, dict(plan=trip), csrf=False)
 alice.call("POST", trips, 400, dict(plan=dict(trip, items=[dict(activity, cost=-1)])))
 journey = alice.call("POST", trips, 201, dict(plan=trip))
+assert matches(alice, "kereta", "activities")[0]["position"] == 1
+assert matches(alice, "Solo", "trips")[0]["id"] == journey["id"]
+assert not matches(bob, "kereta", "activities")
 created_at = journey["createdAt"]
 assert created_at
 detail = trips + "/" + str(journey["id"])
@@ -236,6 +255,8 @@ plan = dict(goals=[goal], revision=0, letter="Pesan masa depan")
 alice.call("PUT", annual, 403, plan, csrf=False)
 alice.call("PUT", annual, 400, dict(plan, goals=[dict(goal, start=12)]))
 saved = alice.call("PUT", annual, 200, plan)
+assert matches(alice, "Baca", "resolutions")[0]["id"] == 2099
+assert not matches(alice, "Pesan", "resolutions")
 assert saved["sealed"] and "letter" not in saved
 alice_other.call("PUT", annual, 409, plan)
 alice.call("PUT", annual, 409, dict(plan, revision=1))
@@ -382,6 +403,8 @@ meeting = {
 alice.call("POST", calendar_events, 403, meeting, csrf=False)
 alice.call("POST", calendar_events, 400, {**meeting, "ends_at": meeting["starts_at"]})
 event = alice.call("POST", calendar_events, 201, meeting)
+assert matches(alice, "Rapat", "calendar")[0]["id"] == event["event_id"]
+assert not matches(bob, "Rapat", "calendar")
 assert event["tags"] == ["Tim"]
 links = "/api/resolutions/links/"
 calendar_link = links + "calendar?ids=" + str(event["event_id"])
@@ -518,6 +541,7 @@ carol_role = create_role("security_owner_c", "todos", "read", "own")
 viewer = create_role("security_viewer", "todos", "read", "role", [alice_role])
 multi_viewer = create_role("security_multi_viewer", "todos", "read", "role", [alice_role, carol_role])
 assign(alice_id, alice_role)
+assert not matches(alice, "Baca", "resolutions")
 assign(carol_id, carol_role)
 assign(bob_id, viewer)
 bob.call("GET", f"/todos/{todo_id}", 200)

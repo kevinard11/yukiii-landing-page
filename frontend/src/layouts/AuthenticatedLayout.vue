@@ -1,7 +1,8 @@
 <script setup>
 // Sidebar menyimpan state terbuka atau ringkas untuk tampilan menu setelah login.
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { useRouter } from "vue-router";
+import { sources } from "../utils/workspaceItems.js";
 import GlobalSearch from "../components/GlobalSearch.vue";
 import NotificationBell from "../components/NotificationBell.vue";
 import { authSession, clearAuthSession } from "../stores/authSession.js";
@@ -11,7 +12,13 @@ import { logoutSession } from "../services/authService.js";
 
 const router = useRouter();
 const logoutError = ref("");
-const sidebarExpanded = ref(window.innerWidth > 760);
+const narrow = window.matchMedia("(max-width: 760px)");
+const sidebarExpanded = ref(!narrow.matches);
+function collapseOnMobile() {
+  if (narrow.matches) sidebarExpanded.value = false;
+}
+narrow.addEventListener("change", collapseOnMobile);
+onBeforeUnmount(() => narrow.removeEventListener("change", collapseOnMobile));
 const expandedMenuGroups = ref({ Home: true, Game: true, Fitur: true, Admin: true });
 
 // Perubahan izin mengubah menu karena canOpen membaca store reaktif.
@@ -105,7 +112,7 @@ async function logout() {
 
     <div class="authenticated-main">
       <header class="authenticated-topbar">
-        <GlobalSearch v-if="canOpen('todos') && canOpen('pages')" />
+        <GlobalSearch v-if="Object.keys(sources).some(canOpen)" />
         <span class="authenticated-topbar-user">Masuk sebagai <strong>{{ authSession.user?.username || "User" }}</strong></span>
         <RouterLink class="topbar-action public-switch" to="/" aria-label="Beranda publik">
           <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7">

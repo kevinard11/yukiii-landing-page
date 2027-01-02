@@ -2,6 +2,7 @@
 // Dashboard user merangkum pekerjaan dan catatan tanpa menampilkan panel healthcheck admin.
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
+import WorkspaceHighlights from "../components/WorkspaceHighlights.vue";
 import DashboardCalendar from "../components/DashboardCalendar.vue";
 import { can } from "../stores/permissions.js";
 import { requestJson } from "../services/apiClient.js";
@@ -13,6 +14,7 @@ const calendarWidget = ref(null);
 const loading = ref(true);
 const todoError = ref("");
 const pageError = ref("");
+const workspace = ref(null);
 const todos = ref([]);
 const recentPages = ref([]);
 const dueSoonDays = 7;
@@ -54,6 +56,7 @@ async function loadDashboard() {
   try {
     if (!can("dashboard")) return;
     const summary = await requestJson("/api/dashboard/summary");
+    workspace.value = Array.isArray(summary.workspace) ? summary.workspace : null;
     todos.value = summary.todos;
     recentPages.value = summary.pages;
   } catch (error) {
@@ -96,7 +99,7 @@ onMounted(loadDashboard);
       <div>
         <p class="dashboard-eyebrow"><span class="dashboard-eyebrow-mark"></span> KEVINSIDE WORKSPACE</p>
         <h1>Halo, {{ authSession.user?.username || "User" }}<span>.</span></h1>
-        <p class="dashboard-lead">Lihat tugas yang perlu diperhatikan dan catatan yang terakhir Anda kerjakan.</p>
+        <p class="dashboard-lead">Cek agenda terdekat, pantau target, atau lanjutkan pekerjaan terakhir Anda.</p>
       </div>
       <div class="dashboard-overview-actions">
         <RouterLink v-if="can('todos')" to="/dashboard/todo">Buka To-Do <span aria-hidden="true">→</span></RouterLink>
@@ -162,6 +165,11 @@ onMounted(loadDashboard);
           </ul>
           <RouterLink v-if="can('todos') && upcomingTodos.length > 5" class="dashboard-view-all" to="/dashboard/todo">Lihat semua {{ upcomingTodos.length }} tugas →</RouterLink>
         </section>
+
+        <WorkspaceHighlights v-if="workspace && !todoError" :items="workspace" />
+        <p v-else-if="!loading && !todoError" class="dashboard-panel-error dashboard-recent-pages" role="status">
+          Ringkasan fitur belum tersedia di versi server ini. Muat ulang setelah server diperbarui.
+        </p>
 
         <section class="dashboard-recent-pages" aria-labelledby="recent-pages-title">
           <div class="dashboard-panel-heading">
