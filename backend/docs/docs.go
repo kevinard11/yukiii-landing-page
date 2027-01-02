@@ -4021,14 +4021,14 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Searches the authenticated user's active To-Dos and Pages, including linked Pages and URLs.",
+                "description": "Searches accessible tasks, pages, calendar events, itineraries, documents, resolutions and snippets.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Search"
                 ],
-                "summary": "Search To-Dos and Pages",
+                "summary": "Search workspace",
                 "parameters": [
                     {
                         "type": "string",
@@ -4053,6 +4053,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -6367,6 +6373,12 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/models.Todo"
                     }
+                },
+                "workspace": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.WorkspaceItem"
+                    }
                 }
             }
         },
@@ -6534,6 +6546,12 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.SearchTodoResult"
+                    }
+                },
+                "workspace": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.WorkspaceItem"
                     }
                 }
             }
@@ -7833,6 +7851,29 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.WorkspaceItem": {
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "type": "string"
+                },
+                "feature": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "moment": {
+                    "type": "string"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "title": {
                     "type": "string"
                 }
             }

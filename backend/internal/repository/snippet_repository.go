@@ -325,11 +325,18 @@ func dereferenceTags(value *[]string) []string {
 }
 
 // sharedSnippetPredicate mempertahankan publikasi snippet sesuai izin eksplisit role.
-func sharedSnippetPredicate(ctx context.Context) string {
+func canReadSharedSnippets(ctx context.Context) bool {
 	for _, permission := range models.RequestAccessScope(ctx).Permissions {
 		if permission.Feature == "snippets" && permission.Action == "read_shared" {
-			return "s.visibility='shared'"
+			return true
 		}
+	}
+	return false
+}
+
+func sharedSnippetPredicate(ctx context.Context) string {
+	if canReadSharedSnippets(ctx) {
+		return "s.visibility='shared'"
 	}
 	return "(s.visibility='shared' AND s.user_id IS NULL)"
 }

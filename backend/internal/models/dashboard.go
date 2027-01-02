@@ -10,6 +10,7 @@ type DashboardPage struct {
 }
 
 type DashboardSummary struct {
-	Todos []Todo          `json:"todos"`
-	Pages []DashboardPage `json:"pages"`
+	Workspace []WorkspaceItem `json:"workspace"`
+	Todos     []Todo          `json:"todos"`
+	Pages     []DashboardPage `json:"pages"`
 }

@@ -472,6 +472,10 @@ definitions:
         items:
           $ref: '#/definitions/models.Todo'
         type: array
+      workspace:
+        items:
+          $ref: '#/definitions/models.WorkspaceItem'
+        type: array
     type: object
   models.DeletedCalendarEvent:
     properties:
@@ -580,6 +584,10 @@ definitions:
       todos:
         items:
           $ref: '#/definitions/models.SearchTodoResult'
+        type: array
+      workspace:
+        items:
+          $ref: '#/definitions/models.WorkspaceItem'
         type: array
     type: object
   models.LinkedTodo:
@@ -1468,6 +1476,21 @@ definitions:
       user_id:
         type: integer
       username:
+        type: string
+    type: object
+  models.WorkspaceItem:
+    properties:
+      detail:
+        type: string
+      feature:
+        type: string
+      id:
+        type: integer
+      moment:
+        type: string
+      position:
+        type: integer
+      title:
         type: string
     type: object
   resolutions.Goal:
@@ -4230,8 +4253,8 @@ paths:
       - Passwords
   /search:
     get:
-      description: Searches the authenticated user's active To-Dos and Pages, including
-        linked Pages and URLs.
+      description: Searches accessible tasks, pages, calendar events, itineraries,
+        documents, resolutions and snippets.
       parameters:
       - description: Search term (2-100 characters)
         in: query
@@ -4253,13 +4276,17 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Search To-Dos and Pages
+      summary: Search workspace
       tags:
       - Search
   /session:

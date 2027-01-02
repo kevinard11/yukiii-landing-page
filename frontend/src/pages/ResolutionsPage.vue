@@ -1,6 +1,6 @@
 <script setup>
 import { useRoute, useRouter } from "vue-router";
-import { computed, defineAsyncComponent, ref } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { requestJson } from "../services/apiClient.js";
 import { can } from "../stores/permissions.js";
 import CapsuleGuardian from "./CapsuleGuardian.vue";
@@ -47,7 +47,7 @@ async function sync(body) {
 function load(offset = 0) {
   if (offset) letter.value = "";
   year.value += offset;
-  if (offset) void router.replace({ query: { ...route.query, year: String(year.value) } });
+  if (offset) void router.replace({ query: { ...route.query, goal: undefined, year: String(year.value) } });
   plan.value = null;
   sync();
 }
@@ -73,6 +73,17 @@ function update(index, item) {
   else return;
   return sync({ goals: next });
 }
+watch(() => route.query.year, value => {
+  const next = Number(value);
+  if (Number.isInteger(next) && next >= 2000 && next <= 2100 && year.value !== next) {
+    letter.value = "";
+    year.value = next;
+    load();
+  }
+});
+watch([goals, () => route.query.goal], () => {
+  if (route.query.goal) document.getElementById("goal-" + Number(route.query.goal))?.scrollIntoView({ block: "center" });
+}, { flush: "post" });
 load();
 </script>
 
@@ -119,7 +130,7 @@ load();
             <p>Misalnya, baca 12 buku atau jalan pagi 3 kali seminggu dengan target 156 kali setahun.</p>
             <button v-if="editable" :disabled="busy" @click="edit(-1, 1); draft.title='Baca buku'; draft.unit='buku'">Coba misi baca buku ↗</button>
           </div>
-          <article v-for="(g,i) in goals" :key="i" :style="{ '--tone': areas[g.area][2] }">
+          <article v-for="(g,i) in goals" :key="i" :id="'goal-' + (i + 1)" :class="{ targeted: Number(route.query.goal) === i + 1 }" :style="{ '--tone': areas[g.area][2] }">
             <header>
               <small>{{ areas[g.area][1] }} {{ areas[g.area][0] }} · {{ progress(g) }} XP</small>
               <button v-if="editable" :disabled="busy" @click="edit(i)">Edit</button>
@@ -194,4 +205,5 @@ load();
   </main>
 </template>
 
+<style scoped>article.targeted { outline: 2px solid var(--tone); outline-offset: 3px; }</style>
 <style scoped src="./resolutions.css"></style>

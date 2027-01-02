@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, shallowRef } from "vue";
-import { onBeforeRouteLeave } from "vue-router";
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from "vue-router";
+import { workspaceItemID } from "../../utils/workspaceLinks.js";
 import { requestJson, requestFormData } from "../../services/apiClient.js";
 import { can } from "../../stores/permissions.js";
 import {
@@ -220,7 +221,9 @@ async function save() {
 function leave() {
   return !saving.value && (!dirty.value || confirm("Tinggalkan perubahan yang belum tersimpan?"));
 }
+const route = useRoute(), router = useRouter();
 function back() {
+  if (route.query.draftId) return router.replace({ name: "dashboard-documents" });
   if (!leave()) return;
   clearTimeout(timer);
   doc.value = null;
@@ -239,8 +242,17 @@ function warn(e) {
 }
 onMounted(() => {
   window.addEventListener("beforeunload", warn);
-  run(load);
 });
+onBeforeRouteUpdate(() => !busy.value && leave());
+watch(() => route.query.draftId, value => {
+  clearTimeout(timer);
+  doc.value = null;
+  dirty.value = false;
+  release();
+  const id = workspaceItemID(value);
+  if (id) open(0, "", id, true);
+  else run(load);
+}, { immediate: true });
 onBeforeRouteLeave(leave);
 onBeforeUnmount(() => {
   clearTimeout(timer);
