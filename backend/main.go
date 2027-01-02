@@ -24,6 +24,7 @@ import (
 	"example.com/starter/backend/internal/audit"
 	"example.com/starter/backend/internal/business"
 	"example.com/starter/backend/internal/database"
+	"example.com/starter/backend/internal/documents"
 	"example.com/starter/backend/internal/email"
 	"example.com/starter/backend/internal/exams"
 	"example.com/starter/backend/internal/logging"
@@ -242,6 +243,16 @@ func main() {
 	register("POST /albums/{album_id}/photos", photoHandler.UploadPhoto)
 	register("GET /albums/{album_id}/photos/{photo_id}", photoHandler.GetPhoto)
 	register("DELETE /albums/{album_id}/photos/{photo_id}", photoHandler.DeletePhoto)
+	docsHandler := api.DocumentHandler{Store: documents.Store{DB: dbPool}}
+	register("GET /api/documents/templates", docsHandler.Templates)
+	register("POST /api/documents/templates", docsHandler.Upload)
+	register("GET /api/documents/templates/{document_id}/file", docsHandler.File)
+	register("DELETE /api/documents/templates/{document_id}", docsHandler.Archive)
+	register("GET /api/documents/drafts", docsHandler.Drafts)
+	register("POST /api/documents/drafts", docsHandler.Create)
+	register("GET /api/documents/drafts/{document_id}", docsHandler.Read)
+	register("PUT /api/documents/drafts/{document_id}", docsHandler.Update)
+	register("DELETE /api/documents/drafts/{document_id}", docsHandler.Delete)
 	travel := api.TripHandler{Store: trips.Store{DB: dbPool}}
 	register("GET /api/trips", travel.List)
 	register("GET /api/trips/agenda", travel.Agenda)

@@ -10,6 +10,7 @@ const menu = [
   ] },
   { label: "Fitur", items: [
     { name: "dashboard-watermark", feature: "watermark", label: "Watermark TTE", route: "/dashboard/watermark-tte", icon: "✒" },
+    { name: "dashboard-documents", feature: "documents", label: "Draft Dokumen", route: "/dashboard/documents", icon: "✎" },
     { name: "dashboard-trips", feature: "trips", label: "Itinerary", route: "/dashboard/itinerary", icon: "✈" },
     { name: "dashboard-resolutions", feature: "resolutions", label: "Resolusi", route: "/dashboard/resolusi", icon: "✧" },
     { name: "dashboard-exams", feature: "exams", label: "Ujian Soal", route: "/dashboard/ujian-soal", icon: "✎" },
