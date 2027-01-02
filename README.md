@@ -70,6 +70,12 @@ Untuk menonaktifkan forwarding di Docker, set `WAZUH_SYSLOG_ENABLED=false` pada 
 
 Secara default IP dicatat dari koneksi langsung (`RemoteAddr`). Jika backend berjalan di belakang Nginx atau reverse proxy GUI, isi `TRUSTED_PROXIES` dengan IP/CIDR proxy agar `X-Forwarded-For` atau `X-Real-IP` dapat dipercaya. Nilai ini harus hanya mencakup proxy yang Anda kendalikan; header dari sumber lain diabaikan. Contoh `.env`: `TRUSTED_PROXIES=172.20.20.10,172.20.20.0/24`.
 
+### Dashboard dan pencarian ruang kerja
+
+Setelah login, gunakan tautan di kanan judul daftar untuk membuka fitur atau klik salah satu entri untuk membuka detailnya. `GET /api/dashboard/summary` mempertahankan `todos` dan `pages`. Daftar `workspace` menambahkan hingga lima entri per fitur berdasarkan izin baca pengguna. Agenda Kalender tetap memakai widget tersendiri. Itinerary menampilkan agenda aktif hari ini hingga enam hari berikutnya. Resolusi menampilkan target tahun ini yang belum tercapai, termasuk target menurun. Draft Dokumen diurutkan dari tanggal pembuatan terbaru. Hari itinerary dan tahun resolusi mengikuti waktu Jakarta.
+
+Ketik 2–100 karakter di pencarian ruang kerja. `GET /search?q=rapat` mengelompokkan hasil pribadi sesuai izin baca, termasuk Snippets bersama yang diizinkan. Relasi To-Do dan Pages hanya dimuat jika keduanya dapat dibaca. Pencarian lintas fitur tidak mengembalikan isi dokumen, foto agenda, kode snippet, atau surat Kapsul Waktu.
+
 ### To-Do API
 
 Migration `database/008_todos.sql` membuat tabel `todos`; `database/009_todo_max_hierarchy_depth.sql` membatasi hierarki menjadi task utama dan satu tingkat subtask. Migration `database/010_todo_admin_examples.sql` menambahkan contoh task untuk admin. Migration diterapkan otomatis melalui `make dev-postgres` atau `make up`. Task dimiliki user dari bearer token. `parent_todo_id` membuat subtask langsung; subtask tidak dapat memiliki subtask sendiri. Parent harus milik user yang sama, dan menghapus parent menghapus turunannya. Kolom `position` mengatur urutan kartu dalam kolom status atau daftar subtask. Pages adalah fitur terpisah, dengan relasi opsional melalui `todo_links`.

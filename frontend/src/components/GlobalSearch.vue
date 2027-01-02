@@ -1,5 +1,5 @@
 <script setup>
-// GlobalSearch menyediakan pencarian lintas To-Do dan Pages dari semua halaman login.
+import { sources, workspaceLocation, workspaceDetail } from "../utils/workspaceItems.js";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { searchWorkspace } from "../services/searchService.js";
@@ -14,7 +14,11 @@ const expanded = ref(false);
 let debounceTimer;
 let requestSequence = 0;
 
-const hasResults = computed(() => results.value.todos.length + results.value.pages.length > 0);
+const groups = computed(() => Object.entries(sources).flatMap(([key, [label, icon]]) => {
+  const rows = results.value.workspace?.filter(item => item.feature === key);
+  return rows?.length ? [{ key, label, icon, rows }] : [];
+}));
+const hasResults = computed(() => results.value.todos.length || results.value.pages.length || groups.value.length);
 
 // Debounce menggabungkan ketikan cepat menjadi satu request dan sequence mencegah hasil lama menimpa hasil baru.
 watch(query, (value) => {
@@ -28,8 +32,9 @@ watch(query, (value) => {
     loading.value = false;
     return;
   }
+  loading.value = true;
+  expanded.value = true;
   debounceTimer = window.setTimeout(async () => {
-    loading.value = true;
     try {
       const response = await searchWorkspace(searchTerm);
       if (sequence === requestSequence) results.value = response;
@@ -55,9 +60,13 @@ async function openResult(kind, item) {
   const params = kind === "todo"
     ? { q: item.title, todoId: String(item.todo_id) }
     : { q: item.title, pageId: String(item.page_id) };
+  await navigate({ name: route, query: params });
+}
+
+async function navigate(location) {
   expanded.value = false;
   query.value = "";
-  await router.push({ name: route, query: params });
+  await router.push(location);
 }
 
 // Klik close membersihkan panel hasil tanpa menghapus teks pencarian yang sudah dimasukkan.
@@ -74,17 +83,18 @@ function closeResults() {
         v-model="query"
         type="search"
         maxlength="100"
-        placeholder="Cari To-Do atau Pages…"
-        aria-label="Cari To-Do dan Pages"
+        placeholder="Cari di ruang kerja…"
+        aria-label="Cari di ruang kerja"
         aria-autocomplete="list"
         :aria-expanded="expanded"
+        @click="expanded = true"
         @focus="expanded = true"
       />
       <button v-if="query" type="button" aria-label="Hapus pencarian" @click="query = ''">×</button>
     </label>
 
     <section v-if="expanded && query.trim().length >= 2" class="global-search-results" aria-label="Hasil pencarian">
-      <p v-if="loading" class="global-search-state">Mencari To-Do dan Pages…</p>
+      <p v-if="loading" class="global-search-state">Mencari…</p>
       <p v-else-if="errorMessage" class="global-search-state is-error">{{ errorMessage }}</p>
       <p v-else-if="!hasResults" class="global-search-state">Tidak ada hasil untuk “{{ query.trim() }}”.</p>
       <template v-else>
@@ -116,8 +126,20 @@ function closeResults() {
             <span aria-hidden="true">↗</span>
           </button>
         </section>
+        <section v-for="group in groups" :key="group.key" class="global-search-group">
+          <h2>{{ group.label }} <span>{{ group.rows.length }}</span></h2>
+          <button v-for="item in group.rows" :key="[item.id,item.position].join('-')" type="button"
+            class="global-search-result" @click="navigate(workspaceLocation(item))">
+            <span class="global-search-result-icon" aria-hidden="true">{{ group.icon }}</span>
+            <span class="global-search-result-copy">
+              <strong>{{ item.title }}</strong>
+              <small>{{ workspaceDetail(item) }}</small>
+            </span>
+            <span aria-hidden="true">↗</span>
+          </button>
+        </section>
       </template>
-      <footer class="global-search-footer">Termasuk judul, isi, Pages terkait, dan tautan publik</footer>
+      <footer class="global-search-footer">Pilih hasil untuk membukanya · Esc untuk menutup</footer>
     </section>
 
     <button v-if="expanded && query.trim().length >= 2" class="global-search-dismiss" type="button" aria-label="Tutup hasil pencarian" @click="closeResults"></button>

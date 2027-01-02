@@ -1,7 +1,7 @@
 import { dateColor } from "./dateColor.js";
 import { guestLines } from "./guests.js";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
-import { fresh, values, scheduleDays, dateText } from "./model.js";
+import { fresh, values, scheduleDays, dateText, separateDate } from "./model.js";
 const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const all = (el, name) => Array.from(el.getElementsByTagNameNS(ns, name));
 const text = (el) =>
@@ -185,8 +185,19 @@ function invitation(body, d) {
     f = values(d);
   const field = (k) => [f[k], d.styles[k]];
   const put = (i, k, prefix = "", suffix = "") => set(b[i], [[prefix], field(k), [suffix]]);
-  set(b[3], [["Nomor\t: "], field("number"), ["\t"], field("city"), [", "], field("date")]);
-  const tabs = all(b[3], "tabs")[0];
+  const stacked = separateDate(d);
+  const stamp = [field("city"), [", "], field("date")];
+  const number = [["Nomor\t: "], field("number")];
+  // Paragraf sebelumnya masih ditempati garis kop. Sisipkan baris khusus untuk tanggal.
+  const dateLine = stacked ? b[3].cloneNode(true) : b[3];
+  if (stacked) {
+    b[3].before(dateLine);
+    set(dateLine, [["\t\t"], ...stamp]);
+    set(b[3], number);
+  } else {
+    set(b[3], [...number, ["\t"], ...stamp]);
+  }
+  const tabs = all(dateLine, "tabs")[0];
   const last = all(tabs, "tab").at(-1);
   last.setAttributeNS(ns, "w:val", "right");
   last.setAttributeNS(ns, "w:pos", "9900");
@@ -215,6 +226,14 @@ function invitation(body, d) {
     set(b[pos + 1], "\n".repeat(Math.max(0, Math.min(8, d.space) - 1)));
   }
   for (const i of [25, 62]) {
+    if (stacked && i === (d.guests ? 25 : 62)) {
+      // Geser ketiga judul dan tab titik dua bersama-sama satu tab Word (720 twip).
+      for (const paragraph of b.slice(i, i + 3)) {
+        const props = all(paragraph, "pPr")[0];
+        all(props, "ind")[0].setAttributeNS(ns, "w:left", "3960");
+        for (const tab of all(props, "tab")) tab.setAttributeNS(ns, "w:pos", "5314");
+      }
+    }
     put(i, "subject", "Lampiran " + (i === 25 || !d.guests ? "I" : "II") + " : ");
     put(i + 1, "number", "Nomor\t: ");
     put(i + 2, "date", "Tanggal\t: ");

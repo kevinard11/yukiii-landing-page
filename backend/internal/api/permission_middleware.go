@@ -38,15 +38,22 @@ func RequireFeaturePermission(permissions permissionLister, owners resourceOwner
 			writeJSON(w, http.StatusServiceUnavailable, ErrorResponse{Error: "Izin tidak dapat diperiksa"})
 			return
 		}
-		// Pencarian menggabungkan dua fitur dan tautannya, jadi keduanya harus mengizinkan data sendiri.
-		if feature == "search" {
-			if business.Allowed(items, "todos", "read", principal.UserID, principal.UserID, principal.Role.RoleID) &&
-				business.Allowed(items, "pages", "read", principal.UserID, principal.UserID, principal.Role.RoleID) {
-				next(w, r)
+		// Widget dan pencarian pribadi hanya boleh mengambil sumber yang bisa dibaca pelaku.
+		scope := models.AccessScope{ActorID: principal.UserID, OwnerID: principal.UserID, Permissions: items}
+		if feature == "search" || feature == "dashboard" {
+			for _, source := range []string{"todos", "pages", "documents", "calendar", "trips", "resolutions", "snippets"} {
+				if business.Allowed(items, source, "read", principal.UserID, principal.UserID, principal.Role.RoleID) {
+					scope.WorkspaceRead = append(scope.WorkspaceRead, source)
+				}
+			}
+			if feature == "search" {
+				if len(scope.WorkspaceRead) == 0 {
+					writeJSON(w, 403, ErrorResponse{Error: "Akses pencarian tidak diizinkan"})
+					return
+				}
+				next(w, r.WithContext(models.WithAccessScope(r.Context(), scope)))
 				return
 			}
-			writeJSON(w, 403, ErrorResponse{Error: "Pencarian memerlukan akses baca To-Do dan Pages"})
-			return
 		}
 		for _, item := range items {
 			if item.Feature != feature || item.Action != action {
@@ -55,7 +62,7 @@ func RequireFeaturePermission(permissions permissionLister, owners resourceOwner
 			if feature == "system" && path == "/admin/login-security/config" && action == "edit" && item.Scope != "all" {
 				break
 			}
-			scope := models.AccessScope{Permission: item, ActorID: principal.UserID, OwnerID: principal.UserID, Permissions: items}
+			scope.Permission = item
 			// Operasi pada objek memakai pemilik dari database supaya ID yang ditebak tidak membuka akses.
 			for _, resource := range []struct{ param, feature string }{
 				{"todo_id", "todos"}, {"page_id", "pages"}, {"album_id", "albums"}, {"snippet_id", "snippets"}, {"event_id", "calendar"},

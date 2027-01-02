@@ -309,6 +309,10 @@ article :deep([role="textbox"]:empty)::before {
 .stamp {
   float: right;
 }
+.stamp.stacked {
+  float: none;
+  text-align: right;
+}
 .key {
   display: inline-block;
   width: 105px;
@@ -382,6 +386,12 @@ article h3 {
 }
 .annex {
   margin-left: 48%;
+}
+.annex.shifted {
+  margin-left: calc(48% - 12.7mm);
+}
+.annex.shifted :deep([data-label="Nomor surat"]) {
+  word-break: break-all;
 }
 @media (max-width: 960px) {
   .workspace {

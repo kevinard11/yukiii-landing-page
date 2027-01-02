@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"example.com/starter/backend/internal/models"
@@ -207,8 +208,18 @@ func (r *TrashSearchRepository) RestorePage(ctx context.Context, userID, pageID 
 // Search finds matching tasks and pages, while keeping linked entities in each result.
 func (r *TrashSearchRepository) Search(ctx context.Context, userID int64, query string, limit int) (models.GlobalSearchResponse, error) {
 	response := models.GlobalSearchResponse{Query: query, Todos: []models.SearchTodoResult{}, Pages: []models.SearchPageResult{}}
+	items, err := workspaceItems(ctx, r.db, userID, query)
+	if err != nil {
+		return response, err
+	}
+	response.Workspace = items
+	access := models.RequestAccessScope(ctx).WorkspaceRead
+	// Relasi dua arah hanya ditampilkan bila kedua sumber dapat dibaca.
+	if !slices.Contains(access, "todos") || !slices.Contains(access, "pages") {
+		return response, nil
+	}
 	todoRows, err := r.db.Query(ctx, `
-		SELECT DISTINCT task.todo_id, task.title, task.description, task.status, task.priority
+        SELECT DISTINCT task.todo_id, task.title, task.description, task.status, task.priority
 		FROM public.todos task
 		WHERE task.user_id=$1 AND task.is_deleted=FALSE AND (
 			strpos(lower(task.title), lower($2)) > 0 OR strpos(lower(task.description), lower($2)) > 0

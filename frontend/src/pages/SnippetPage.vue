@@ -2,7 +2,8 @@
 import { can } from "../stores/permissions.js";
 // SnippetPage presents shared and private command/code snippets for the signed-in user.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { workspaceItemID } from "../utils/workspaceLinks.js";
+import { useRoute, useRouter } from "vue-router";
 import { clearAuthSession } from "../stores/authSession.js";
 import {
   createSnippet,
@@ -16,7 +17,8 @@ import {
 
 const router = useRouter();
 const snippets = ref([]);
-const selectedSnippetID = ref(null);
+const route = useRoute();
+const selectedSnippetID = ref(workspaceItemID(route.query.snippetId));
 const loading = ref(true);
 const saving = ref(false);
 const errorMessage = ref("");
@@ -212,6 +214,14 @@ async function saveLanguage() {
   }
 }
 
+watch(() => route.query.snippetId, value => {
+  const id = workspaceItemID(value);
+  if (!id) return;
+  selectedSnippetID.value = id;
+  searchText.value = languageFilter.value = visibilityFilter.value = "";
+  favoriteOnly.value = false;
+  if (!selectedSnippet.value) void loadSnippets(id);
+});
 onMounted(async () => { await loadLanguages(); await loadSnippets(); });
 onBeforeUnmount(() => window.clearTimeout(searchTimer));
 </script>

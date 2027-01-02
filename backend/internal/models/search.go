@@ -22,9 +22,19 @@ type SearchPageResult struct {
 	LinkedTodos []LinkedTodo `json:"linked_todos"`
 }
 
-// GlobalSearchResponse mengelompokkan hasil To-Do dan Pages dalam satu response.
+// WorkspaceItem berisi metadata navigasi, tanpa isi dokumen, foto, atau surat pribadi.
+type WorkspaceItem struct {
+	Feature  string `json:"feature"`
+	ID       int64  `json:"id"`
+	Title    string `json:"title"`
+	Detail   string `json:"detail"`
+	Position int64  `json:"position,omitempty"`
+	Moment   string `json:"moment,omitempty"`
+}
+
 type GlobalSearchResponse struct {
-	Query string             `json:"query"`
-	Todos []SearchTodoResult `json:"todos"`
-	Pages []SearchPageResult `json:"pages"`
+	Workspace []WorkspaceItem    `json:"workspace"`
+	Query     string             `json:"query"`
+	Todos     []SearchTodoResult `json:"todos"`
+	Pages     []SearchPageResult `json:"pages"`
 }
