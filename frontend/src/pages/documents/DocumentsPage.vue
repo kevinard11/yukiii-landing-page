@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, shallowRef } from "vu
 import { onBeforeRouteLeave } from "vue-router";
 import { requestJson, requestFormData } from "../../services/apiClient.js";
 import { can } from "../../stores/permissions.js";
-import { labels, lists, filename, values } from "./model.js";
+import { labels, lists, filename, values, duplicateDraft } from "./model.js";
 import { template, exportWord } from "./word.js";
 import CatalogButton from "./CatalogButton.vue";
 import DateColor from "./DateColor.vue";
@@ -66,7 +66,26 @@ const selected = ref("opening"),
 const preview = ref(false),
   expanded = ref("");
 const catalog = computed(() => [{ id: 0, kind: "Undangan" }, ...library.value]);
+const copyName = ref("");
+const vFocus = { mounted: (input) => input.focus() };
+function duplicate(source) {
+  const title = copyName.value.trim();
+  if (!title || title === source.title.trim()) return;
+  run(async () => {
+    const draft = await requestJson(drafts + "/" + source.id);
+    const created = await requestJson(drafts, {
+      method: "POST",
+      body: duplicateDraft(draft, title),
+    });
+    const { id, templateId, revision, updated, created: createdAt } = created;
+    recent.value.unshift({ id, templateId, revision, updated, created: createdAt, title });
+    expanded.value = "";
+    copyName.value = "";
+  });
+}
 function toggle(key) {
+  if (busy.value) return;
+  copyName.value = "";
   expanded.value = expanded.value === key ? "" : key;
 }
 function displayDate(date) {
@@ -486,6 +505,14 @@ const bind = computed(() => ({
                   @click="open(d.templateId, '', d.id)"
                 />
                 <CatalogButton
+                  v-if="allowed('create') && catalog.some((t) => t.id === d.templateId)"
+                  icon="copy"
+                  :label="'Duplikat ' + d.title"
+                  :disabled="busy"
+                  :aria-expanded="expanded === 'copy' + d.id"
+                  @click="toggle('copy' + d.id)"
+                />
+                <CatalogButton
                   icon="detail"
                   :label="'Detail ' + d.title"
                   :aria-expanded="expanded === 'd' + d.id"
@@ -499,6 +526,35 @@ const bind = computed(() => ({
                 />
               </div>
             </div>
+            <form
+              v-if="expanded === 'copy' + d.id && allowed('create')"
+              class="description"
+              @submit.prevent="duplicate(d)"
+              @keydown.esc="toggle('')"
+            >
+              <label :for="'copy-' + d.id">Nama draft baru</label>
+              <div class="actions">
+                <input
+                  v-focus
+                  :id="'copy-' + d.id"
+                  v-model="copyName"
+                  placeholder="Masukkan nama baru"
+                  maxlength="120"
+                  required
+                  :disabled="busy"
+                />
+                <button
+                  class="primary"
+                  :disabled="busy || !copyName.trim() || copyName.trim() === d.title.trim()"
+                >
+                  Buat salinan
+                </button>
+                <button type="button" :disabled="busy" @click="toggle('')">Batal</button>
+              </div>
+              <small v-if="copyName.trim() === d.title.trim()"
+                >Gunakan nama yang berbeda dari draft asal.</small
+              >
+            </form>
             <div class="description" v-if="expanded === 'd' + d.id">
               <b>Revisi {{ d.revision }}</b>
               <p>

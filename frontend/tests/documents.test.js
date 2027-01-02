@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { filename, values, fresh } from "../src/pages/documents/model.js";
+import { filename, values, fresh, duplicateDraft, today } from "../src/pages/documents/model.js";
 import { mayOpenRoute, menuLabels } from "../src/router/privateNavigation.js";
 it("menjaga nama file sesuai tanggal pembuatan dan membersihkan pemisah path", () => {
   expect(filename("Undangan", "2026-11-01", "TOK / PKI")).toBe("draft-undangan-20261101-TOK-PKI");
@@ -64,4 +64,23 @@ it("menyinkronkan HEX enam digit dengan CMYK tanpa mengubah warna", () => {
   }
   expect(inkFromHex(" 00afef ")).toEqual(inkFromHex("#00AFEF"));
   for (const code of ["#12345", "#00AFEG", "#000000FF", ""]) expect(inkFromHex(code)).toBeNull();
+});
+
+it("menduplikasi isi dan template tanpa membawa identitas atau mengubah draft asal", () => {
+  const state = fresh("Undangan");
+  state.created = "2020-01-01";
+  state.fields.event = "Rapat awal";
+  state.fields.day = "2030-02-03";
+  state.internal = [["Peserta"]];
+  state.dateInk = [0, 12, 15, 0];
+  const copy = duplicateDraft({ id: 7, revision: 3, templateId: 2, state }, "Rapat baru");
+  expect(copy).toEqual({
+    templateId: 2,
+    title: "Rapat baru",
+    state: { ...state, created: today(), fields: { ...state.fields, event: "Rapat baru" } },
+  });
+  copy.state.internal[0][0] = "Nama lain";
+  expect(state.internal[0][0]).toBe("Peserta");
+  expect(state.fields.event).toBe("Rapat awal");
+  expect(state.created).toBe("2020-01-01");
 });

@@ -104,6 +104,15 @@ export function values(d) {
     date: dateText(f.date),
     day: dateText(f.day, true),
     attachment:
-      f.attachment || ["–", "1 (satu) berkas", "2 (dua) berkas"][Number(d.guests) + Number(d.schedule)],
+      f.attachment ||
+      ["–", "1 (satu) berkas", "2 (dua) berkas"][Number(d.guests) + Number(d.schedule)],
   };
+}
+
+// Judul draft mengikuti nama acara. Tanggal surat dan kegiatan tetap mengikuti isi sumber.
+export function duplicateDraft({ templateId, state }, title) {
+  const copy = structuredClone(state);
+  copy.created = today();
+  copy.fields.event = title;
+  return { templateId, title, state: copy };
 }
