@@ -338,6 +338,14 @@ table {
   width: 100%;
   table-layout: fixed;
 }
+.day-select,
+.day-select select {
+  width: 100%;
+  margin: 4px 0;
+}
+.day-heading {
+  break-after: avoid;
+}
 .date-row {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;

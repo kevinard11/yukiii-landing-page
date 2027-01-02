@@ -1,5 +1,14 @@
 import { expect, it } from "vitest";
-import { filename, values, fresh, duplicateDraft, today } from "../src/pages/documents/model.js";
+import {
+  filename,
+  values,
+  fresh,
+  duplicateDraft,
+  today,
+  addDay,
+  removeDay,
+  scheduleDays,
+} from "../src/pages/documents/model.js";
 import { mayOpenRoute, menuLabels } from "../src/router/privateNavigation.js";
 it("menjaga nama file sesuai tanggal pembuatan dan membersihkan pemisah path", () => {
   expect(filename("Undangan", "2026-11-01", "TOK / PKI")).toBe("draft-undangan-20261101-TOK-PKI");
@@ -83,4 +92,29 @@ it("menduplikasi isi dan template tanpa membawa identitas atau mengubah draft as
   expect(state.internal[0][0]).toBe("Peserta");
   expect(state.fields.event).toBe("Rapat awal");
   expect(state.created).toBe("2020-01-01");
+});
+
+it("mempertahankan draft lama dan memisahkan jadwal serta warna tiap hari", () => {
+  const d = fresh("Undangan");
+  d.fields.day = "2026-12-31";
+  d.dateInk = [100, 0, 0, 0];
+  expect(scheduleDays(d)).toHaveLength(1);
+  addDay(d);
+  const second = d.extraDays[0];
+  expect(second.fields.day).toBe("2027-01-01");
+  expect(second.dateInk).toEqual(d.dateInk);
+  second.dateInk[0] = 20;
+  second.agenda[0][1] = "Diskusi";
+  expect(d.agenda[0][1]).not.toBe("Diskusi");
+  expect(d.dateInk[0]).toBe(100);
+  second.fields.day = "2027-01-04";
+  expect(values(d).day).toBe("Kamis, 31 Desember 2026; Senin, 4 Januari 2027");
+  addDay(d);
+  removeDay(d, 2);
+  removeDay(d, 0);
+  expect(values(d).day).toBe("Senin, 4 Januari 2027");
+  expect(d.agenda[0][1]).toBe("Diskusi");
+  expect(d.dateInk[0]).toBe(20);
+  removeDay(d, 0);
+  expect(scheduleDays(d)).toHaveLength(1);
 });

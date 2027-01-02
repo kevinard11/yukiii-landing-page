@@ -97,12 +97,41 @@ export function fresh(kind) {
     space: 3,
   };
 }
+// Hari pertama tetap memakai struktur draft lama dan tanggal pada surat.
+export function scheduleDays(d) {
+  return [d, ...(d.extraDays || [])];
+}
+export function shiftDay(day, delta = 1) {
+  const date = new Date(day + "T12:00:00");
+  date.setDate(date.getDate() + delta);
+  return today(date);
+}
+export function addDay(d) {
+  const last = scheduleDays(d).at(-1);
+  (d.extraDays ??= []).push({
+    fields: { day: shiftDay(last.fields.day) },
+    dateInk: last.dateInk?.slice(),
+    agenda: [["", "", ""]],
+  });
+}
+export function removeDay(d, index) {
+  if (!d.extraDays?.length) return;
+  if (index) d.extraDays.splice(index - 1, 1);
+  else {
+    const first = d.extraDays.shift();
+    d.fields.day = first.fields.day;
+    d.dateInk = first.dateInk;
+    d.agenda = first.agenda;
+  }
+}
 export function values(d) {
   const f = d.fields;
   return {
     ...f,
     date: dateText(f.date),
-    day: dateText(f.day, true),
+    day: scheduleDays(d)
+      .map((day) => dateText(day.fields.day, true))
+      .join("; "),
     attachment:
       f.attachment ||
       ["–", "1 (satu) berkas", "2 (dua) berkas"][Number(d.guests) + Number(d.schedule)],
