@@ -5,6 +5,7 @@ import http.cookiejar
 import hashlib
 import json
 import os
+from pathlib import Path
 import secrets
 import struct
 import zlib
@@ -162,6 +163,33 @@ bob.login("security_bob", password)
 carol.login("security_carol", password)
 sessions = alice.call("GET", "/sessions", 200)["sessions"]
 assert len(sessions) == 2 and sum(s["current"] for s in sessions) == 1
+# Draft pribadi, kontrol revisi dan penghapusan logis.
+template_path = "/api/documents/templates/0/file"
+public.call("GET", template_path, 401)
+blocked = alice.call("POST", "/api/documents/templates", 403, multipart=b"test")
+assert blocked["error"] == "Unggah template dinonaktifkan."
+with alice.opener.open(BASE + template_path, timeout=15) as response:
+    assert response.headers.get_content_type() == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    assert response.headers.get_content_disposition() == "attachment"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert "no-store" in response.headers["Cache-Control"]
+    assert response.read() == (Path(__file__).resolve().parents[1] / "backend/internal/documents/undangan.docx").read_bytes()
+
+docs = "/api/documents/drafts"
+public.call("GET", docs, 401)
+doc = dict(title="Surat contoh", state={"fields": {"event": "Surat contoh"}})
+alice.call("POST", docs, 403, doc, csrf=False)
+created = alice.call("POST", docs, 201, doc)
+draft_path = docs + "/" + str(created["id"])
+bob.call("GET", draft_path, 404)
+bob.call("PUT", draft_path, 409, created)
+assert bob.call("GET", docs, 200) == []
+saved = alice.call("PUT", draft_path, 200, created)
+alice_other.call("PUT", draft_path, 409, created)
+alice.call("DELETE", draft_path + "?revision=" + str(saved["revision"]), 204)
+alice.call("GET", draft_path, 404)
+print("Draft Dokumen: sesi, CSRF, versi dan kepemilikan lulus.")
+
 # Agenda bersifat pribadi. Tab lama tidak boleh menimpa perubahan atau menghapus data.
 trips = "/api/trips"
 public.call("GET", trips, 401)

@@ -16,7 +16,7 @@ def source(path):
         ".key", ".pem", ".pfx", ".jks", ".p12", ".env", ".log", ".crt", ".token", ".local"
     } or "kubeconfig" in name or ".local." in name:
         return False
-    if path in tracked:
+    if path in tracked or path == "backend/internal/documents/undangan.docx":
         return True
     # File baru harus berada di folder source dan memakai tipe yang dikenali.
     return path.startswith(("backend/", "frontend/", "database/", "scripts/", "kubernetes/", ".github/workflows/")) and (

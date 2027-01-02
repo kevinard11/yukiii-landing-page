@@ -120,6 +120,30 @@ definitions:
       name:
         type: string
     type: object
+  documents.Draft:
+    properties:
+      created:
+        type: string
+      id:
+        type: integer
+      revision:
+        type: integer
+      state:
+        type: object
+      templateId:
+        type: integer
+      title:
+        type: string
+      updated:
+        type: string
+    type: object
+  documents.Template:
+    properties:
+      id:
+        type: integer
+      kind:
+        type: string
+    type: object
   models.Album:
     properties:
       album_id:
@@ -2483,6 +2507,175 @@ paths:
       summary: Get scoped dashboard summary
       tags:
       - Dashboard
+  /api/documents/drafts:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/documents.Draft'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Daftar draft pribadi
+      tags:
+      - Draft Dokumen
+    post:
+      parameters:
+      - description: Isi draft
+        in: body
+        name: draft
+        required: true
+        schema:
+          $ref: '#/definitions/documents.Draft'
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/documents.Draft'
+      security:
+      - BearerAuth: []
+      summary: Buat draft pribadi
+      tags:
+      - Draft Dokumen
+  /api/documents/drafts/{document_id}:
+    delete:
+      parameters:
+      - description: ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      - description: Revisi
+        in: query
+        name: revision
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Hapus draft pribadi
+      tags:
+      - Draft Dokumen
+    get:
+      parameters:
+      - description: ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/documents.Draft'
+      security:
+      - BearerAuth: []
+      summary: Buka draft pribadi
+      tags:
+      - Draft Dokumen
+    put:
+      parameters:
+      - description: ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      - description: Isi draft
+        in: body
+        name: draft
+        required: true
+        schema:
+          $ref: '#/definitions/documents.Draft'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/documents.Draft'
+      security:
+      - BearerAuth: []
+      summary: Simpan revisi draft
+      tags:
+      - Draft Dokumen
+  /api/documents/templates:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/documents.Template'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Daftar template pribadi
+      tags:
+      - Draft Dokumen
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Jenis draft
+        in: formData
+        name: kind
+        required: true
+        type: string
+      - description: DOCX maksimal 5 MiB
+        in: formData
+        name: file
+        required: true
+        type: file
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/documents.Template'
+        "403":
+          description: Unggah template dinonaktifkan
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Unggah template DOCX pribadi (dinonaktifkan)
+      tags:
+      - Draft Dokumen
+  /api/documents/templates/{document_id}:
+    delete:
+      parameters:
+      - description: ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Arsipkan template
+      tags:
+      - Draft Dokumen
+  /api/documents/templates/{document_id}/file:
+    get:
+      parameters:
+      - description: ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      security:
+      - BearerAuth: []
+      summary: Ambil DOCX sumber, ID 0 untuk undangan bawaan
+      tags:
+      - Draft Dokumen
   /api/exams/{action}:
     post:
       consumes:
